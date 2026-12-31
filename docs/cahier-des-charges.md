@@ -1,12 +1,12 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.0 (à valider), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 1.1 (à valider), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
 ## 1. Objet
 
-Une plateforme tout-en-un pour la Fondation Georges Okanda (FGO), asbl établie à Kindu (RDC). Elle assiste la fondation dans sa gestion courante. La première version couvre les membres, les adhésions, les cotisations et les finances. D'autres modules pourront s'ajouter.
+Une plateforme tout-en-un pour la Fondation Georges Okanda (FGO), asbl établie à Kindu (RDC). Elle assiste la fondation dans sa gestion courante. La première version couvre les modules de la section 2. D'autres modules pourront s'ajouter.
 
 L'application est en français.
 
@@ -20,6 +20,11 @@ L'application est en français.
 6. Utilisateurs et droits d'accès
 7. Tableau de bord
 8. Agents et rémunérations
+9. Bénéficiaires et aides
+10. Activités et projets
+11. Dons et donateurs
+12. Inventaire
+13. Communication
 
 ## 3. Paramètres
 
@@ -181,6 +186,37 @@ Les fiches et les montants sont réservés au super admin, au comptable, au Dire
 
 La liste à payer approuvée vaut approbation de la dépense.
 
+## 6 ter. Mission de la fondation (proposition)
+
+### Bénéficiaires et aides
+
+- Fiche par bénéficiaire : identité, photo, situation (orphelin, veuf ou veuve, autre), tuteur pour un mineur, besoins, lien avec la fiche de membre.
+- Aides remises : date, nature (argent, vivres, frais scolaires, soins, autre), valeur, projet, signature ou photo de la décharge.
+- Une aide en argent ou achetée devient une dépense, soumise à la même approbation.
+- Ces fiches sont réservées au super admin, au secrétaire, au Directeur exécutif et au secrétaire général. Le conseil d'administration voit des totaux. Elles n'apparaissent sur aucune page publique.
+
+### Activités et projets
+
+- Nom, objectif, dates, responsable, état (prévu, en cours, terminé).
+- Budget du projet. Les dépenses, les dons et les aides peuvent y être rattachés.
+- Fiche de clôture : ce qui a été fait, nombre de bénéficiaires, photos réduites, dépenses face au budget.
+
+### Dons et donateurs
+
+- Registre des donateurs : nom ou anonyme, contacts, date, montant et devise, ou description et valeur d'un don en nature.
+- Un don peut être réservé à un projet. L'application montre ce qui en reste.
+- Chaque don reçoit un reçu. Un don en argent devient une recette, un bien durable entre à l'inventaire.
+
+### Inventaire
+
+- Bien, numéro, date et mode d'acquisition (achat ou don), valeur, emplacement, détenteur, état.
+- Sortie avec motif et approbation. Inventaire annuel à cocher.
+
+### Communication
+
+- Annonces et rappels de cotisation préparés par l'application, à partir de modèles, pour un membre ou un groupe.
+- Envoi par WhatsApp ou SMS depuis le téléphone, confirmé par l'utilisateur. L'envoi automatique est payant et reste pour plus tard.
+
 ## 7. Cartes de membre et QR code
 
 La fiche est créée dès le premier versement. La carte est délivrée quand l'adhésion est entièrement payée. Le système génère alors la carte de membre à partir du modèle actuel, dont le design sera amélioré.
@@ -314,6 +350,10 @@ Si l'association dispose plus tard d'un budget, les photos pourront passer dans 
 | recus_publics | Copie publique des reçus, lue par le QR code | code aléatoire, numéro, date, montant, annulé |
 | utilisateurs | Comptes et droits | nom, rôle, actif |
 | appareils | Séries de numéros | lettre de la série, utilisateur, dernier numéro de membre, dernier numéro de reçu |
+| beneficiaires, aides | Personnes aidées et aides remises | identité, situation, tuteur, nature, valeur, projet, décharge |
+| projets | Activités et projets | nom, dates, responsable, budget, état |
+| dons | Dons et donateurs | donateur, date, montant ou bien, devise, projet |
+| inventaire | Biens | numéro, bien, acquisition, valeur, détenteur, état |
 | journal | Trace des actions | auteur, action, objet, date |
 
 Règles :
@@ -326,7 +366,13 @@ Règles :
 
 ## 10. Hors de la première version (proposition)
 
-Espace personnel où le membre se connecte, paiement en ligne, envoi automatique de rappels.
+Après la mise en service, même un an plus tard :
+
+- réunions : convocations, présences, procès-verbaux, suivi des décisions ;
+- courrier et documents : statuts, lettres reçues et envoyées, attestations ;
+- états annuels demandés par le SYCEBNL. En attendant, le comptable les prépare hors de l'application, à partir des exports.
+
+Aussi hors de la première version (proposition) : espace personnel du membre, paiement en ligne, envoi automatique de messages.
 
 ## 11. Éléments reçus et attendus
 

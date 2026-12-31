@@ -39,7 +39,7 @@ La carte d'agent (lot 2) réutilisera la mise en page, le code QR et la page pub
 
 - La date d'adhésion est celle du premier versement d'adhésion. Les cotisations commencent le mois suivant, même si l'adhésion est soldée plus tard.
 - L'impression Bluetooth attend le modèle de l'imprimante. Jusque-là, le reçu s'imprime par la boîte d'impression du système, en 58 ou 80 mm.
-- Le logo est recadré depuis les photos tant que le fichier n'est pas fourni.
+- Logo officiel reçu (image de 1 024 px sur fond blanc). Couleurs : bleu `#083a4c`, vert `#1b7a2f`. L'utiliser dans l'application, les impressions, les icônes Android et Windows.
 
 ---
 

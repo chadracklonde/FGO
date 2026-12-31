@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.11 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.12 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -61,7 +61,8 @@ Reprise de l'existant (proposition) : importer la liste actuelle des adhérents 
 - Le paiement de l'adhésion et chaque cotisation sont enregistrés sur la fiche du membre.
 - Les mois se règlent à la suite, jusqu'en décembre. Un versement peut couvrir plusieurs mois. Une nouvelle année commence après la clôture.
 - Un membre peut payer une partie d'un mois. Chaque mois est alors payé, partiel ou dû.
-- Un versement solde d'abord le mois impayé le plus ancien, et le surplus passe au mois suivant, jusqu'en décembre.
+- Un versement solde d'abord le mois impayé le plus ancien, et le surplus passe au mois suivant, jusqu'en décembre de l'année en cours.
+- Les mois impayés en décembre restent dus l'année suivante. La clôture des comptes ne les efface pas, et la fiche les affiche avec leur année.
 - Pour les membres déjà inscrits, les cotisations passées sont saisies à la main, avec leur date réelle. Proposition : chaque fiche porte le premier mois dû, prérempli avec le mois d'adhésion et modifiable.
 - La fiche montre les mois payés, les mois partiels avec leur reste et les mois dus.
 - Le reçu indique le montant versé, les mois concernés et le reste à payer.
@@ -257,9 +258,7 @@ Attendus : logo en fichier (PNG transparent ou SVG), modèle et largeur de papie
 ## 12. Questions ouvertes
 
 1. Qui encaisse et saisit les cotisations : le secrétaire, le comptable ou les deux ?
-2. Un membre qui adhère en mai doit-il les mois à partir de mai ?
-3. Les mois impayés en décembre restent-ils dus l'année suivante ?
-4. Une seule devise (USD), ou aussi le franc congolais avec un taux de change ?
-5. La connexion internet est-elle fiable là où la saisie se fera ?
-6. Une dépense doit-elle être approuvée avant d'être payée ? Par qui ?
-7. Si l'adhésion n'est payée qu'en partie, la carte est-elle délivrée tout de suite ?
+2. Une seule devise (USD), ou aussi le franc congolais avec un taux de change ?
+3. La connexion internet est-elle fiable là où la saisie se fera ?
+4. Une dépense doit-elle être approuvée avant d'être payée ? Par qui ?
+5. Si l'adhésion n'est payée qu'en partie, la carte est-elle délivrée tout de suite ?

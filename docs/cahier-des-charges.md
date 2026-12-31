@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.16 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.17 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -112,6 +112,12 @@ La RDC est membre de l'OHADA. Le référentiel applicable est donc le SYCEBNL (s
 - Export en PDF et en tableur.
 - Clôture annuelle : l'année close n'est plus modifiable et les soldes sont reportés.
 
+#### Approbation des dépenses
+
+- Une dépense est approuvée avant d'être payée, par le comptable, le Directeur exécutif ou le secrétaire général.
+- Proposition, à valider : la personne qui a saisi la dépense ne l'approuve pas.
+- Sans connexion, l'approbation est donnée sur un bon signé, photographié avec la dépense, puis confirmée dans l'application après synchronisation.
+
 ### 6.3 Deux devises et taux de change
 
 - Chaque opération est saisie en dollars ou en francs.
@@ -185,7 +191,8 @@ Propositions :
 | Conseil d'administration, lecture | lecture | lecture | aucun |
 | Secrétaire | fiches en écriture, cotisations en lecture | aucun | aucun |
 | Comptable, chargé des finances | fiches en lecture, cotisations en écriture | écriture | aucun |
-| Directeur exécutif | lecture, validation des cartes et des reçus | lecture | aucun |
+| Directeur exécutif | lecture, validation des cartes et des reçus | lecture, approbation des dépenses | aucun |
+| Secrétaire général | lecture | lecture, approbation des dépenses | aucun |
 
 La répartition du détail (lecture ou aucun accès) est une proposition. Seul le super admin crée les comptes et attribue les rôles.
 
@@ -214,6 +221,8 @@ Proposition : l'application web installée depuis Edge ou Chrome. Elle s'ouvre d
 ### Saisie hors ligne et synchronisation (validée pour la première version)
 
 La saisie des cotisations, des dépenses et des fiches fonctionne sans connexion. Les données partent dès que la connexion revient.
+
+La connexion internet est peu fiable sur place. L'application fonctionne donc d'abord sur l'appareil et se synchronise quand elle le peut. La première connexion d'un compte sur un appareil demande internet. La page du QR code aussi, pour la personne qui scanne.
 
 Pour éviter les conflits :
 
@@ -292,5 +301,4 @@ Attendus : logo en fichier (PNG transparent ou SVG), modèle et largeur de papie
 
 ## 12. Questions ouvertes
 
-1. La connexion internet est-elle fiable là où la saisie se fera ?
-2. Une dépense doit-elle être approuvée avant d'être payée ? Par qui ?
+1. Le comptable peut-il approuver une dépense qu'il a saisie lui-même ?

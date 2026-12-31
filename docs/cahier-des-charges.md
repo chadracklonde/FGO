@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.10 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.11 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -83,8 +83,9 @@ Règles (proposition) :
 
 - Un versement avec reçu manuel reste marqué « souche manquante » tant que la photo n'est pas ajoutée.
 - Le numéro du carnet est enregistré à côté du numéro du système. Un numéro de carnet saisi deux fois est signalé, au plus tard à la synchronisation.
-- Le comptable compare le montant de la souche au montant saisi et marque le reçu « vérifié ».
-- La photo est prise et conservée même hors ligne, en niveaux de gris et réduite à environ 50 Ko.
+- Toute souche est vérifiée. Le vérificateur compare son montant au montant saisi et marque le reçu « vérifié ». Ce n'est jamais la personne qui a encaissé, même si le comptable encaisse lui-même.
+- La photo est prise et conservée même hors ligne. L'application la recadre sur la souche, la passe en niveaux de gris et la compresse (WebP, 1 000 pixels de large, 30 à 50 Ko). L'agent contrôle qu'elle reste lisible avant de valider.
+- Les justificatifs de dépense sont compressés de la même façon.
 
 ## 6. Finances
 
@@ -206,7 +207,7 @@ Une petite association reste loin de ces limites. En cas de dépassement, le ser
 
 Ces deux services exigent la formule payante.
 
-- Photos et justificatifs : réduits sur l'appareil avant envoi (environ 50 Ko par photo, 150 Ko par justificatif) et conservés dans la base de données. Avec 300 membres et 1 000 justificatifs par an, l'estimation est d'environ 165 Mo la première année, puis 150 Mo par an. Les souches s'ajoutent : au plus 180 Mo par an si chacun des 300 membres paie douze fois avec un reçu manuel.
+- Photos et justificatifs : réduits sur l'appareil avant envoi (environ 50 Ko par photo, 50 Ko par justificatif) et conservés dans la base de données. Avec 300 membres et 1 000 justificatifs par an, l'estimation est d'environ 65 Mo la première année, puis 50 Mo par an. Les souches s'ajoutent : au plus 180 Mo par an si chacun des 300 membres paie douze fois avec un reçu manuel.
 - Numéros de reçu : attribués par l'appareil dans sa propre série, et contrôlés par les règles de sécurité.
 - Cartes, reçus et rapports en PDF : produits par le navigateur.
 - Page du QR code : lit une copie publique limitée aux informations autorisées, accessible seulement avec le code aléatoire de la carte.

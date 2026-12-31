@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.4 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.5 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -58,7 +58,7 @@ Fonctions : saisir, modifier, rechercher, filtrer par catégorie ou situation, i
 - Le reçu indique le montant versé, les mois concernés et le reste à payer.
 
 Exemple avec une cotisation de 5 $ : un versement de 8 $ solde janvier et laisse 2 $ à payer sur février.
-- Chaque versement produit un reçu numéroté, à imprimer ou à envoyer.
+- Chaque versement produit un reçu numéroté, à imprimer (dont sur une petite imprimante à tickets) ou à envoyer.
 - Chaque versement crée automatiquement une recette dans le module Finances.
 - Proposition : un reçu ne s'efface pas. Une erreur se corrige par une annulation motivée, qui annule aussi la recette et reste visible.
 
@@ -117,7 +117,17 @@ Proposition : un journal garde la trace de qui a créé, modifié ou annulé quo
 
 Contrainte : aucun budget au départ. La plateforme doit fonctionner avec la formule gratuite de Firebase (Spark), sans moyen de paiement enregistré.
 
-Choix : application web utilisable sur ordinateur et téléphone (proposition), avec Firebase Authentication, Cloud Firestore et Firebase Hosting.
+Choix : une application web (ordinateur et téléphone) et une application Android, avec Firebase Authentication, Cloud Firestore et Firebase Hosting.
+
+### Application Android
+
+| Option | Principe | Avantage | Limite |
+|---|---|---|---|
+| Application web installable | Le site s'ajoute à l'écran d'accueil | Aucun travail en plus | Impression sur petite imprimante limitée |
+| Application web emballée (Capacitor) | Le même code produit un fichier APK | Un seul code, accès à l'imprimante Bluetooth | APK à produire à chaque version |
+| Application Android native | Code séparé | Intégration la plus poussée | Deux applications à entretenir |
+
+Recommandation : l'application web emballée avec Capacitor. L'APK peut être installé directement sur les téléphones, sans frais. Une publication sur Google Play demande un compte développeur payant (25 $ une fois).
 
 ### 9.1 Quotas gratuits ([tarifs Firebase](https://firebase.google.com/pricing))
 
@@ -183,7 +193,8 @@ Espace personnel où le membre se connecte, paiement en ligne, envoi automatique
 - Modèle de la carte de membre.
 - Modèle de la fiche de membre.
 - Logo et identité.
-- Modèle de reçu, s'il en existe un.
+- Modèle de reçu.
+- Modèle et largeur de papier de la petite imprimante.
 
 ## 12. Questions ouvertes
 

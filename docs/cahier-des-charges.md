@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.1 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.2 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -110,18 +110,36 @@ Proposition : un journal garde la trace de qui a créé, modifié ou annulé quo
 
 ## 9. Technique
 
-Choix proposé par l'association : Firebase.
+Contrainte : aucun budget au départ. La plateforme doit fonctionner avec la formule gratuite de Firebase (Spark), sans moyen de paiement enregistré.
 
-- Application web utilisable sur ordinateur et téléphone (proposition).
-- Authentification Firebase pour les comptes, Firestore pour la base de données, Cloud Storage pour les photos et justificatifs, Firebase Hosting pour la mise en ligne.
-- Les droits d'accès sont contrôlés par les règles de sécurité côté serveur, et pas seulement dans l'écran.
-- La numérotation des reçus et la page du QR code passent par Cloud Functions.
-- Cloud Storage et Cloud Functions exigent la formule Blaze, à l'usage avec un quota gratuit, donc un moyen de paiement ([tarifs Firebase](https://firebase.google.com/docs/projects/billing/firebase-pricing-plans)). Prévoir une alerte de budget.
-- Sauvegarde régulière des données.
+Choix : application web utilisable sur ordinateur et téléphone (proposition), avec Firebase Authentication, Cloud Firestore et Firebase Hosting.
 
-### Autres voies
+### 9.1 Quotas gratuits ([tarifs Firebase](https://firebase.google.com/pricing))
 
-Supabase (base relationnelle, plus commode pour les rapports comptables) ou un serveur propre avec base de données (contrôle complet, mais à administrer). Firebase reste le choix retenu : peu d'administration et comptes utilisateurs intégrés.
+| Service | Quota gratuit |
+|---|---|
+| Base de données, stockage | 1 Gio au total |
+| Base de données, lectures | 50 000 par jour |
+| Base de données, écritures et suppressions | 20 000 par jour pour chacune |
+| Base de données, trafic sortant | 10 Gio par mois |
+| Hébergement, stockage | 5 Go |
+| Hébergement, transfert | 360 Mo par jour |
+| Comptes utilisateurs | 50 000 actifs par mois |
+
+Une petite association reste loin de ces limites. En cas de dépassement, le service concerné s'arrête jusqu'au renouvellement du quota, sans facture.
+
+### 9.2 Ce qui change sans Cloud Storage ni Cloud Functions
+
+Ces deux services exigent la formule payante.
+
+- Photos et justificatifs : réduits sur l'appareil avant envoi (environ 50 Ko par photo, 150 Ko par justificatif) et conservés dans la base de données. Avec 300 membres et 1 000 justificatifs par an, l'estimation est d'environ 165 Mo la première année, puis 150 Mo par an.
+- Numéros de reçu : attribués par une transaction de la base, contrôlée par les règles de sécurité. L'enregistrement d'une cotisation demande une connexion internet.
+- Cartes, reçus et rapports en PDF : produits par le navigateur.
+- Page du QR code : lit une copie publique limitée aux informations autorisées, accessible seulement avec le code aléatoire de la carte.
+- Comptes : créés par le super admin dans l'application. Les rôles sont enregistrés dans la base et vérifiés par les règles de sécurité. Un compte sans rôle n'a accès à rien.
+- Sauvegarde : le super admin télécharge une copie des données, au moins une fois par mois.
+
+Si l'association dispose plus tard d'un budget, les photos pourront passer dans Cloud Storage et la numérotation sur un serveur.
 
 ## 10. Hors de la première version (proposition)
 

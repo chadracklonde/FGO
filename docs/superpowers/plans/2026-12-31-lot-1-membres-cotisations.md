@@ -31,6 +31,10 @@
 4. Versement daté du futur : refusé. Versement ancien saisi après coup : accepté (tâche 7).
 5. Saisie refusée à la synchronisation : elle reste visible avec son motif (tâche 7).
 
+## Lot suivant
+
+La carte d'agent (lot 2) réutilisera la mise en page, le code QR et la page publique de la tâche 9. Garder `src/impressions/Carte.tsx` séparé des données propres aux membres.
+
 ## Hypothèses à confirmer
 
 - La date d'adhésion est celle du premier versement d'adhésion. Les cotisations commencent le mois suivant, même si l'adhésion est soldée plus tard.

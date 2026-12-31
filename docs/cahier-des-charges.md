@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.20 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 1.0 (à valider), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -63,9 +63,9 @@ Reprise de l'existant (proposition) : importer la liste actuelle des adhérents 
 - Le paiement de l'adhésion et chaque cotisation sont enregistrés sur la fiche du membre.
 - Les mois se règlent à la suite, jusqu'en décembre. Un versement peut couvrir plusieurs mois. Une nouvelle année commence après la clôture.
 - Un membre peut payer une partie d'un mois. Chaque mois est alors payé, partiel ou dû.
-- Un versement solde d'abord le mois impayé le plus ancien, et le surplus passe au mois suivant, jusqu'en décembre de l'année en cours.
+- Un versement solde d'abord le mois impayé le plus ancien, et le surplus passe au mois suivant, y compris sur l'année suivante.
 - Les mois impayés en décembre restent dus l'année suivante. La clôture des comptes ne les efface pas, et la fiche les affiche avec leur année.
-- Pour les membres déjà inscrits, les cotisations passées sont saisies à la main, avec leur date réelle. Proposition : chaque fiche porte le premier mois dû, prérempli avec le mois d'adhésion et modifiable.
+- Pour les membres déjà inscrits, les cotisations passées sont saisies à la main, avec leur date réelle. Chaque fiche porte le premier mois dû, prérempli avec le mois qui suit l'adhésion et modifiable.
 - La fiche montre les mois payés, les mois partiels avec leur reste et les mois dus.
 - Le reçu indique le montant versé, les mois concernés et le reste à payer.
 - Exemple avec une cotisation de 5 $ : un versement de 8 $ solde janvier et laisse 2 $ à payer sur février.
@@ -290,7 +290,7 @@ Ces deux services exigent la formule payante.
 - Numéros de reçu : attribués par l'appareil dans sa propre série, et contrôlés par les règles de sécurité.
 - Cartes, reçus et rapports en PDF : produits par le navigateur.
 - Page du QR code : lit une copie publique limitée aux informations autorisées, accessible seulement avec le code aléatoire de la carte.
-- Comptes : créés par le super admin dans l'application. Les rôles sont enregistrés dans la base et vérifiés par les règles de sécurité. Un compte sans rôle n'a accès à rien.
+- Comptes : créés par le super admin dans l'application, avec une adresse au domaine de la fondation (nom@fgeorgesokanda.org), dont la boîte doit exister pour réinitialiser le mot de passe. Les rôles sont enregistrés dans la base et vérifiés par les règles de sécurité. Un compte sans rôle n'a accès à rien.
 - Sauvegarde : le super admin télécharge une copie des données, au moins une fois par mois.
 
 Si l'association dispose plus tard d'un budget, les photos pourront passer dans Cloud Storage et la numérotation sur un serveur.
@@ -334,15 +334,15 @@ Reçus (photos) : fiche d'adhésion, carte recto et verso, carnet de reçus, lis
 
 Attendus : logo en fichier (PNG transparent ou SVG), modèle et largeur de papier de la petite imprimante.
 
-## 12. Questions ouvertes
+## 12. Décisions validées après relecture
 
-La réponse recommandée suit chaque question.
+Elles précisent les sections précédentes et l'emportent en cas d'écart.
 
-1. L'argent reçu avant la mise en service entre-t-il dans les Finances ? Non : il est noté sur les fiches, et le solde d'ouverture des caisses le couvre.
-2. À quel tarif un mois en retard est-il dû, après un changement de montant ou de catégorie ? Au tarif et à la catégorie de ce mois.
-3. Qui ne doit pas de cotisation ? Les membres suspendus ou sortis, et ceux que le Directeur exécutif exempte. Un groupe a une seule cotisation et une carte.
-4. L'adhésion couvre-t-elle le mois où elle est payée ? Oui, les cotisations commencent le mois suivant.
-5. Peut-on payer d'avance des mois de l'année suivante ? Oui.
-6. Qui vérifie les reçus et valide les cartes quand le Directeur exécutif est absent ? Le secrétaire général.
-7. Les appareils sont-ils personnels ou partagés ? Personnels : un ordinateur partagé garderait des données lisibles par le suivant.
-8. Chaque utilisateur a-t-il une adresse e-mail ? Il en faut une pour créer son compte et retrouver son mot de passe.
+1. L'argent reçu avant la mise en service est noté sur les fiches, sans créer de recette. Le solde d'ouverture des caisses le couvre.
+2. Un mois en retard est dû au tarif et à la catégorie de ce mois.
+3. Les membres suspendus, sortis ou exemptés par le Directeur exécutif ne doivent pas de cotisation. Un groupe a une seule cotisation et une carte.
+4. L'adhésion couvre le mois où elle est payée. Les cotisations commencent le mois suivant.
+5. On peut payer d'avance des mois de l'année suivante.
+6. En l'absence du Directeur exécutif, le secrétaire général vérifie les reçus et valide les cartes.
+7. Les appareils sont personnels.
+8. Chaque utilisateur a une adresse au domaine fgeorgesokanda.org.

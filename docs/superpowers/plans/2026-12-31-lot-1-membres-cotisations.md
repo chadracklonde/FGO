@@ -14,6 +14,7 @@
 
 - Formule gratuite de Firebase (Spark) : ni Cloud Functions ni Cloud Storage.
 - Interface en français.
+- Aucun écran ni document imprimé n'est construit avant la validation de sa maquette (`docs/ecrans.md`).
 - La saisie des fiches et des cotisations fonctionne sans connexion. Écriture par `writeBatch`, jamais `runTransaction`, et l'écran n'attend pas la réponse du serveur.
 - Montants entiers : USD en cents, CDF en francs. Taux : `1 USD = taux CDF`.
 - Mois au format `"AAAA-MM"`, dates au format `"AAAA-MM-JJ"`.

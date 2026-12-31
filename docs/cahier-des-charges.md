@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.6 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.7 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -133,7 +133,7 @@ Recommandation : l'application web emballée avec Capacitor. L'APK peut être in
 
 Proposition : l'application web installée depuis Edge ou Chrome. Elle s'ouvre dans sa propre fenêtre, sans frais ni second code. Un installateur Windows séparé reste possible plus tard.
 
-### Saisie hors ligne et synchronisation (proposition)
+### Saisie hors ligne et synchronisation (validée pour la première version)
 
 La saisie des cotisations, des dépenses et des fiches fonctionne sans connexion. Les données partent dès que la connexion revient.
 

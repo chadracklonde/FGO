@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.4 (version 1.2 validée ; carte de service au format vertical), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 1.5 (version 1.2 validée ; carte de service verticale, règles d'encaissement de l'adhésion ajoutées), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -67,6 +67,8 @@ Reprise de l'existant (proposition) : importer la liste actuelle des adhérents 
 ## 5. Cotisations et reçus
 
 - Le paiement de l'adhésion et chaque cotisation sont enregistrés sur la fiche du membre.
+- À l'encaissement, on choisit « Adhésion » ou « Cotisation ». Une somme supérieure au reste de l'adhésion est acceptée : le surplus va aux cotisations, et le reçu montre les deux parts.
+- Un nouveau membre ne peut pas cotiser tant que son adhésion n'est pas entièrement payée.
 - Les mois se règlent à la suite, jusqu'en décembre. Un versement peut couvrir plusieurs mois. Une nouvelle année commence après la clôture.
 - Un membre peut payer une partie d'un mois. Chaque mois est alors payé, partiel ou dû.
 - Un versement solde d'abord le mois impayé le plus ancien, et le surplus passe au mois suivant, y compris sur l'année suivante.

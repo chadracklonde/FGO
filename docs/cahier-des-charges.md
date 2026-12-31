@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.19 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.20 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -118,6 +118,7 @@ La RDC est membre de l'OHADA. Le référentiel applicable est donc le SYCEBNL (s
 - Une dépense est approuvée avant d'être payée, par le comptable, le Directeur exécutif ou le secrétaire général.
 - La personne qui a saisi la dépense ne l'approuve pas. Le comptable n'approuve donc pas ses propres dépenses.
 - Sans connexion, l'approbation est donnée sur un bon signé, photographié avec la dépense, puis confirmée dans l'application après synchronisation.
+- Une dépense déjà payée puis rejetée reste dans la caisse, marquée « rejetée, à régulariser ».
 
 ### 6.3 Deux devises et taux de change
 
@@ -130,7 +131,7 @@ Précautions (proposition) :
 - Le dernier taux saisi est proposé et doit être confirmé. Un écart de plus de 10 % avec lui déclenche une alerte.
 - Chaque devise a sa caisse et son solde. Les rapports montrent les deux soldes, puis les équivalents au taux de chaque opération.
 - Changer des francs en dollars est une opération de change entre deux caisses, et non une recette ou une dépense.
-- L'équivalent est arrondi au cent. Un reste inférieur à 0,01 $ compte comme payé.
+- L'équivalent est arrondi au cent. En francs, un petit reste dû à la monnaie disponible compte comme payé ; le seuil est réglable (500 CDF au départ).
 - Une erreur de taux se corrige par une annulation et une nouvelle saisie.
 - Le reçu indique la somme reçue, sa devise, le taux et l'équivalent en dollars.
 - La monnaie des états comptables officiels est à confirmer par un comptable.
@@ -176,7 +177,9 @@ Module qu'on active dans les paramètres.
 
 ### Accès
 
-Les fiches et les montants sont réservés au super admin, au comptable, au Directeur exécutif et au secrétaire général. Le conseil d'administration voit le total des rémunérations dans le tableau de bord.
+Les fiches et les montants sont réservés au super admin, au comptable, au Directeur exécutif et au secrétaire général. Le conseil d'administration voit le total des rémunérations dans le tableau de bord. Le détail des paiements est conservé à part des écritures : la dépense ne porte que le total du mois.
+
+La liste à payer approuvée vaut approbation de la dépense.
 
 ## 7. Cartes de membre et QR code
 
@@ -202,10 +205,10 @@ Propositions :
 |---|---|---|
 | Fiche d'adhésion | à la main, sur la fiche imprimée | signatures manuscrites, fiche signée conservée |
 | Reçu | aucun sceau, nom de la personne qui encaisse | numéro unique et QR code |
-| Carte de membre | images appliquées après validation par la Direction Exécutive | QR code |
+| Carte de membre | images appliquées après validation par le Directeur exécutif | QR code |
 
 - Sans validation, la carte s'imprime sans signature ni sceau, pour être signée à la main.
-- Les images de la signature et du sceau sont réservées au super admin et à la Direction Exécutive, qui a son propre rôle. Elles ne sont jamais placées dans le dépôt GitHub.
+- Les images de la signature et du sceau sont réservées au super admin et au Directeur exécutif, qui impriment les cartes validées. Elles ne sont jamais placées dans le dépôt GitHub.
 - Une image imprimée peut être recopiée. Le QR code permet de vérifier le document dans la base, une fois la saisie synchronisée.
 - La page de vérification d'un reçu montre seulement son numéro, sa date, son montant et s'il est annulé.
 
@@ -220,6 +223,7 @@ Propositions :
 | Comptable, chargé des finances | fiches en lecture, cotisations en écriture | écriture | aucun |
 | Directeur exécutif | lecture, validation des cartes et des reçus | lecture, approbation des dépenses | aucun |
 | Secrétaire général | lecture | lecture, approbation des dépenses | aucun |
+| Remplaçant du comptable (temporaire) | cotisations en écriture | recettes liées à ses encaissements | aucun |
 
 La répartition du détail (lecture ou aucun accès) est une proposition. Seul le super admin crée les comptes et attribue les rôles.
 
@@ -239,7 +243,7 @@ Choix : une application web, une application Android et une application Windows,
 | Application web emballée (Capacitor) | Le même code produit un fichier APK | Un seul code, accès à l'imprimante Bluetooth | APK à produire à chaque version |
 | Application Android native | Code séparé | Intégration la plus poussée | Deux applications à entretenir |
 
-Recommandation : l'application web emballée avec Capacitor. L'APK peut être installé directement sur les téléphones, sans frais. Une publication sur Google Play demande un compte développeur payant (25 $ une fois).
+Recommandation : l'application web emballée avec Capacitor. L'APK peut être installé directement sur les téléphones. La formule gratuite n'héberge pas les fichiers .apk ni .exe : il sera partagé autrement (lien Drive ou envoi direct). Google [étend une vérification des développeurs](https://developer.android.com/blog/posts/android-developer-verification-2027) aux installations directes, annoncée pour le monde entier en 2027 : ses conditions et son coût sont à vérifier avant la diffusion. Une publication sur Google Play demande un compte développeur payant (25 $ une fois).
 
 ### Application Windows
 
@@ -253,12 +257,15 @@ La connexion internet est peu fiable sur place. L'application fonctionne donc d'
 
 Pour éviter les conflits :
 
-- Un versement ou une écriture s'ajoute et ne se modifie pas. Une erreur se corrige par une annulation.
+- Un versement ou une écriture s'ajoute et ne se modifie pas. Une erreur se corrige par une annulation. Les vérifications et approbations sont des enregistrements séparés.
+- Les règles de sécurité s'appliquent à la synchronisation. Une saisie refusée reste visible sur l'appareil avec le motif, pour être corrigée.
+- Une nouvelle installation reçoit en ligne une nouvelle lettre de série et télécharge toutes les données avant la première saisie.
+- Le reçu montre la situation au moment de son émission ; la fiche fait foi ensuite.
 - Chaque appareil a sa propre série de numéros de reçu et de membre (par exemple A-000123 et B-000045). Deux appareils hors ligne ne peuvent pas produire le même numéro.
 - La répartition des versements par mois n'est pas enregistrée : elle se recalcule à partir de tous les versements, dans l'ordre de leur date.
 - Deux modifications de champs différents d'une fiche sont conservées toutes les deux. Sur le même champ, la dernière arrivée l'emporte et le journal garde l'ancienne valeur.
 - Les paramètres, les comptes utilisateurs et la clôture annuelle demandent une connexion.
-- Un versement synchronisé après la clôture de son année est signalé au comptable.
+- Un versement synchronisé après la clôture de son année est enregistré dans l'année ouverte, avec sa date réelle, et signalé au comptable.
 - L'écran indique le nombre de saisies en attente. Tant qu'elles ne sont pas envoyées, elles n'existent que sur l'appareil.
 
 ### 9.1 Quotas gratuits ([tarifs Firebase](https://firebase.google.com/pricing))
@@ -269,7 +276,7 @@ Pour éviter les conflits :
 | Base de données, lectures | 50 000 par jour |
 | Base de données, écritures et suppressions | 20 000 par jour pour chacune |
 | Base de données, trafic sortant | 10 Gio par mois |
-| Hébergement, stockage | 5 Go |
+| Hébergement, stockage | 10 Go |
 | Hébergement, transfert | 360 Mo par jour |
 | Comptes utilisateurs | 50 000 actifs par mois |
 
@@ -303,7 +310,8 @@ Si l'association dispose plus tard d'un budget, les photos pourront passer dans 
 | rubriques | Classement des recettes et dépenses | nom, type |
 | budgets | Prévisions facultatives | année, rubrique, montant |
 | exercices | Années | année, ouverte ou close, soldes à la clôture |
-| cartes | Copie publique lue par le QR code | code aléatoire, membre, informations autorisées, active |
+| cartes | Copie publique des cartes, lue par le QR code | code aléatoire, membre, informations autorisées, active |
+| recus_publics | Copie publique des reçus, lue par le QR code | code aléatoire, numéro, date, montant, annulé |
 | utilisateurs | Comptes et droits | nom, rôle, actif |
 | appareils | Séries de numéros | lettre de la série, utilisateur, dernier numéro de membre, dernier numéro de reçu |
 | journal | Trace des actions | auteur, action, objet, date |
@@ -325,3 +333,16 @@ Espace personnel où le membre se connecte, paiement en ligne, envoi automatique
 Reçus (photos) : fiche d'adhésion, carte recto et verso, carnet de reçus, liste des adhérents.
 
 Attendus : logo en fichier (PNG transparent ou SVG), modèle et largeur de papier de la petite imprimante.
+
+## 12. Questions ouvertes
+
+La réponse recommandée suit chaque question.
+
+1. L'argent reçu avant la mise en service entre-t-il dans les Finances ? Non : il est noté sur les fiches, et le solde d'ouverture des caisses le couvre.
+2. À quel tarif un mois en retard est-il dû, après un changement de montant ou de catégorie ? Au tarif et à la catégorie de ce mois.
+3. Qui ne doit pas de cotisation ? Les membres suspendus ou sortis, et ceux que le Directeur exécutif exempte. Un groupe a une seule cotisation et une carte.
+4. L'adhésion couvre-t-elle le mois où elle est payée ? Oui, les cotisations commencent le mois suivant.
+5. Peut-on payer d'avance des mois de l'année suivante ? Oui.
+6. Qui vérifie les reçus et valide les cartes quand le Directeur exécutif est absent ? Le secrétaire général.
+7. Les appareils sont-ils personnels ou partagés ? Personnels : un ordinateur partagé garderait des données lisibles par le suivant.
+8. Chaque utilisateur a-t-il une adresse e-mail ? Il en faut une pour créer son compte et retrouver son mot de passe.

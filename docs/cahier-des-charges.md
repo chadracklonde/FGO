@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.5 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.6 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -117,7 +117,7 @@ Proposition : un journal garde la trace de qui a créé, modifié ou annulé quo
 
 Contrainte : aucun budget au départ. La plateforme doit fonctionner avec la formule gratuite de Firebase (Spark), sans moyen de paiement enregistré.
 
-Choix : une application web (ordinateur et téléphone) et une application Android, avec Firebase Authentication, Cloud Firestore et Firebase Hosting.
+Choix : une application web, une application Android et une application Windows, avec Firebase Authentication, Cloud Firestore et Firebase Hosting.
 
 ### Application Android
 
@@ -128,6 +128,24 @@ Choix : une application web (ordinateur et téléphone) et une application Andro
 | Application Android native | Code séparé | Intégration la plus poussée | Deux applications à entretenir |
 
 Recommandation : l'application web emballée avec Capacitor. L'APK peut être installé directement sur les téléphones, sans frais. Une publication sur Google Play demande un compte développeur payant (25 $ une fois).
+
+### Application Windows
+
+Proposition : l'application web installée depuis Edge ou Chrome. Elle s'ouvre dans sa propre fenêtre, sans frais ni second code. Un installateur Windows séparé reste possible plus tard.
+
+### Saisie hors ligne et synchronisation (proposition)
+
+La saisie des cotisations, des dépenses et des fiches fonctionne sans connexion. Les données partent dès que la connexion revient.
+
+Pour éviter les conflits :
+
+- Un versement ou une écriture s'ajoute et ne se modifie pas. Une erreur se corrige par une annulation.
+- Chaque appareil a sa propre série de numéros de reçu et de membre (par exemple A-000123 et B-000045). Deux appareils hors ligne ne peuvent pas produire le même numéro.
+- La répartition des versements par mois n'est pas enregistrée : elle se recalcule à partir de tous les versements, dans l'ordre de leur date.
+- Deux modifications de champs différents d'une fiche sont conservées toutes les deux. Sur le même champ, la dernière arrivée l'emporte et le journal garde l'ancienne valeur.
+- Les paramètres, les comptes utilisateurs et la clôture annuelle demandent une connexion.
+- Un versement synchronisé après la clôture de son année est signalé au comptable.
+- L'écran indique le nombre de saisies en attente. Tant qu'elles ne sont pas envoyées, elles n'existent que sur l'appareil.
 
 ### 9.1 Quotas gratuits ([tarifs Firebase](https://firebase.google.com/pricing))
 
@@ -148,7 +166,7 @@ Une petite association reste loin de ces limites. En cas de dépassement, le ser
 Ces deux services exigent la formule payante.
 
 - Photos et justificatifs : réduits sur l'appareil avant envoi (environ 50 Ko par photo, 150 Ko par justificatif) et conservés dans la base de données. Avec 300 membres et 1 000 justificatifs par an, l'estimation est d'environ 165 Mo la première année, puis 150 Mo par an.
-- Numéros de reçu : attribués par une transaction de la base, contrôlée par les règles de sécurité. L'enregistrement d'une cotisation demande une connexion internet.
+- Numéros de reçu : attribués par l'appareil dans sa propre série, et contrôlés par les règles de sécurité.
 - Cartes, reçus et rapports en PDF : produits par le navigateur.
 - Page du QR code : lit une copie publique limitée aux informations autorisées, accessible seulement avec le code aléatoire de la carte.
 - Comptes : créés par le super admin dans l'application. Les rôles sont enregistrés dans la base et vérifiés par les règles de sécurité. Un compte sans rôle n'a accès à rien.
@@ -164,7 +182,7 @@ Si l'association dispose plus tard d'un budget, les photos pourront passer dans 
 | categories | Catégories de membres | nom, montant d'adhésion, montants de cotisation avec leur date d'effet, active |
 | membres | Fiches | numéro, nom, sexe, date de naissance, adresse, téléphone, catégorie, situations, date d'adhésion, statut |
 | photos | Photos des membres | membre, image réduite |
-| versements | Adhésions et cotisations, avec leur reçu | numéro de reçu, membre, type, montant, date, part affectée à chaque mois, mode de paiement, saisi par, annulé, motif |
+| versements | Adhésions et cotisations, avec leur reçu | numéro de reçu, membre, type, montant, date, mode de paiement, saisi par, annulé, motif |
 | ecritures | Recettes et dépenses | type, date, montant, compte, rubrique, libellé, versement lié, année, saisi par, annulée |
 | justificatifs | Pièces des dépenses | écriture, image réduite |
 | comptes | Caisse, banque, monnaie mobile | nom, solde d'ouverture |
@@ -173,7 +191,7 @@ Si l'association dispose plus tard d'un budget, les photos pourront passer dans 
 | exercices | Années | année, ouverte ou close, soldes à la clôture |
 | cartes | Copie publique lue par le QR code | code aléatoire, membre, informations autorisées, active |
 | utilisateurs | Comptes et droits | nom, rôle, actif |
-| compteurs | Numérotation | dernier numéro de membre, dernier numéro de reçu |
+| appareils | Séries de numéros | lettre de la série, utilisateur, dernier numéro de membre, dernier numéro de reçu |
 | journal | Trace des actions | auteur, action, objet, date |
 
 Règles :

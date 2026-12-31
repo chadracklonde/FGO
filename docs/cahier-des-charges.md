@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.3 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.4 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -52,7 +52,12 @@ Fonctions : saisir, modifier, rechercher, filtrer par catégorie ou situation, i
 
 - Le paiement de l'adhésion et chaque cotisation sont enregistrés sur la fiche du membre.
 - Les mois se règlent à la suite, jusqu'en décembre. Un versement peut couvrir plusieurs mois. Une nouvelle année commence après la clôture.
-- La fiche montre les mois payés et les mois dus.
+- Un membre peut payer une partie d'un mois. Chaque mois est alors payé, partiel ou dû.
+- Un versement solde d'abord le mois impayé le plus ancien, et le surplus passe au mois suivant, jusqu'en décembre.
+- La fiche montre les mois payés, les mois partiels avec leur reste et les mois dus.
+- Le reçu indique le montant versé, les mois concernés et le reste à payer.
+
+Exemple avec une cotisation de 5 $ : un versement de 8 $ solde janvier et laisse 2 $ à payer sur février.
 - Chaque versement produit un reçu numéroté, à imprimer ou à envoyer.
 - Chaque versement crée automatiquement une recette dans le module Finances.
 - Proposition : un reçu ne s'efface pas. Une erreur se corrige par une annulation motivée, qui annule aussi la recette et reste visible.
@@ -149,7 +154,7 @@ Si l'association dispose plus tard d'un budget, les photos pourront passer dans 
 | categories | Catégories de membres | nom, montant d'adhésion, montants de cotisation avec leur date d'effet, active |
 | membres | Fiches | numéro, nom, sexe, date de naissance, adresse, téléphone, catégorie, situations, date d'adhésion, statut |
 | photos | Photos des membres | membre, image réduite |
-| versements | Adhésions et cotisations, avec leur reçu | numéro de reçu, membre, type, montant, date, mois couverts, mode de paiement, saisi par, annulé, motif |
+| versements | Adhésions et cotisations, avec leur reçu | numéro de reçu, membre, type, montant, date, part affectée à chaque mois, mode de paiement, saisi par, annulé, motif |
 | ecritures | Recettes et dépenses | type, date, montant, compte, rubrique, libellé, versement lié, année, saisi par, annulée |
 | justificatifs | Pièces des dépenses | écriture, image réduite |
 | comptes | Caisse, banque, monnaie mobile | nom, solde d'ouverture |
@@ -189,4 +194,4 @@ Espace personnel où le membre se connecte, paiement en ligne, envoi automatique
 5. Une seule devise, ou deux avec un taux de change ?
 6. La connexion internet est-elle fiable là où la saisie se fera ?
 7. Une dépense doit-elle être approuvée avant d'être payée ? Par qui ?
-8. Un membre peut-il payer une partie d'un mois ?
+8. Si l'adhésion n'est payée qu'en partie, la carte est-elle délivrée tout de suite ?

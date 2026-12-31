@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.8 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.9 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -62,6 +62,7 @@ Reprise de l'existant (proposition) : importer la liste actuelle des adhérents 
 - Les mois se règlent à la suite, jusqu'en décembre. Un versement peut couvrir plusieurs mois. Une nouvelle année commence après la clôture.
 - Un membre peut payer une partie d'un mois. Chaque mois est alors payé, partiel ou dû.
 - Un versement solde d'abord le mois impayé le plus ancien, et le surplus passe au mois suivant, jusqu'en décembre.
+- Pour les membres déjà inscrits, les cotisations passées sont saisies à la main, avec leur date réelle. Proposition : chaque fiche porte le premier mois dû, prérempli avec le mois d'adhésion et modifiable.
 - La fiche montre les mois payés, les mois partiels avec leur reste et les mois dus.
 - Le reçu indique le montant versé, les mois concernés et le reste à payer.
 
@@ -111,6 +112,19 @@ Propositions :
 - pour un membre mineur, la photo et l'historique sont masqués ;
 - l'adresse de la page contient un code aléatoire, impossible à deviner à partir du numéro de membre ;
 - une carte perdue peut être désactivée et remplacée.
+
+## 7 bis. Signatures et sceau (proposition, à valider)
+
+| Document | Signature et sceau | Preuve d'authenticité |
+|---|---|---|
+| Fiche d'adhésion | à la main, sur la fiche imprimée | signatures manuscrites, fiche signée conservée |
+| Reçu | aucun sceau, nom de la personne qui encaisse | numéro unique et QR code |
+| Carte de membre | images appliquées après validation par la Direction Exécutive | QR code |
+
+- Sans validation, la carte s'imprime sans signature ni sceau, pour être signée à la main.
+- Les images de la signature et du sceau sont réservées au super admin et à la Direction Exécutive, qui aurait son propre rôle. Elles ne sont jamais placées dans le dépôt GitHub.
+- Une image imprimée peut être recopiée. Le QR code permet de vérifier le document dans la base, une fois la saisie synchronisée.
+- La page de vérification d'un reçu montre seulement son numéro, sa date, son montant et s'il est annulé.
 
 ## 8. Utilisateurs et droits d'accès
 
@@ -227,11 +241,10 @@ Attendus : logo en fichier (PNG transparent ou SVG), modèle et largeur de papie
 
 ## 12. Questions ouvertes
 
-1. Pour les adhérents déjà inscrits, à partir de quel mois les cotisations sont-elles comptées ?
-2. Qui encaisse et saisit les cotisations : le secrétaire, le comptable ou les deux ?
-3. Un membre qui adhère en mai doit-il les mois à partir de mai ?
-4. Les mois impayés en décembre restent-ils dus l'année suivante ?
-5. Une seule devise (USD), ou aussi le franc congolais avec un taux de change ?
-6. La connexion internet est-elle fiable là où la saisie se fera ?
-7. Une dépense doit-elle être approuvée avant d'être payée ? Par qui ?
-8. Si l'adhésion n'est payée qu'en partie, la carte est-elle délivrée tout de suite ?
+1. Qui encaisse et saisit les cotisations : le secrétaire, le comptable ou les deux ?
+2. Un membre qui adhère en mai doit-il les mois à partir de mai ?
+3. Les mois impayés en décembre restent-ils dus l'année suivante ?
+4. Une seule devise (USD), ou aussi le franc congolais avec un taux de change ?
+5. La connexion internet est-elle fiable là où la saisie se fera ?
+6. Une dépense doit-elle être approuvée avant d'être payée ? Par qui ?
+7. Si l'adhésion n'est payée qu'en partie, la carte est-elle délivrée tout de suite ?

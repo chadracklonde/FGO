@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.18 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.19 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -116,7 +116,7 @@ La RDC est membre de l'OHADA. Le référentiel applicable est donc le SYCEBNL (s
 #### Approbation des dépenses
 
 - Une dépense est approuvée avant d'être payée, par le comptable, le Directeur exécutif ou le secrétaire général.
-- Proposition, à valider : la personne qui a saisi la dépense ne l'approuve pas.
+- La personne qui a saisi la dépense ne l'approuve pas. Le comptable n'approuve donc pas ses propres dépenses.
 - Sans connexion, l'approbation est donnée sur un bon signé, photographié avec la dépense, puis confirmée dans l'application après synchronisation.
 
 ### 6.3 Deux devises et taux de change
@@ -159,6 +159,7 @@ Module qu'on active dans les paramètres.
 ### Fiche de l'agent
 
 - identité, photo, contacts ;
+- la fondation emploie à la fois des salariés et des bénévoles recevant des primes ;
 - fonction, service, statut (salarié, bénévole indemnisé, stagiaire, bénévole) ;
 - dates de début et de fin, contrat ou lettre d'engagement photographié ;
 - salaire de base et primes, avec leur devise et leur date d'effet ;
@@ -324,8 +325,3 @@ Espace personnel où le membre se connecte, paiement en ligne, envoi automatique
 Reçus (photos) : fiche d'adhésion, carte recto et verso, carnet de reçus, liste des adhérents.
 
 Attendus : logo en fichier (PNG transparent ou SVG), modèle et largeur de papier de la petite imprimante.
-
-## 12. Questions ouvertes
-
-1. Le comptable peut-il approuver une dépense qu'il a saisie lui-même ?
-2. Les agents sont-ils salariés, bénévoles recevant des primes, ou les deux ?

@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.3 (version 1.2 validée ; carte d'agent à valider), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 1.4 (version 1.2 validée ; carte de service au format vertical), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -199,8 +199,10 @@ La liste à payer approuvée vaut approbation de la dépense.
 ### Carte d'agent (carte de service)
 
 - Créée depuis la fiche de l'agent. Un formulaire complète ce que la carte demande : photo, fonction, service, matricule, date de délivrance et date de fin de validité.
-- Recto : en-tête de la fondation, numéro de carte, photo, noms, lieu et date de naissance, fonction, service, matricule, adresse, code QR, signature du Directeur exécutif. Verso : demande d'assistance au porteur et numéro à appeler si la carte est retrouvée.
-- Format carte bancaire (85,6 × 54 mm), pour salariés et bénévoles.
+- Format vertical retenu (54 × 85,6 mm), pour salariés et bénévoles.
+- Recto : symbole et nom de la fondation, numéro de carte, photo, noms, fonction, lieu et date de naissance, service, matricule, adresse, code QR, date de délivrance, date de fin de validité et signature du Directeur exécutif.
+- Verso : logo complet, demande d'assistance au porteur, numéro à appeler si la carte est retrouvée, adresse et contacts de la fondation.
+- Un nom ou une adresse trop longs sont réduits automatiquement pour ne pas déborder.
 - Validité d'un an, réglable (proposition).
 - États : validée, imprimée, suspendue, perdue, annulée, expirée. Le remplacement d'une carte perdue désactive l'ancien code QR. Les impressions sont enregistrées.
 - Le code QR ouvre une page publique qui dit si la carte est valable et montre la photo, les noms, la fonction, le service, le matricule, le numéro de carte et les dates. L'adresse, la date de naissance et la rémunération n'y figurent jamais.

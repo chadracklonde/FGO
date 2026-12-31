@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.7 (catégories de départ ajoutées ; version 1.2 validée ; carte de service verticale, carte de membre horizontale dont le design est validé, règles d'encaissement de l'adhésion ajoutées), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 1.8 (catégories de départ, tableau de bord du secrétaire général ; version 1.2 validée ; carte de service verticale, carte de membre horizontale dont le design est validé, règles d'encaissement de l'adhésion ajoutées), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -164,7 +164,7 @@ Il résume la situation de la fondation et son évolution.
 | Contrôle | souches à vérifier ou manquantes, cartes à valider, dépenses à approuver |
 | Évolution | courbes mensuelles des membres, des recettes et des dépenses |
 
-- Les membres du conseil d'administration le consultent, qu'ils aient un accès en lecture ou en modification. Le Directeur exécutif, le comptable et le super admin aussi.
+- Les membres du conseil d'administration le consultent, qu'ils aient un accès en lecture ou en modification. Le Directeur exécutif, le secrétaire général, le comptable et le super admin aussi.
 - Proposition : le secrétaire voit la partie Membres.
 - Il affiche la date de la dernière synchronisation, car les saisies faites hors ligne sur un autre appareil n'y figurent pas encore.
 

@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.6 (version 1.2 validée ; carte de service verticale, carte de membre horizontale dont le design est validé, règles d'encaissement de l'adhésion ajoutées), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 1.7 (catégories de départ ajoutées ; version 1.2 validée ; carte de service verticale, carte de membre horizontale dont le design est validé, règles d'encaissement de l'adhésion ajoutées), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -31,7 +31,7 @@ L'application est en français.
 
 Les réglages sont saisis dans l'application, sans intervention d'un développeur.
 
-- Catégories de membres : nom, montant d'adhésion, montant de la cotisation mensuelle. Aucune catégorie ni aucun montant n'est imposé au départ.
+- Catégories de membres : nom, montant d'adhésion, montant de la cotisation mensuelle. Les noms et les montants restent modifiables. Catégories saisies au départ, la cotisation mensuelle étant égale à l'adhésion : Membre simple 1 USD ; Membre physique 5 USD ; Membre des bureaux 10 USD ; Membre du conseil d'administration 100 USD ; Président du conseil d'administration 200 USD.
 - Proposition : deux champs de montant, le second prérempli avec le premier, car aujourd'hui la cotisation mensuelle est égale au montant d'adhésion.
 - Proposition : un nouveau montant s'applique à partir de sa date d'effet et laisse intacts les reçus déjà émis. Une catégorie déjà utilisée peut être désactivée, pas supprimée.
 - Identité de l'association : nom, logo, adresse, signataires (nom, fonction, mention « a.i. » pour un intérim).

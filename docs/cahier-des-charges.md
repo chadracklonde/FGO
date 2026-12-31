@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.1 (à valider), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 1.2 (à valider), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -25,6 +25,7 @@ L'application est en français.
 11. Dons et donateurs
 12. Inventaire
 13. Communication
+14. États annuels
 
 ## 3. Paramètres
 
@@ -124,6 +125,13 @@ La RDC est membre de l'OHADA. Le référentiel applicable est donc le SYCEBNL (s
 - La personne qui a saisi la dépense ne l'approuve pas. Le comptable n'approuve donc pas ses propres dépenses.
 - Sans connexion, l'approbation est donnée sur un bon signé, photographié avec la dépense, puis confirmée dans l'application après synchronisation.
 - Une dépense déjà payée puis rejetée reste dans la caisse, marquée « rejetée, à régulariser ».
+
+#### États annuels
+
+- À la clôture, l'application prépare les états prévus par le SYCEBNL, selon le système applicable à la fondation (système minimal de trésorerie pour une petite entité).
+- Elle reprend les écritures, les soldes des caisses, l'inventaire et le registre des donateurs.
+- Un comptable fournit les modèles officiels et la correspondance avec les rubriques, puis vérifie les états avant leur signature.
+- Export en PDF et en tableur.
 
 ### 6.3 Deux devises et taux de change
 
@@ -369,8 +377,7 @@ Règles :
 Après la mise en service, même un an plus tard :
 
 - réunions : convocations, présences, procès-verbaux, suivi des décisions ;
-- courrier et documents : statuts, lettres reçues et envoyées, attestations ;
-- états annuels demandés par le SYCEBNL. En attendant, le comptable les prépare hors de l'application, à partir des exports.
+- courrier et documents : statuts, lettres reçues et envoyées, attestations.
 
 Aussi hors de la première version (proposition) : espace personnel du membre, paiement en ligne, envoi automatique de messages.
 

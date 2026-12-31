@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.17 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.18 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -19,6 +19,7 @@ L'application est en français.
 5. Cartes de membre et QR code
 6. Utilisateurs et droits d'accès
 7. Tableau de bord
+8. Agents et rémunérations
 
 ## 3. Paramètres
 
@@ -150,6 +151,31 @@ Il résume la situation de la fondation et son évolution.
 - Les membres du conseil d'administration le consultent, qu'ils aient un accès en lecture ou en modification. Le Directeur exécutif, le comptable et le super admin aussi.
 - Proposition : le secrétaire voit la partie Membres.
 - Il affiche la date de la dernière synchronisation, car les saisies faites hors ligne sur un autre appareil n'y figurent pas encore.
+
+## 6 bis. Agents et rémunérations (proposition)
+
+Module qu'on active dans les paramètres.
+
+### Fiche de l'agent
+
+- identité, photo, contacts ;
+- fonction, service, statut (salarié, bénévole indemnisé, stagiaire, bénévole) ;
+- dates de début et de fin, contrat ou lettre d'engagement photographié ;
+- salaire de base et primes, avec leur devise et leur date d'effet ;
+- lien avec la fiche de membre, si l'agent est aussi membre ;
+- historique des paiements, des avances et des congés.
+
+### Paiements
+
+- Chaque mois, l'application prépare la liste à payer : salaire, primes, moins avances et retenues.
+- La liste est approuvée, puis payée. Nul n'approuve son propre paiement.
+- Chaque paiement crée une dépense dans les Finances et un bulletin ou un reçu, signé par l'agent.
+- Une avance est suivie jusqu'à son remboursement complet.
+- Les impôts et cotisations sociales dus en RDC (IPR, CNSS, INPP) sont saisis en montants. Leur calcul est à définir avec un comptable.
+
+### Accès
+
+Les fiches et les montants sont réservés au super admin, au comptable, au Directeur exécutif et au secrétaire général. Le conseil d'administration voit le total des rémunérations dans le tableau de bord.
 
 ## 7. Cartes de membre et QR code
 
@@ -302,3 +328,4 @@ Attendus : logo en fichier (PNG transparent ou SVG), modèle et largeur de papie
 ## 12. Questions ouvertes
 
 1. Le comptable peut-il approuver une dépense qu'il a saisie lui-même ?
+2. Les agents sont-ils salariés, bénévoles recevant des primes, ou les deux ?

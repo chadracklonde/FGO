@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.13 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.14 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -66,8 +66,8 @@ Reprise de l'existant (proposition) : importer la liste actuelle des adhérents 
 - Pour les membres déjà inscrits, les cotisations passées sont saisies à la main, avec leur date réelle. Proposition : chaque fiche porte le premier mois dû, prérempli avec le mois d'adhésion et modifiable.
 - La fiche montre les mois payés, les mois partiels avec leur reste et les mois dus.
 - Le reçu indique le montant versé, les mois concernés et le reste à payer.
-
-Exemple avec une cotisation de 5 $ : un versement de 8 $ solde janvier et laisse 2 $ à payer sur février.
+- Exemple avec une cotisation de 5 $ : un versement de 8 $ solde janvier et laisse 2 $ à payer sur février.
+- Le comptable encaisse et saisit les cotisations. Le super admin peut autoriser temporairement un remplaçant, par exemple le secrétaire. Un remplaçant ne vérifie pas ses propres encaissements.
 - Chaque versement produit un reçu numéroté, à imprimer (dont sur une petite imprimante à tickets) ou à envoyer.
 - Le reçu reprend le carnet actuel : numéro, nom du membre (M., Mme, Mlle), somme, motif, lieu, date et signature. Une version étroite est prévue pour l'imprimante à tickets.
 - Chaque versement crée automatiquement une recette dans le module Finances.
@@ -84,7 +84,7 @@ Règles (proposition) :
 
 - Un versement avec reçu manuel reste marqué « souche manquante » tant que la photo n'est pas ajoutée.
 - Le numéro du carnet est enregistré à côté du numéro du système. Un numéro de carnet saisi deux fois est signalé, au plus tard à la synchronisation.
-- Toute souche est vérifiée. Le vérificateur compare son montant au montant saisi et marque le reçu « vérifié ». Ce n'est jamais la personne qui a encaissé, même si le comptable encaisse lui-même.
+- Toute souche est vérifiée. Le vérificateur compare son montant au montant saisi et marque le reçu « vérifié ». Le vérificateur est le Directeur exécutif, qui contrôle les souches et la caisse.
 - La photo est prise et conservée même hors ligne. L'application la recadre sur la souche, la passe en niveaux de gris et la compresse (WebP, 1 000 pixels de large, 30 à 50 Ko). L'agent contrôle qu'elle reste lisible avant de valider.
 - Les justificatifs de dépense sont compressés de la même façon.
 
@@ -138,7 +138,7 @@ Propositions :
 | Carte de membre | images appliquées après validation par la Direction Exécutive | QR code |
 
 - Sans validation, la carte s'imprime sans signature ni sceau, pour être signée à la main.
-- Les images de la signature et du sceau sont réservées au super admin et à la Direction Exécutive, qui aurait son propre rôle. Elles ne sont jamais placées dans le dépôt GitHub.
+- Les images de la signature et du sceau sont réservées au super admin et à la Direction Exécutive, qui a son propre rôle. Elles ne sont jamais placées dans le dépôt GitHub.
 - Une image imprimée peut être recopiée. Le QR code permet de vérifier le document dans la base, une fois la saisie synchronisée.
 - La page de vérification d'un reçu montre seulement son numéro, sa date, son montant et s'il est annulé.
 
@@ -149,8 +149,9 @@ Propositions :
 | Super admin | écriture | écriture | écriture |
 | Conseil d'administration, modification | écriture | écriture | lecture |
 | Conseil d'administration, lecture | lecture | lecture | aucun |
-| Secrétaire | écriture | aucun | aucun |
-| Comptable, chargé des finances | lecture | écriture | aucun |
+| Secrétaire | fiches en écriture, cotisations en lecture | aucun | aucun |
+| Comptable, chargé des finances | fiches en lecture, cotisations en écriture | écriture | aucun |
+| Directeur exécutif | lecture, validation des cartes et des reçus | lecture | aucun |
 
 La répartition du détail (lecture ou aucun accès) est une proposition. Seul le super admin crée les comptes et attribue les rôles.
 
@@ -241,7 +242,7 @@ Règles :
 
 - L'enregistrement d'un versement écrit en une seule opération le versement, la recette, le numéro de reçu et l'historique de la carte. Tout est enregistré, ou rien.
 - Le montant payé est copié dans le versement. Un changement de tarif ne modifie pas le passé.
-- Le secrétaire peut créer la recette liée à une cotisation qu'il saisit, sans accéder au reste des finances.
+- Un remplaçant peut créer la recette liée à une cotisation qu'il saisit, sans accéder au reste des finances.
 - Les mois dus, les retards et les soldes sont calculés à partir des versements et des écritures.
 - Les photos et justificatifs sont séparés pour que les listes se chargent vite.
 
@@ -257,7 +258,6 @@ Attendus : logo en fichier (PNG transparent ou SVG), modèle et largeur de papie
 
 ## 12. Questions ouvertes
 
-1. Qui encaisse et saisit les cotisations : le secrétaire, le comptable ou les deux ?
-2. Une seule devise (USD), ou aussi le franc congolais avec un taux de change ?
-3. La connexion internet est-elle fiable là où la saisie se fera ?
-4. Une dépense doit-elle être approuvée avant d'être payée ? Par qui ?
+1. Une seule devise (USD), ou aussi le franc congolais avec un taux de change ?
+2. La connexion internet est-elle fiable là où la saisie se fera ?
+3. Une dépense doit-elle être approuvée avant d'être payée ? Par qui ?

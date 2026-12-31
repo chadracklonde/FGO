@@ -1,12 +1,12 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.7 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.8 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
 ## 1. Objet
 
-Une plateforme tout-en-un qui assiste l'association dans sa gestion courante. La première version couvre les membres, les adhésions, les cotisations et les finances. D'autres modules pourront s'ajouter.
+Une plateforme tout-en-un pour la Fondation Georges Okanda (FGO), asbl établie à Kindu (RDC). Elle assiste la fondation dans sa gestion courante. La première version couvre les membres, les adhésions, les cotisations et les finances. D'autres modules pourront s'ajouter.
 
 L'application est en français.
 
@@ -26,7 +26,7 @@ Les réglages sont saisis dans l'application, sans intervention d'un développeu
 - Catégories de membres : nom, montant d'adhésion, montant de la cotisation mensuelle. Aucune catégorie ni aucun montant n'est imposé au départ.
 - Proposition : deux champs de montant, le second prérempli avec le premier, car aujourd'hui la cotisation mensuelle est égale au montant d'adhésion.
 - Proposition : un nouveau montant s'applique à partir de sa date d'effet et laisse intacts les reçus déjà émis. Une catégorie déjà utilisée peut être désactivée, pas supprimée.
-- Identité de l'association : nom, logo, adresse, signataires.
+- Identité de l'association : nom, logo, adresse, signataires (nom, fonction, mention « a.i. » pour un intérim).
 - Devise.
 - Rubriques de recettes et de dépenses.
 - Informations visibles sur la page publique du QR code.
@@ -35,18 +35,26 @@ Les réglages sont saisis dans l'application, sans intervention d'un développeu
 
 Chaque membre a une fiche dans la base de données.
 
-Contenu de la fiche (à remplacer par le modèle que fournira l'association) :
+Contenu de la fiche, d'après le modèle vierge de la fondation :
 
-- numéro de membre, unique et attribué par le système ;
-- nom, photo, sexe, date de naissance, adresse, téléphone ;
-- catégorie ;
-- situation (orphelin, veuf ou veuve, commerçant, autre) ;
-- date d'adhésion, statut (actif, suspendu, sorti) ;
-- historique des cotisations et des reçus.
+- numéro de fiche suivi de l'année, et photo ;
+- nom, post-nom et prénom ;
+- lieu et date de naissance, sexe, état civil ;
+- profession, niveau d'études ;
+- adresse, téléphone, e-mail ;
+- province d'origine, nationalité ;
+- qualité ou fonction ;
+- déclaration d'avoir lu le statut et le règlement, date, signature du membre et de la Direction Exécutive.
+
+Champs ajoutés (proposition) : catégorie, situation (orphelin, veuf, commerçant, autre), statut (actif, suspendu, sorti), type de membre (personne ou groupe, car la liste actuelle compte un groupe d'amis).
+
+La fiche imprimée reprend le modèle : logo, en-tête, filigrane « F.G.O » et adresse en pied de page. La déclaration est préremplie.
 
 Proposition : la catégorie fixe les montants, la situation sert à identifier la personne.
 
 Fonctions : saisir, modifier, rechercher, filtrer par catégorie ou situation, imprimer la fiche selon le modèle, avec le logo.
+
+Reprise de l'existant (proposition) : importer la liste actuelle des adhérents (noms, montant, date d'adhésion) et compléter les fiches ensuite.
 
 ## 5. Cotisations et reçus
 
@@ -59,6 +67,7 @@ Fonctions : saisir, modifier, rechercher, filtrer par catégorie ou situation, i
 
 Exemple avec une cotisation de 5 $ : un versement de 8 $ solde janvier et laisse 2 $ à payer sur février.
 - Chaque versement produit un reçu numéroté, à imprimer (dont sur une petite imprimante à tickets) ou à envoyer.
+- Le reçu reprend le carnet actuel : numéro, nom du membre (M., Mme, Mlle), somme, motif, lieu, date et signature. Une version étroite est prévue pour l'imprimante à tickets.
 - Chaque versement crée automatiquement une recette dans le module Finances.
 - Proposition : un reçu ne s'efface pas. Une erreur se corrige par une annulation motivée, qui annule aussi la recette et reste visible.
 
@@ -74,7 +83,7 @@ Exemple avec une cotisation de 5 $ : un versement de 8 $ solde janvier et laisse
 
 Recommandation : option B, avec un budget facultatif. L'association peut commencer par les recettes et les dépenses, puis saisir un budget quand elle est prête.
 
-Si l'association relève de l'espace OHADA, le référentiel applicable est le SYCEBNL (système comptable des entités à but non lucratif), en vigueur depuis le 1er janvier 2024. Il prévoit un système minimal de trésorerie pour les petites entités ([annonce de l'OHADA](https://ohada.org/disponibilite-de-lacte-uniforme-relatif-au-systeme-comptable-des-entites-a-but-non-lucratif)). Les rubriques et les états seront à faire valider par un comptable avant la construction.
+La RDC est membre de l'OHADA. Le référentiel applicable est donc le SYCEBNL (système comptable des entités à but non lucratif), en vigueur depuis le 1er janvier 2024. Il prévoit un système minimal de trésorerie pour les petites entités ([annonce de l'OHADA](https://ohada.org/disponibilite-de-lacte-uniforme-relatif-au-systeme-comptable-des-entites-a-but-non-lucratif)). Les rubriques et les états seront à faire valider par un comptable avant la construction.
 
 ### 6.2 Fonctions
 
@@ -87,7 +96,11 @@ Si l'association relève de l'espace OHADA, le référentiel applicable est le S
 
 ## 7. Cartes de membre et QR code
 
-À chaque adhésion, le système génère une carte de membre selon le modèle que fournira l'association.
+À chaque adhésion, le système génère une carte de membre à partir du modèle actuel, dont le design sera amélioré.
+
+- Recto : logo, nom de la fondation, Direction Exécutive, adresse et contacts, photo, noms, lieu et date de naissance, fonction, adresse du membre, lieu et date de délivrance, signataire.
+- Verso : « Laissez-passer », avec la demande d'assistance aux autorités civiles et militaires.
+- Ajouts proposés : numéro de membre et QR code.
 
 La carte porte un QR code qui ouvre une page publique : nom, photo, date d'adhésion, historique des cotisations.
 
@@ -206,21 +219,19 @@ Règles :
 
 Espace personnel où le membre se connecte, paiement en ligne, envoi automatique de rappels.
 
-## 11. À fournir par l'association
+## 11. Éléments reçus et attendus
 
-- Modèle de la carte de membre.
-- Modèle de la fiche de membre.
-- Logo et identité.
-- Modèle de reçu.
-- Modèle et largeur de papier de la petite imprimante.
+Reçus (photos) : fiche d'adhésion, carte recto et verso, carnet de reçus, liste des adhérents.
+
+Attendus : logo en fichier (PNG transparent ou SVG), modèle et largeur de papier de la petite imprimante.
 
 ## 12. Questions ouvertes
 
-1. Dans quel pays l'association est-elle enregistrée ? Est-ce une association ou une fondation ?
+1. Pour les adhérents déjà inscrits, à partir de quel mois les cotisations sont-elles comptées ?
 2. Qui encaisse et saisit les cotisations : le secrétaire, le comptable ou les deux ?
 3. Un membre qui adhère en mai doit-il les mois à partir de mai ?
 4. Les mois impayés en décembre restent-ils dus l'année suivante ?
-5. Une seule devise, ou deux avec un taux de change ?
+5. Une seule devise (USD), ou aussi le franc congolais avec un taux de change ?
 6. La connexion internet est-elle fiable là où la saisie se fera ?
 7. Une dépense doit-elle être approuvée avant d'être payée ? Par qui ?
 8. Si l'adhésion n'est payée qu'en partie, la carte est-elle délivrée tout de suite ?

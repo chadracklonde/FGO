@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.9 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.10 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -71,6 +71,20 @@ Exemple avec une cotisation de 5 $ : un versement de 8 $ solde janvier et laisse
 - Le reçu reprend le carnet actuel : numéro, nom du membre (M., Mme, Mlle), somme, motif, lieu, date et signature. Une version étroite est prévue pour l'imprimante à tickets.
 - Chaque versement crée automatiquement une recette dans le module Finances.
 - Proposition : un reçu ne s'efface pas. Une erreur se corrige par une annulation motivée, qui annule aussi la recette et reste visible.
+
+### 5.1 Reçu électronique ou manuel
+
+À l'enregistrement d'un versement, l'application demande : « Voulez-vous un reçu électronique ? »
+
+- Oui : le reçu est imprimé ou envoyé.
+- Non, ou impression impossible : l'agent remplit le reçu du carnet, signe la souche, saisit son numéro et la photographie avec l'application.
+
+Règles (proposition) :
+
+- Un versement avec reçu manuel reste marqué « souche manquante » tant que la photo n'est pas ajoutée.
+- Le numéro du carnet est enregistré à côté du numéro du système. Un numéro de carnet saisi deux fois est signalé, au plus tard à la synchronisation.
+- Le comptable compare le montant de la souche au montant saisi et marque le reçu « vérifié ».
+- La photo est prise et conservée même hors ligne, en niveaux de gris et réduite à environ 50 Ko.
 
 ## 6. Finances
 
@@ -192,7 +206,7 @@ Une petite association reste loin de ces limites. En cas de dépassement, le ser
 
 Ces deux services exigent la formule payante.
 
-- Photos et justificatifs : réduits sur l'appareil avant envoi (environ 50 Ko par photo, 150 Ko par justificatif) et conservés dans la base de données. Avec 300 membres et 1 000 justificatifs par an, l'estimation est d'environ 165 Mo la première année, puis 150 Mo par an.
+- Photos et justificatifs : réduits sur l'appareil avant envoi (environ 50 Ko par photo, 150 Ko par justificatif) et conservés dans la base de données. Avec 300 membres et 1 000 justificatifs par an, l'estimation est d'environ 165 Mo la première année, puis 150 Mo par an. Les souches s'ajoutent : au plus 180 Mo par an si chacun des 300 membres paie douze fois avec un reçu manuel.
 - Numéros de reçu : attribués par l'appareil dans sa propre série, et contrôlés par les règles de sécurité.
 - Cartes, reçus et rapports en PDF : produits par le navigateur.
 - Page du QR code : lit une copie publique limitée aux informations autorisées, accessible seulement avec le code aléatoire de la carte.
@@ -209,9 +223,9 @@ Si l'association dispose plus tard d'un budget, les photos pourront passer dans 
 | categories | Catégories de membres | nom, montant d'adhésion, montants de cotisation avec leur date d'effet, active |
 | membres | Fiches | numéro, nom, sexe, date de naissance, adresse, téléphone, catégorie, situations, date d'adhésion, statut |
 | photos | Photos des membres | membre, image réduite |
-| versements | Adhésions et cotisations, avec leur reçu | numéro de reçu, membre, type, montant, date, mode de paiement, saisi par, annulé, motif |
+| versements | Adhésions et cotisations, avec leur reçu | numéro de reçu, membre, type, montant, date, mode de paiement, type de reçu, numéro de carnet, vérifié par, saisi par, annulé, motif |
 | ecritures | Recettes et dépenses | type, date, montant, compte, rubrique, libellé, versement lié, année, saisi par, annulée |
-| justificatifs | Pièces des dépenses | écriture, image réduite |
+| justificatifs | Pièces des dépenses et souches des reçus manuels | écriture ou versement, image réduite |
 | comptes | Caisse, banque, monnaie mobile | nom, solde d'ouverture |
 | rubriques | Classement des recettes et dépenses | nom, type |
 | budgets | Prévisions facultatives | année, rubrique, montant |

@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.14 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.15 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -27,7 +27,7 @@ Les réglages sont saisis dans l'application, sans intervention d'un développeu
 - Proposition : deux champs de montant, le second prérempli avec le premier, car aujourd'hui la cotisation mensuelle est égale au montant d'adhésion.
 - Proposition : un nouveau montant s'applique à partir de sa date d'effet et laisse intacts les reçus déjà émis. Une catégorie déjà utilisée peut être désactivée, pas supprimée.
 - Identité de l'association : nom, logo, adresse, signataires (nom, fonction, mention « a.i. » pour un intérim).
-- Devise.
+- Devises : dollar (USD) et franc congolais (CDF). Les montants des catégories sont en dollars (proposition).
 - Rubriques de recettes et de dépenses.
 - Informations visibles sur la page publique du QR code.
 
@@ -110,6 +110,22 @@ La RDC est membre de l'OHADA. Le référentiel applicable est donc le SYCEBNL (s
 - Rapports : journal, solde par compte, recettes et dépenses par rubrique sur une période, budget comparé au réalisé, membres en retard.
 - Export en PDF et en tableur.
 - Clôture annuelle : l'année close n'est plus modifiable et les soldes sont reportés.
+
+### 6.3 Deux devises et taux de change
+
+- Chaque opération est saisie en dollars ou en francs.
+- À chaque enregistrement, l'application demande le taux (1 USD = x CDF). Le comptable, ou son remplaçant, le saisit.
+- Le taux est conservé avec l'opération. Un nouveau taux ne modifie aucune opération passée.
+
+Précautions (proposition) :
+
+- Le dernier taux saisi est proposé et doit être confirmé. Un écart de plus de 10 % avec lui déclenche une alerte.
+- Chaque devise a sa caisse et son solde. Les rapports montrent les deux soldes, puis les équivalents au taux de chaque opération.
+- Changer des francs en dollars est une opération de change entre deux caisses, et non une recette ou une dépense.
+- L'équivalent est arrondi au cent. Un reste inférieur à 0,01 $ compte comme payé.
+- Une erreur de taux se corrige par une annulation et une nouvelle saisie.
+- Le reçu indique la somme reçue, sa devise, le taux et l'équivalent en dollars.
+- La monnaie des états comptables officiels est à confirmer par un comptable.
 
 ## 7. Cartes de membre et QR code
 
@@ -226,10 +242,10 @@ Si l'association dispose plus tard d'un budget, les photos pourront passer dans 
 | categories | Catégories de membres | nom, montant d'adhésion, montants de cotisation avec leur date d'effet, active |
 | membres | Fiches | numéro, nom, sexe, date de naissance, adresse, téléphone, catégorie, situations, date d'adhésion, statut |
 | photos | Photos des membres | membre, image réduite |
-| versements | Adhésions et cotisations, avec leur reçu | numéro de reçu, membre, type, montant, date, mode de paiement, type de reçu, numéro de carnet, vérifié par, saisi par, annulé, motif |
-| ecritures | Recettes et dépenses | type, date, montant, compte, rubrique, libellé, versement lié, année, saisi par, annulée |
+| versements | Adhésions et cotisations, avec leur reçu | numéro de reçu, membre, type, montant, devise, taux, date, mode de paiement, type de reçu, numéro de carnet, vérifié par, saisi par, annulé, motif |
+| ecritures | Recettes et dépenses | type, date, montant, devise, taux, compte, rubrique, libellé, versement lié, année, saisi par, annulée |
 | justificatifs | Pièces des dépenses et souches des reçus manuels | écriture ou versement, image réduite |
-| comptes | Caisse, banque, monnaie mobile | nom, solde d'ouverture |
+| comptes | Caisse, banque, monnaie mobile | nom, devise, solde d'ouverture |
 | rubriques | Classement des recettes et dépenses | nom, type |
 | budgets | Prévisions facultatives | année, rubrique, montant |
 | exercices | Années | année, ouverte ou close, soldes à la clôture |
@@ -258,6 +274,5 @@ Attendus : logo en fichier (PNG transparent ou SVG), modèle et largeur de papie
 
 ## 12. Questions ouvertes
 
-1. Une seule devise (USD), ou aussi le franc congolais avec un taux de change ?
-2. La connexion internet est-elle fiable là où la saisie se fera ?
-3. Une dépense doit-elle être approuvée avant d'être payée ? Par qui ?
+1. La connexion internet est-elle fiable là où la saisie se fera ?
+2. Une dépense doit-elle être approuvée avant d'être payée ? Par qui ?

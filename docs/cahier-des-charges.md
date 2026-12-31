@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.5 (version 1.2 validée ; carte de service verticale, règles d'encaissement de l'adhésion ajoutées), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 1.6 (version 1.2 validée ; carte de service verticale, carte de membre horizontale, règles d'encaissement de l'adhésion ajoutées), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -241,7 +241,7 @@ La liste à payer approuvée vaut approbation de la dépense.
 
 ## 7. Cartes de membre et QR code
 
-La fiche est créée dès le premier versement. La carte est délivrée quand l'adhésion est entièrement payée. Le système génère alors la carte de membre à partir du modèle actuel, dont le design sera amélioré.
+La fiche est créée dès le premier versement. La carte est délivrée quand l'adhésion est entièrement payée. Le système génère alors la carte de membre à partir du modèle actuel, avec un design amélioré, au format horizontal (85,6 × 54 mm).
 
 - Recto : logo, nom de la fondation, Direction Exécutive, adresse et contacts, photo, noms, lieu et date de naissance, fonction, adresse du membre, lieu et date de délivrance, signataire.
 - Verso : « Laissez-passer », avec la demande d'assistance aux autorités civiles et militaires.

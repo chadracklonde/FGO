@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.12 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.13 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -113,7 +113,7 @@ La RDC est membre de l'OHADA. Le référentiel applicable est donc le SYCEBNL (s
 
 ## 7. Cartes de membre et QR code
 
-À chaque adhésion, le système génère une carte de membre à partir du modèle actuel, dont le design sera amélioré.
+La fiche est créée dès le premier versement. La carte est délivrée quand l'adhésion est entièrement payée. Le système génère alors la carte de membre à partir du modèle actuel, dont le design sera amélioré.
 
 - Recto : logo, nom de la fondation, Direction Exécutive, adresse et contacts, photo, noms, lieu et date de naissance, fonction, adresse du membre, lieu et date de délivrance, signataire.
 - Verso : « Laissez-passer », avec la demande d'assistance aux autorités civiles et militaires.
@@ -261,4 +261,3 @@ Attendus : logo en fichier (PNG transparent ou SVG), modèle et largeur de papie
 2. Une seule devise (USD), ou aussi le franc congolais avec un taux de change ?
 3. La connexion internet est-elle fiable là où la saisie se fera ?
 4. Une dépense doit-elle être approuvée avant d'être payée ? Par qui ?
-5. Si l'adhésion n'est payée qu'en partie, la carte est-elle délivrée tout de suite ?

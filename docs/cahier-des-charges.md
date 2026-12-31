@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.2 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.3 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -141,6 +141,34 @@ Ces deux services exigent la formule payante.
 
 Si l'association dispose plus tard d'un budget, les photos pourront passer dans Cloud Storage et la numérotation sur un serveur.
 
+### 9.3 Base de données (proposition)
+
+| Collection | Contenu | Champs principaux |
+|---|---|---|
+| parametres | Réglages de l'association | nom, logo, adresse, devise, informations publiques |
+| categories | Catégories de membres | nom, montant d'adhésion, montants de cotisation avec leur date d'effet, active |
+| membres | Fiches | numéro, nom, sexe, date de naissance, adresse, téléphone, catégorie, situations, date d'adhésion, statut |
+| photos | Photos des membres | membre, image réduite |
+| versements | Adhésions et cotisations, avec leur reçu | numéro de reçu, membre, type, montant, date, mois couverts, mode de paiement, saisi par, annulé, motif |
+| ecritures | Recettes et dépenses | type, date, montant, compte, rubrique, libellé, versement lié, année, saisi par, annulée |
+| justificatifs | Pièces des dépenses | écriture, image réduite |
+| comptes | Caisse, banque, monnaie mobile | nom, solde d'ouverture |
+| rubriques | Classement des recettes et dépenses | nom, type |
+| budgets | Prévisions facultatives | année, rubrique, montant |
+| exercices | Années | année, ouverte ou close, soldes à la clôture |
+| cartes | Copie publique lue par le QR code | code aléatoire, membre, informations autorisées, active |
+| utilisateurs | Comptes et droits | nom, rôle, actif |
+| compteurs | Numérotation | dernier numéro de membre, dernier numéro de reçu |
+| journal | Trace des actions | auteur, action, objet, date |
+
+Règles :
+
+- L'enregistrement d'un versement écrit en une seule opération le versement, la recette, le numéro de reçu et l'historique de la carte. Tout est enregistré, ou rien.
+- Le montant payé est copié dans le versement. Un changement de tarif ne modifie pas le passé.
+- Le secrétaire peut créer la recette liée à une cotisation qu'il saisit, sans accéder au reste des finances.
+- Les mois dus, les retards et les soldes sont calculés à partir des versements et des écritures.
+- Les photos et justificatifs sont séparés pour que les listes se chargent vite.
+
 ## 10. Hors de la première version (proposition)
 
 Espace personnel où le membre se connecte, paiement en ligne, envoi automatique de rappels.
@@ -161,3 +189,4 @@ Espace personnel où le membre se connecte, paiement en ligne, envoi automatique
 5. Une seule devise, ou deux avec un taux de change ?
 6. La connexion internet est-elle fiable là où la saisie se fera ?
 7. Une dépense doit-elle être approuvée avant d'être payée ? Par qui ?
+8. Un membre peut-il payer une partie d'un mois ?

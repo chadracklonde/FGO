@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 0.15 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 0.16 (ébauche), 31 décembre 2026. Nom de la plateforme à choisir.
 
 Les points marqués « proposition » viennent de la rédaction et attendent une validation.
 
@@ -18,6 +18,7 @@ L'application est en français.
 4. Finances
 5. Cartes de membre et QR code
 6. Utilisateurs et droits d'accès
+7. Tableau de bord
 
 ## 3. Paramètres
 
@@ -126,6 +127,23 @@ Précautions (proposition) :
 - Une erreur de taux se corrige par une annulation et une nouvelle saisie.
 - Le reçu indique la somme reçue, sa devise, le taux et l'équivalent en dollars.
 - La monnaie des états comptables officiels est à confirmer par un comptable.
+
+### 6.4 Tableau de bord
+
+Il résume la situation de la fondation et son évolution.
+
+| Partie | Indicateurs |
+|---|---|
+| Membres | total, répartition par catégorie et par situation, nouvelles adhésions du mois et de l'année |
+| Cotisations | attendu et encaissé, membres à jour, partiels et en retard, arriérés des années passées |
+| Argent | recettes et dépenses du jour, du mois et de l'année, solde de chaque caisse en USD et en CDF |
+| Budget | prévu et réalisé, si un budget est saisi |
+| Contrôle | souches à vérifier ou manquantes, cartes à valider, dépenses à approuver |
+| Évolution | courbes mensuelles des membres, des recettes et des dépenses |
+
+- Les membres du conseil d'administration le consultent, qu'ils aient un accès en lecture ou en modification. Le Directeur exécutif, le comptable et le super admin aussi.
+- Proposition : le secrétaire voit la partie Membres.
+- Il affiche la date de la dernière synchronisation, car les saisies faites hors ligne sur un autre appareil n'y figurent pas encore.
 
 ## 7. Cartes de membre et QR code
 

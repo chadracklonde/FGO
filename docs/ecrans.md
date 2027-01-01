@@ -78,43 +78,43 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 
 | N° | Écran | État |
 |---|---|---|
-| 30 | Tableau de bord | maquetté, à valider |
+| 30 | Tableau de bord | validé |
 
 ### Finances
 
 | N° | Écran | État |
 |---|---|---|
-| 31 | Recettes et dépenses | maquetté, à valider |
-| 32 | Saisie d'une dépense | maquetté, à valider |
-| 33 | Dépenses à approuver | maquetté, à valider |
-| 34 | Caisses, change et clôture | maquetté, à valider |
-| 35 | Budget annuel | maquetté, à valider |
-| 36 | États annuels | maquetté, à valider |
+| 31 | Recettes et dépenses | validé |
+| 32 | Saisie d'une dépense | validé |
+| 33 | Dépenses à approuver | validé |
+| 34 | Caisses, change et clôture | validé |
+| 35 | Budget annuel | validé |
+| 36 | États annuels | validé |
 
 ### Agents
 
 | N° | Écran | État |
 |---|---|---|
-| 37 | Liste des agents | maquetté, à valider |
-| 38 | Fiche d'un agent | maquetté, à valider |
-| 39 | Paiements, primes et avances | maquetté, à valider |
-| 40 | Formulaire et impression de la carte de service | maquetté, à valider |
-| 41 | Vérification publique d'une carte de service | maquetté, à valider |
+| 37 | Liste des agents | validé |
+| 38 | Fiche d'un agent | validé |
+| 39 | Paiements, primes et avances | validé |
+| 40 | Formulaire et impression de la carte de service | validé |
+| 41 | Vérification publique d'une carte de service | validé |
 
 ### Messagerie et forum
 
 | N° | Écran | État |
 |---|---|---|
-| 57 | Conversations et messages | maquetté, à valider |
-| 58 | Forum : sujets et réponses | maquetté, à valider |
+| 57 | Conversations et messages | validé |
+| 58 | Forum : sujets et réponses | validé |
 
 ### Documents imprimés du lot 2
 
 | N° | Écran | État |
 |---|---|---|
-| 42 | Carte de service | maquetté, à valider |
-| 43 | Bulletin de paie | maquetté, à valider |
-| 44 | États annuels | maquetté, à valider |
+| 42 | Carte de service | validé |
+| 43 | Bulletin de paie | validé |
+| 44 | États annuels | validé |
 
 ## Lot 3
 

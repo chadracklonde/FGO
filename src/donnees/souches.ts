@@ -1,6 +1,6 @@
 import { doc, getDoc, serverTimestamp, type WriteBatch } from "firebase/firestore";
 import type { Utilisateur } from "../domaine/roles";
-import { envoyerLot } from "./envoi";
+import { decision, envoyerLot } from "./envoi";
 import { db } from "./firebase";
 
 export interface Carnet {
@@ -36,16 +36,16 @@ export function ajouterSouche(u: Utilisateur, c: Carnet, image: string): void {
 
 export function verifierRecu(u: Utilisateur, c: Carnet): void {
   void envoyerLot(
-    { uid: u.uid, action: "reçu vérifié", objet: `versements/${c.recuId}`, resume: `Vérification du carnet n° ${c.numeroCarnet}` },
-    (lot) => lot.set(doc(db, "verifications", c.recuId), { par: u.uid, le: serverTimestamp(), absenceDirecteur: u.role === "secretaire_general" }),
+    { uid: u.uid, action: "reçu vérifié", objet: `versements/${c.recuId}`, resume: `Vérification du carnet n° ${c.numeroCarnet}`, saisiePar: c.par },
+    (lot, lien) => lot.set(doc(db, "verifications", c.recuId), decision(u, lien)),
   );
 }
 
 /** L'écart reste inscrit ; la correction passe par une annulation. */
 export function signalerEcart(u: Utilisateur, c: Carnet, montantLu: number | null): void {
   void envoyerLot(
-    { uid: u.uid, action: "écart signalé", objet: `versements/${c.recuId}`, resume: `Écart sur le carnet n° ${c.numeroCarnet}`, donnees: { montantLu } },
-    (lot) => lot.set(doc(db, "ecarts", c.recuId), { par: u.uid, le: serverTimestamp(), absenceDirecteur: u.role === "secretaire_general", montantLu }),
+    { uid: u.uid, action: "écart signalé", objet: `versements/${c.recuId}`, resume: `Écart sur le carnet n° ${c.numeroCarnet}`, donnees: { montantLu }, saisiePar: c.par },
+    (lot, lien) => lot.set(doc(db, "ecarts", c.recuId), { ...decision(u, lien), montantLu }),
   );
 }
 

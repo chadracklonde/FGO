@@ -3,6 +3,7 @@ import { aujourdhui } from "../domaine/mois";
 import type { VersementRefuse } from "../domaine/refus";
 import { controler, preparerVersements } from "../domaine/versement";
 import { numeroPris } from "./appareil";
+import { auNom } from "./assistance";
 import { envoyerLot } from "./envoi";
 import type { Magasin } from "./magasin";
 import { reprendreMembre } from "./membres";
@@ -17,7 +18,7 @@ export async function renvoyerVersement(d: Magasin, s: Saisie, v: VersementRefus
   const avant = d.etat(m);
   const motifs = controler(saisie, aujourdhui(), avant.adhesion.soldee);
   if (motifs.length) throw new Error(motifs[0]);
-  const prevus = preparerVersements(saisie, membreId, avant.adhesion.resteCents, d.association.seuilResteCdf, { recuId, numero, codePublic, encaissePar: d.utilisateur.uid, encaisseParNom: d.utilisateur.nom });
+  const prevus = preparerVersements(saisie, membreId, avant.adhesion.resteCents, d.association.seuilResteCdf, { recuId, numero, codePublic, encaissePar: d.utilisateur.uid, encaisseParNom: auNom(d.utilisateur).nom });
   const carte = d.carteActive(m);
   const libre = !(await numeroPris("recu", numero));
   const recu = encaisser(

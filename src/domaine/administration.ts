@@ -44,7 +44,7 @@ export interface SauvegardeFaite {
 /** Les signatures, les copies publiques et les réservations de numéros n'y sont pas : elles se refont. */
 export const COLLECTIONS_SAUVEGARDEES = [
   "parametres", "categories", "membres", "photos", "versements", "ecritures", "carnets", "justificatifs", "annulations", "approbations", "refus_annulations",
-  "verifications", "ecarts", "cartes_membres", "validations_cartes", "impressions_cartes", "utilisateurs", "appareils", "journal",
+  "verifications", "ecarts", "cartes_membres", "validations_cartes", "impressions_cartes", "assistances", "utilisateurs", "appareils", "journal",
 ] as const;
 
 /**

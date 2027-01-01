@@ -3,6 +3,7 @@ import { aujourdhui } from "../domaine/mois";
 import { peutEditerFiches, peutEncaisser, ouvreSignature, peutRegler, peutVoirCartes, peutVoirParametres, peutVoirSouches, type Utilisateur } from "../domaine/roles";
 import { seDeconnecter } from "../donnees/compte";
 import { useMagasin } from "../donnees/magasin";
+import { BandeAssistance } from "./Assistance";
 import { Logo } from "./Logo";
 import { Mention } from "./Mention";
 import { Lien } from "./Route";
@@ -93,6 +94,7 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
           <main className="contenu">
             {famille && <nav className="onglets" aria-label="Cotisations et cartes">{menu.filter((x) => FAMILLE.includes(x.a)).map((x) => <Lien key={x.a} a={x.a} courant={x.a === chemin} className={x.a === chemin ? "on" : ""}>{x.court}</Lien>)}</nav>}
             {groupe && onglets.length > 1 && <nav className="onglets fixes" aria-label={groupe.nom}>{onglets.map(([a, t]) => <Lien key={a} a={a} courant={a === chemin} className={a === chemin ? "on" : ""}>{t}</Lien>)}</nav>}
+            <BandeAssistance />
             {children}
           </main>
         </div>

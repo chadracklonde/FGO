@@ -3,7 +3,8 @@ import { choisirSignature, signataireDeLaCarte, type CarteMembre, type CartePubl
 import type { Membre } from "../domaine/membre";
 import { aujourdhui } from "../domaine/mois";
 import type { Utilisateur } from "../domaine/roles";
-import { codeAleatoire, ecrireEnLigne, envoyerLot } from "./envoi";
+import { auNom } from "./assistance";
+import { codeAleatoire, decision, ecrireEnLigne, envoyerLot } from "./envoi";
 import { db } from "./firebase";
 
 function poserCarte(lot: WriteBatch, u: Utilisateur, membreId: string, copie: CartePublique): CarteMembre {
@@ -20,11 +21,11 @@ export function preparerCarte(u: Utilisateur, m: Membre, copie: CartePublique): 
   return carte;
 }
 
-/** Le nom et le titre de la personne qui valide restent avec la carte : ce sont eux qui s'impriment. */
+/** `fonction` : titre de la personne qui valide, ou au nom de qui la carte est validée. Son nom et son titre restent avec la carte et s'impriment. */
 export function validerCarte(u: Utilisateur, c: CarteMembre, numero: string, fonction: string): void {
   void envoyerLot(
     { uid: u.uid, action: "carte validée", objet: `membres/${c.membreId}`, resume: `Validation de la carte ${numero}` },
-    (lot) => lot.set(doc(db, "validations_cartes", c.code), { par: u.uid, le: serverTimestamp(), absenceDirecteur: u.role === "secretaire_general", nom: u.nom, fonction }),
+    (lot, lien) => lot.set(doc(db, "validations_cartes", c.code), { ...decision(u, lien), nom: auNom(u).nom, fonction }),
   );
 }
 
@@ -63,7 +64,7 @@ export const ANCIENNE_SIGNATURE = "signature";
 /** Pour l'impression d'une carte validée : une image absente, interdite ou hors de cet appareil vaut null. */
 export async function lireImages(v: Validation): Promise<{ signature: string | null; sceau: string | null; nom?: string; fonction?: string }> {
   const lire = (id: string | undefined) => (id ? lireSignataire(id).catch(() => null) : null);
-  const [propre, sceau] = await Promise.all([lire(v.par), lire("sceau")]);
+  const [propre, sceau] = await Promise.all([lire(v.pour ?? v.par), lire("sceau")]);
   const signature = choisirSignature(v, propre, propre || v.absenceDirecteur ? null : await lire(ANCIENNE_SIGNATURE));
   return { signature: signature?.image ?? null, sceau: sceau?.image ?? null, ...signataireDeLaCarte(v, signature) };
 }
@@ -75,7 +76,7 @@ export const enregistrerSignature = (u: Utilisateur, image: string, fonction: st
 
 export const enregistrerSceau = (u: Utilisateur, image: string): Promise<void> =>
   ecrireEnLigne({ uid: u.uid, action: "sceau enregistré", objet: "signatures/sceau" }, (lot) =>
-    lot.set(doc(db, "signatures", "sceau"), { image, par: u.uid, parNom: u.nom, le: serverTimestamp() }));
+    lot.set(doc(db, "signatures", "sceau"), { image, par: u.uid, parNom: auNom(u).nom, le: serverTimestamp() }));
 
 export const retirerSignature = (uid: string, type: "signature" | "sceau", ids: string[]): Promise<void> =>
   ecrireEnLigne({ uid, action: type === "sceau" ? "sceau retiré" : "signature retirée", objet: `signatures/${ids[0]}` }, (lot) => { for (const id of ids) lot.delete(doc(db, "signatures", id)); });

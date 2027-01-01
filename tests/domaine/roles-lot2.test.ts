@@ -8,15 +8,17 @@ const qui = (f: (x: r.Utilisateur) => boolean) => ROLES.filter((x) => f(u(x)));
 test("finances : lecture, saisie, approbation, clôture", () => {
   expect(qui(r.peutVoirFinances)).toEqual(["superadmin", "ca_ecriture", "ca_lecture", "comptable", "directeur", "secretaire_general"]);
   expect(qui(r.peutSaisirFinances)).toEqual(["superadmin", "ca_ecriture", "comptable"]);
-  expect(qui((x) => r.peutApprouverDepense(x, "autre"))).toEqual(["comptable", "directeur", "secretaire_general"]);
+  expect(qui((x) => r.peutApprouverDepense(x, "autre"))).toEqual(["superadmin", "comptable", "directeur", "secretaire_general"]);
   expect(r.peutApprouverDepense(u("comptable"), "comptable")).toBe(false);
+  expect(r.peutApprouverDepense(u("comptable"), "superadmin", "comptable")).toBe(false);
+  expect(r.peutApprouverPaie(u("superadmin"), "superadmin")).toBe(true);
   expect(qui(r.peutCloturer)).toEqual(["superadmin"]);
 });
 
 test("agents : le conseil et le secrétaire n'y ont pas accès", () => {
   expect(qui(r.peutVoirAgents)).toEqual(["superadmin", "comptable", "directeur", "secretaire_general"]);
   expect(qui(r.peutGererAgents)).toEqual(["superadmin", "comptable"]);
-  expect(qui((x) => r.peutApprouverPaie(x, "comptable"))).toEqual(["directeur", "secretaire_general"]);
+  expect(qui((x) => r.peutApprouverPaie(x, "comptable"))).toEqual(["superadmin", "directeur", "secretaire_general"]);
 });
 
 test("tableau de bord : le secrétaire voit la partie Membres", () => {

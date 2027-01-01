@@ -1,8 +1,9 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Role } from "../../src/domaine/roles";
 import type { Magasin } from "../../src/donnees/magasin";
+import { definirAssistance } from "../../src/donnees/assistance";
 import { Cartes } from "../../src/ecrans/Cartes";
 import { afficher, membre } from "./outils";
 
@@ -12,7 +13,7 @@ vi.mock("../../src/donnees/cartes", () => faux);
 vi.mock("../../src/impressions/imprimer", () => faux);
 const image = "data:image/png;base64,AAAA";
 beforeEach(() => { Object.values(faux).forEach((f) => f.mockReset()); faux.lirePhoto.mockResolvedValue(null); faux.lireImages.mockResolvedValue({ signature: image, sceau: image, nom: "Compte Démo", fonction: "Directeur exécutif" }); });
-afterEach(cleanup);
+afterEach(() => { cleanup(); definirAssistance("u1", null); });
 
 const carte = { code: "c".repeat(32), membreId: "m1", active: true, delivreeLe: "2026-12-18" };
 const ouvrir = (role: Role, o: Partial<Magasin> = {}) =>
@@ -32,15 +33,20 @@ test("les autres rôles n'ont pas accès aux cartes", () => {
   }
 });
 
-test("le directeur valide ; le super admin ne valide pas", async () => {
+test("le directeur valide ; le super admin, au nom du directeur seulement", async () => {
   ouvrir("directeur");
   await cliquer("Valider la carte");
   expect(faux.validerCarte).toHaveBeenCalledTimes(1);
   expect(faux.validerCarte.mock.calls[0]!.slice(1)).toEqual([carte, "A-000001", "Directeur exécutif"]);
   cleanup();
   ouvrir("superadmin");
-  await screen.findByRole("button", { name: /Imprimer sans validation/ });
-  expect(bouton("Valider la carte")).toBeNull();
+  await cliquer("Valider la carte");
+  expect(faux.validerCarte).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("alert").textContent).toContain("au nom de qui");
+  act(() => definirAssistance("u1", { pour: { uid: "u9", nom: "Directrice Démo", email: "", role: "directeur", actif: true, remplacantJusquau: null }, motif: "Panne" }));
+  await cliquer("Valider la carte");
+  expect(faux.validerCarte.mock.calls[1]!.slice(1)).toEqual([carte, "A-000001", "Directeur exécutif"]);
+  expect(screen.getByText("Carte validée au nom de Directrice Démo.")).toBeTruthy();
 });
 
 test("sans validation, l'impression n'a ni signature ni sceau", async () => {
@@ -96,7 +102,10 @@ test("plusieurs cartes se valident d'un coup ; une adhésion non soldée n'est p
   expect(screen.getByText("2 cartes validées par le secrétaire général.")).toBeTruthy();
   cleanup();
   ouvrir("superadmin", o);
-  expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+  await userEvent.click(screen.getByLabelText("Tout cocher (2)"));
+  await cliquer("Valider les cartes cochées (2)");
+  expect(faux.validerCarte).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("alert")).toBeTruthy();
 });
 
 test("signature absente : rien ne s'imprime et le motif est dit", async () => {

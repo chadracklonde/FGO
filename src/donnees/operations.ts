@@ -3,7 +3,8 @@ import { deviseDuCompte, nomDuCompte } from "../domaine/comptes";
 import { equivalentCents } from "../domaine/montants";
 import { estUnChange, tauxDuChange, type Cible, type DemandeFinance, type SaisieMouvement, type SaisieRecette } from "../domaine/operations";
 import type { Utilisateur } from "../domaine/roles";
-import { envoyerLot, nouvelId } from "./envoi";
+import { auNom } from "./assistance";
+import { decision, envoyerLot, nouvelId } from "./envoi";
 import { db } from "./firebase";
 
 /** Recette autre qu'une cotisation. La saisie a déjà été contrôlée. Rend l'identifiant de l'écriture. */
@@ -36,12 +37,12 @@ export function enregistrerMouvement(u: Utilisateur, s: SaisieMouvement & { mont
 
 /** `resume` nomme l'opération dans la liste des saisies en attente. `rang` : 1, puis un de plus après chaque refus. */
 export function demanderAnnulationFinance(u: Utilisateur, cible: Cible, id: string, resume: string, motif: string, rang: number): void {
-  void envoyerLot({ uid: u.uid, action: "annulation demandée", objet: `${cible}/${id}`, resume: `Annulation : ${resume}`, donnees: { motif } }, (lot) =>
-    lot.set(doc(db, "demandes_finances", id), { cible, motif: motif.trim(), demandeePar: u.uid, demandeeParNom: u.nom, le: serverTimestamp(), rang }));
+  void envoyerLot({ uid: u.uid, action: "annulation demandée", objet: `${cible}/${id}`, resume: `Annulation : ${resume}`, donnees: { motif } }, (lot, lien) =>
+    lot.set(doc(db, "demandes_finances", id), { cible, motif: motif.trim(), demandeePar: u.uid, demandeeParNom: auNom(u).nom, le: serverTimestamp(), rang, ...lien }));
 }
 
 /** Le secrétaire général décide en déclarant l'absence du Directeur exécutif. */
-export function deciderAnnulationFinance(u: Utilisateur, d: Pick<DemandeFinance, "id" | "cible" | "rang">, approuve: boolean): void {
-  void envoyerLot({ uid: u.uid, action: approuve ? "annulation approuvée" : "annulation refusée", objet: `${d.cible}/${d.id}`, resume: `${approuve ? "Approbation" : "Refus"} d'une annulation` }, (lot) =>
-    lot.set(doc(db, "decisions_finances", d.id), { approuve, rang: d.rang, par: u.uid, le: serverTimestamp(), absenceDirecteur: u.role === "secretaire_general" }));
+export function deciderAnnulationFinance(u: Utilisateur, d: Pick<DemandeFinance, "id" | "cible" | "rang" | "demandeePar">, approuve: boolean): void {
+  void envoyerLot({ uid: u.uid, action: approuve ? "annulation approuvée" : "annulation refusée", objet: `${d.cible}/${d.id}`, resume: `${approuve ? "Approbation" : "Refus"} d'une annulation`, saisiePar: d.demandeePar }, (lot, lien) =>
+    lot.set(doc(db, "decisions_finances", d.id), { ...decision(u, lien), approuve, rang: d.rang }));
 }

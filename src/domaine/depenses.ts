@@ -1,10 +1,11 @@
+import type { AuNomDe } from "./assistance";
 import { deviseDuCompte, type CompteId } from "./comptes";
 import { equivalentCents } from "./montants";
 import { RUBRIQUES_RESERVEES } from "./rubriques";
 import type { Devise } from "./types";
 
 /** Demande de dépense. Le paiement est une écriture au même identifiant. */
-export interface Depense {
+export interface Depense extends AuNomDe {
   id: string;
   numero: string;
   rubrique: string;
@@ -22,7 +23,7 @@ export interface Depense {
   creeLe?: number;
 }
 
-export interface DecisionDepense {
+export interface DecisionDepense extends AuNomDe {
   id: string;
   approuve: boolean;
   motif: string;

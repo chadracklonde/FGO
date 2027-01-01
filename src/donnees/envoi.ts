@@ -1,4 +1,7 @@
 import { collection, doc, getDocFromServer, serverTimestamp, waitForPendingWrites, writeBatch, type WriteBatch } from "firebase/firestore";
+import { porteeDe, type AuNomDe } from "../domaine/assistance";
+import type { Utilisateur } from "../domaine/roles";
+import { assistanceDe, auNom } from "./assistance";
 import { db } from "./firebase";
 import { ajouterSaisie, lireSaisies, refuserSaisie, retirerSaisie } from "./rejets";
 
@@ -23,12 +26,25 @@ export interface Trace {
   detail?: string;
   /** Anciennes valeurs, pour une modification. */
   avant?: Record<string, unknown>;
+  /** Auteur de la saisie sur laquelle porte une décision. */
+  saisiePar?: string;
 }
 
-function preparerLot(trace: Omit<Trace, "resume">, remplir: (lot: WriteBatch) => void) {
+/** `lien` : à ajouter aux documents qui portent un nom ou une décision. Vide si chacun agit pour soi. */
+type Remplir = (lot: WriteBatch, lien: AuNomDe) => void;
+
+/** Décision du Directeur exécutif, ou du secrétaire général qui déclare son absence. */
+export const decision = (u: Utilisateur, lien: AuNomDe) => ({ par: u.uid, le: serverTimestamp(), absenceDirecteur: auNom(u).role === "secretaire_general", ...lien });
+
+function preparerLot(trace: Omit<Trace, "resume">, remplir: Remplir) {
   const id = nouvelId();
   const lot = writeBatch(db);
-  remplir(lot);
+  const a = assistanceDe(trace.uid);
+  remplir(lot, a ? { pour: a.pour.uid, assistance: id } : {});
+  if (a)
+    lot.set(doc(db, "assistances", id), {
+      par: trace.uid, pour: a.pour.uid, pourNom: a.pour.nom, motif: a.motif, action: trace.action, objet: trace.objet, portee: porteeDe(trace.objet), propre: trace.saisiePar === trace.uid, le: serverTimestamp(),
+    });
   lot.set(doc(db, "journal", id), {
     auteur: trace.uid,
     action: trace.action,
@@ -41,7 +57,7 @@ function preparerLot(trace: Omit<Trace, "resume">, remplir: (lot: WriteBatch) =>
 }
 
 /** Écriture qui demande une connexion (paramètres, comptes) : attend la réponse du serveur et la note au journal. */
-export async function ecrireEnLigne(trace: Omit<Trace, "resume">, remplir: (lot: WriteBatch) => void): Promise<void> {
+export async function ecrireEnLigne(trace: Omit<Trace, "resume">, remplir: Remplir): Promise<void> {
   exigerConnexion();
   await preparerLot(trace, remplir).lot.commit();
 }
@@ -50,7 +66,7 @@ export async function ecrireEnLigne(trace: Omit<Trace, "resume">, remplir: (lot:
  * Enregistre un lot sur l'appareil et l'envoie dès que possible, sans attendre le serveur.
  * La ligne de journal part dans le même lot : elle sert de témoin après un rechargement.
  */
-export function envoyerLot(trace: Trace, remplir: (lot: WriteBatch) => void): Promise<void> {
+export function envoyerLot(trace: Trace, remplir: Remplir): Promise<void> {
   const { id, lot } = preparerLot(trace, remplir);
   ajouterSaisie({ id, uid: trace.uid, resume: trace.resume, action: trace.action, objet: trace.objet, donnees: trace.donnees ?? null, ...(trace.image ? { image: trace.image } : {}) });
   return lot.commit().then(

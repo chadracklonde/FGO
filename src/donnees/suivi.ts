@@ -1,6 +1,7 @@
 import { collection, doc, onSnapshot, orderBy, query, where, type Query } from "firebase/firestore";
 import { useEffect, useMemo, useState } from "react";
 import type { Agent, Conditions, Conge } from "../domaine/agents";
+import type { AuNomDe } from "../domaine/assistance";
 import type { Budget } from "../domaine/budget";
 import type { Comptage } from "../domaine/cloture";
 import type { Validation } from "../domaine/carte";
@@ -37,8 +38,8 @@ interface Agents {
   agents_comptes: { id: string; agentId: string }[];
   avances: Avance[];
   paies: Paie[];
-  approbations_paies: { id: string; paieId: string; par: string; parNom: string; le: number }[];
-  refus_paies: { id: string; motif: string; par: string; parNom: string; le: number }[];
+  approbations_paies: ({ id: string; paieId: string; par: string; parNom: string; le: number } & AuNomDe)[];
+  refus_paies: ({ id: string; motif: string; par: string; parNom: string; le: number } & AuNomDe)[];
   cartes_service: (CarteDeService & { id: string })[];
   validations_service: ({ id: string } & Validation)[];
   impressions_service: { id: string; code: string; signee: boolean; support: Support; le: number }[];

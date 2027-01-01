@@ -22,7 +22,7 @@ const champs = () => faux.modifierMembre.mock.calls[0]![2];
 const verrouille = (bloc: string) => (within(screen.getByRole("region", { name: bloc })).getByRole("group") as HTMLFieldSetElement).disabled;
 
 test("chaque rôle n'ouvre que ses blocs", () => {
-  for (const [role, fiche, adhesion, exemption, enregistre] of [["secretaire", 1, 0, 0, 1], ["superadmin", 1, 1, 0, 1], ["ca_ecriture", 1, 1, 0, 1], ["directeur", 0, 0, 1, 1], ["comptable", 0, 0, 0, 0], ["secretaire_general", 0, 0, 0, 0]] as const) {
+  for (const [role, fiche, adhesion, exemption, enregistre] of [["secretaire", 1, 0, 0, 1], ["superadmin", 1, 1, 1, 1], ["ca_ecriture", 1, 1, 0, 1], ["directeur", 0, 0, 1, 1], ["comptable", 0, 0, 0, 0], ["secretaire_general", 0, 0, 0, 0]] as const) {
     ouvrir(role);
     for (const bloc of ["Photo", "Coordonnées", "Identité", "Statut", "Catégorie", "Situation"]) expect(verrouille(bloc), `${role} ${bloc}`).toBe(!fiche);
     expect(verrouille("Adhésion"), role).toBe(!adhesion);

@@ -1,3 +1,4 @@
+import type { AuNomDe } from "./assistance";
 import type { Association } from "./association";
 import type { EtatDuMembre } from "./cotisant";
 import { estMineur, nomComplet, type Membre } from "./membre";
@@ -98,7 +99,7 @@ export function partVivante(c: CartePublique): Pick<CartePublique, "categorie" |
 }
 
 /** Qui a validé la carte. Le nom et le titre manquent sur les validations les plus anciennes. */
-export interface Validation {
+export interface Validation extends AuNomDe {
   par?: string;
   le?: number;
   absenceDirecteur?: boolean;

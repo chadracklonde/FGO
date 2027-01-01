@@ -9,6 +9,8 @@ import { champsACorriger, diagnostiquer, lireFicheRefusee, lireVersementRefuse, 
 import { dernierTaux } from "../domaine/versement";
 import { useMagasin } from "../donnees/magasin";
 import type { Saisie } from "../donnees/rejets";
+import { peutEncaisser } from "../domaine/roles";
+import { agir } from "../donnees/assistance";
 import { abandonnerSaisie, renvoyerFiche, renvoyerVersement } from "../donnees/reprise";
 
 const LIBELLES: Record<ChampACorriger, string> = {
@@ -50,6 +52,8 @@ function Refusee({ s, fini }: { s: Saisie; fini: (message: string) => void }) {
   const [erreur, setErreur] = useState("");
   const [attente, setAttente] = useState(false);
 
+  const demander = () => (v ? agir(d.utilisateur, (x) => peutEncaisser(x, (f?.date ?? v.date).trim()), () => void renvoyer()) : void renvoyer());
+
   async function renvoyer() {
     const valeur = (k: ChampACorriger) => (f?.[k] ?? depart(k)).trim();
     if (champ && valeur(champ) === depart(champ)) return setErreur("Corrigez la valeur avant de renvoyer.");
@@ -90,7 +94,7 @@ function Refusee({ s, fini }: { s: Saisie; fini: (message: string) => void }) {
       {erreur && <div className="al bad" role="alert">{erreur}</div>}
       <div className="row">
         {renvoyable
-          ? <button type="button" className="btn" disabled={attente} onClick={() => (f || !champs.length ? void renvoyer() : setF({}))}>{f || !champs.length ? "Renvoyer" : "Corriger"}</button>
+          ? <button type="button" className="btn" disabled={attente} onClick={() => (f || !champs.length ? demander() : setF({}))}>{f || !champs.length ? "Renvoyer" : "Corriger"}</button>
           : membreId && <Lien a={`/fiche?membre=${membreId}`} className="btn">Ouvrir la fiche</Lien>}
         <button type="button" className="btn s" onClick={() => { if (!confirme) return setConfirme(true); void abandonnerSaisie(s.uid, s); fini("Saisie abandonnée. L'abandon est noté dans le journal."); }}>{confirme ? "Confirmer l'abandon" : "Abandonner"}</button>
       </div>

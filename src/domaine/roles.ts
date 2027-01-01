@@ -30,8 +30,14 @@ export const peutEditerFiches = (u: Utilisateur): boolean => parmi(u, "superadmi
 /** Date et montant de l'adhésion, une fois la fiche créée. */
 export const peutModifierAdhesion = (u: Utilisateur): boolean => parmi(u, "superadmin", "ca_ecriture");
 
-/** L'exemption de cotisation se décide par le Directeur exécutif seul. */
-export const peutExempter = (u: Utilisateur): boolean => parmi(u, "directeur");
+/**
+ * Le super admin a tous les droits. Ses actes qui portent un nom, et ses décisions, se font au nom d'une personne
+ * qui en a elle-même le droit (voir donnees/assistance.ts) ; lui peut avoir fait la saisie d'origine.
+ */
+const assiste = (u: Utilisateur) => parmi(u, "superadmin");
+
+/** L'exemption de cotisation se décide par le Directeur exécutif. */
+export const peutExempter = (u: Utilisateur): boolean => assiste(u) || parmi(u, "directeur");
 
 /** Le secrétaire général agit en l'absence du Directeur exécutif. */
 const dirige = (u: Utilisateur) => parmi(u, "directeur", "secretaire_general");
@@ -43,27 +49,33 @@ export const voitToutesLesSouches = (u: Utilisateur): boolean =>
 /** Un remplaçant garde l'accès à ses souches après son dernier jour, pour ajouter une photo manquante. */
 export const peutVoirSouches = (u: Utilisateur): boolean => voitToutesLesSouches(u) || (u.actif && u.remplacantJusquau !== null);
 
-export const peutVerifier = (u: Utilisateur, encaissePar: string): boolean => dirige(u) && u.uid !== encaissePar;
+/** `auteurs` : qui a fait la saisie, et la personne au nom de qui elle a été faite. */
+const decide = (u: Utilisateur, permis: boolean, auteurs: (string | undefined)[]) => assiste(u) || (permis && !auteurs.includes(u.uid));
+
+export const peutVerifier = (u: Utilisateur, ...auteurs: (string | undefined)[]): boolean => decide(u, dirige(u), auteurs);
+
+/** La photo vient de la personne qui a encaissé, ou du super admin. */
+export const peutPhotographier = (u: Utilisateur, encaissePar: string): boolean => assiste(u) || (u.actif && u.uid === encaissePar);
 
 /** Un remplaçant ne demande que pour ses propres encaissements. */
 export const peutDemanderAnnulation = (u: Utilisateur, encaissePar: string): boolean =>
   parmi(u, "superadmin", "ca_ecriture", "comptable") || (u.actif && u.remplacantJusquau !== null && u.uid === encaissePar);
 
-export const peutApprouverAnnulation = (u: Utilisateur, demandeePar: string): boolean => dirige(u) && u.uid !== demandeePar;
+export const peutApprouverAnnulation = (u: Utilisateur, ...auteurs: (string | undefined)[]): boolean => decide(u, dirige(u), auteurs);
 
-export const peutValiderCarte = (u: Utilisateur): boolean => dirige(u);
+export const peutValiderCarte = (u: Utilisateur): boolean => assiste(u) || dirige(u);
 
-export const peutVoirCartes = (u: Utilisateur): boolean => dirige(u) || parmi(u, "superadmin");
+export const peutVoirCartes = (u: Utilisateur): boolean => peutValiderCarte(u);
 
-/** Chacun enregistre sa propre signature, depuis son compte. */
+/** Chacun enregistre sa propre signature, depuis son compte. Le super admin ne signe jamais. */
 export const peutSigner = (u: Utilisateur): boolean => dirige(u);
 export const peutReglerSceau = (u: Utilisateur): boolean => parmi(u, "superadmin", "directeur");
 
 export const ouvreSignature = (u: Utilisateur): boolean => peutSigner(u) || peutReglerSceau(u);
 
-/** La signature sort pour la personne qui a validé la carte, et pour le super admin. */
-export const peutImprimerSignee = (u: Utilisateur, validation: { par?: string } | undefined): boolean =>
-  !!validation && (parmi(u, "superadmin") || (dirige(u) && u.uid === validation.par));
+/** La signature sort pour la personne au nom de qui la carte est validée, et pour le super admin. */
+export const peutImprimerSignee = (u: Utilisateur, validation: { par?: string; pour?: string } | undefined): boolean =>
+  !!validation && (parmi(u, "superadmin") || (dirige(u) && u.uid === (validation.pour ?? validation.par)));
 
 /** Le super admin règle les paramètres ; le conseil d'administration en modification les lit. */
 export const peutRegler = (u: Utilisateur): boolean => parmi(u, "superadmin");
@@ -82,14 +94,14 @@ export const peutSaisirFinances = (u: Utilisateur): boolean => parmi(u, "superad
 
 const approuve = (u: Utilisateur) => parmi(u, "comptable", "directeur", "secretaire_general");
 
-export const peutApprouverDepense = (u: Utilisateur, saisiPar: string): boolean => approuve(u) && u.uid !== saisiPar;
+export const peutApprouverDepense = (u: Utilisateur, ...auteurs: (string | undefined)[]): boolean => decide(u, approuve(u), auteurs);
 
 export const peutCloturer = (u: Utilisateur): boolean => parmi(u, "superadmin");
 
 /** Le conseil d'administration ne voit que le total des rémunérations. */
 export const peutVoirAgents = (u: Utilisateur): boolean => parmi(u, "superadmin", "comptable", "directeur", "secretaire_general");
 export const peutGererAgents = (u: Utilisateur): boolean => parmi(u, "superadmin", "comptable");
-export const peutApprouverPaie = (u: Utilisateur, prepareePar: string): boolean => approuve(u) && u.uid !== prepareePar;
+export const peutApprouverPaie = (u: Utilisateur, ...auteurs: (string | undefined)[]): boolean => decide(u, approuve(u), auteurs);
 
 export const partieDuTableau = (u: Utilisateur): "tout" | "membres" | null =>
   peutVoirFinances(u) ? "tout" : parmi(u, "secretaire") ? "membres" : null;

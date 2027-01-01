@@ -3,7 +3,8 @@ import type { Agent } from "../domaine/agents";
 import { copieRetiree, copieService, type CarteDeService, type CopieService, type Support } from "../domaine/service";
 import type { Utilisateur } from "../domaine/roles";
 import { prochainNumero } from "./appareil";
-import { codeAleatoire, envoyerLot, nouvelId } from "./envoi";
+import { auNom } from "./assistance";
+import { codeAleatoire, decision, envoyerLot, nouvelId } from "./envoi";
 import { db } from "./firebase";
 
 function poserCarte(lot: WriteBatch, u: Utilisateur, a: Agent, photo: string, delivreeLe: string, expireLe: string): CarteDeService {
@@ -25,8 +26,8 @@ export function preparerCarteService(u: Utilisateur, a: Agent, photo: string, de
 
 /** `fonction` : titre de la personne qui valide. Son nom et son titre s'impriment avec sa signature, comme sur une carte de membre. */
 export function validerCarteService(u: Utilisateur, c: CarteDeService, fonction: string): void {
-  void envoyerLot({ uid: u.uid, action: "carte de service validée", objet: `agents/${c.agentId}`, resume: `Validation de la carte de service ${c.numero}` }, (lot) => {
-    lot.set(doc(db, "validations_service", c.code), { par: u.uid, le: serverTimestamp(), absenceDirecteur: u.role === "secretaire_general", nom: u.nom, fonction });
+  void envoyerLot({ uid: u.uid, action: "carte de service validée", objet: `agents/${c.agentId}`, resume: `Validation de la carte de service ${c.numero}` }, (lot, lien) => {
+    lot.set(doc(db, "validations_service", c.code), { ...decision(u, lien), nom: auNom(u).nom, fonction });
     lot.set(doc(db, "services_publics", c.code), { ...c.copie, etat: "valable" });
   });
 }

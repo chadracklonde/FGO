@@ -4,6 +4,7 @@ import type { Depense, SaisieDepense, SaisiePaiement } from "../domaine/depenses
 import { equivalentCents } from "../domaine/montants";
 import type { Utilisateur } from "../domaine/roles";
 import { prochainNumero } from "./appareil";
+import { auNom } from "./assistance";
 import { envoyerLot, nouvelId } from "./envoi";
 import { db } from "./firebase";
 
@@ -30,12 +31,12 @@ export function saisirDepense(u: Utilisateur, s: SaisieDepense & { montant: numb
   let d!: Depense;
   const { bon, ...reste } = s;
   const trace = { uid: u.uid, action: "dépense saisie", objet: `depenses/${id}`, resume: "", donnees: { ...reste, bon: bon && { compte: bon.compte } }, image: bon?.image ?? facture };
-  void envoyerLot(trace, (lot) => {
+  void envoyerLot(trace, (lot, lien) => {
     const numero = prochainNumero(lot, u.uid, "depense", id);
     trace.resume = `Dépense ${numero}`;
     d = {
       id, numero, rubrique: s.rubrique, libelle: s.libelle.trim(), beneficiaire: s.beneficiaire.trim(), date: s.date, montant: s.montant, devise: s.devise, taux: s.taux,
-      cents: equivalentCents(s.montant, s.devise, s.taux), bon: bon !== null, saisiPar: u.uid, saisiParNom: u.nom,
+      cents: equivalentCents(s.montant, s.devise, s.taux), bon: bon !== null, saisiPar: u.uid, saisiParNom: auNom(u).nom, ...lien,
     };
     const { id: _, ...champs } = d;
     lot.set(doc(db, "depenses", id), { ...champs, creeLe: serverTimestamp() });
@@ -49,10 +50,10 @@ export function saisirDepense(u: Utilisateur, s: SaisieDepense & { montant: numb
   return d;
 }
 
-export function deciderDepense(u: Utilisateur, d: Pick<Depense, "id" | "numero">, approuve: boolean, motif: string): void {
+export function deciderDepense(u: Utilisateur, d: Pick<Depense, "id" | "numero" | "saisiPar">, approuve: boolean, motif: string): void {
   void envoyerLot(
-    { uid: u.uid, action: approuve ? "dépense approuvée" : "dépense rejetée", objet: `depenses/${d.id}`, resume: `${approuve ? "Approbation" : "Rejet"} de la dépense ${d.numero}` },
-    (lot) => lot.set(doc(db, "decisions_depenses", d.id), { approuve, motif: motif.trim(), par: u.uid, parNom: u.nom, le: serverTimestamp() }),
+    { uid: u.uid, action: approuve ? "dépense approuvée" : "dépense rejetée", objet: `depenses/${d.id}`, resume: `${approuve ? "Approbation" : "Rejet"} de la dépense ${d.numero}`, saisiePar: d.saisiPar },
+    (lot, lien) => lot.set(doc(db, "decisions_depenses", d.id), { approuve, motif: motif.trim(), par: u.uid, parNom: auNom(u).nom, le: serverTimestamp(), ...lien }),
   );
 }
 

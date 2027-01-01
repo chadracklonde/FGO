@@ -17,6 +17,8 @@ test("qui voit les cartes, et qui imprime la signature", () => {
   // La signature sort pour la personne qui a validé, et pour le super admin.
   expect(ceux((x) => peutImprimerSignee(x, { par: "u1" }))).toEqual(["superadmin", "directeur", "secretaire_general"]);
   expect(ceux((x) => peutImprimerSignee(x, { par: "autre" }))).toEqual(["superadmin"]);
+  // Carte validée par le super admin au nom de u1 : même droit que si u1 l'avait validée.
+  expect(ceux((x) => peutImprimerSignee(x, { par: "admin", pour: "u1" }))).toEqual(["superadmin", "directeur", "secretaire_general"]);
   expect(ceux((x) => peutImprimerSignee(x, undefined))).toEqual([]);
   expect(ceux(peutSigner)).toEqual(["directeur", "secretaire_general"]);
   expect(ceux(peutReglerSceau)).toEqual(["superadmin", "directeur"]);

@@ -53,11 +53,11 @@ test("la décision revient au directeur ou au secrétaire général, pas à l'au
   expect(within(cadre).getByText(/Comptable Démo, 30\/12\/2026/)).toBeTruthy();
   expect(within(cadre).getByText(/Si vous approuvez/).textContent).toContain("redevient dû");
   await cliquer("Approuver l'annulation");
-  expect(faux.approuverAnnulation.mock.calls[0]!.slice(1)).toEqual([v, 1, null]);
+  expect(faux.approuverAnnulation.mock.calls[0]!.slice(1)).toEqual([v, demande, null]);
   cleanup();
   ouvrir("secretaire_general", { annulations: [demande] });
   await cliquer("Refuser");
-  expect(faux.refuserAnnulation.mock.calls[0]!.slice(1)).toEqual([v, 1]);
+  expect(faux.refuserAnnulation.mock.calls[0]!.slice(1)).toEqual([v, demande]);
   expect(screen.getByRole("status").textContent).toContain("reste valable");
 });
 

@@ -78,8 +78,8 @@ export function modifierMembre(uid: string, m: Membre, champs: Partial<Omit<Memb
       avant: Object.fromEntries(change.map(([k]) => [k, m[k as keyof Membre] ?? (k === "exemptions" ? [] : null)])),
       ...(photo && { detail: "photo remplacée" }),
     },
-    (lot) => {
-      if (change.length) lot.update(doc(db, "membres", m.id), Object.fromEntries(change));
+    (lot, lien) => {
+      if (change.length) lot.update(doc(db, "membres", m.id), { ...Object.fromEntries(change), ...(exemption && lien) });
       if (photo) lot.set(doc(db, "photos", m.id), { image: photo });
       if (!carte) return;
       // Carte d'un membre suspendu : plus valable. Personne devenue mineure : la page perd photo, historique et reste à payer.

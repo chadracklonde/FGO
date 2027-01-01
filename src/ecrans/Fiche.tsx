@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { usePhoto } from "../composants/photo";
 import { PhotoAbsente, Portrait } from "../composants/Portrait";
+import { NotesAssistance } from "../composants/Assistance";
 import { Coquille } from "../composants/Coquille";
 import { GrilleDesMois } from "../composants/GrilleDesMois";
 import { Lien } from "../composants/Route";
@@ -74,6 +75,7 @@ function Detail({ m }: { m: Membre }) {
             </div>
             <PhotoAbsente {...lecture} />
             {exemption && <p className="note">Exempté de cotisation {texteDExemption(exemption)}.</p>}
+            <NotesAssistance objet={`membres/${m.id}`} />
             {prevue && <p className="note">{d.categories.find((c) => c.id === prevue.categorieId)?.nom} {aPartirDe(prevue.depuis)}.</p>}
             <div className={`al ${reste > 0 ? "warn" : "ok"}`}>
               <strong className="note" style={{ color: "inherit" }}>Reste à payer au {formatDate(finDuMois(mois))}</strong>
@@ -82,7 +84,7 @@ function Detail({ m }: { m: Membre }) {
             </div>
             <div className="row">
               {peutEncaisser(u, jour) && <Lien a={`/encaisser?membre=${m.id}`} className="btn">Encaisser</Lien>}
-              {(peutEditerFiches(u) || peutExempter(u)) && <Lien a={`/modifier-fiche?membre=${m.id}`} className="btn s">{peutExempter(u) ? "Exemption de cotisation" : "Modifier"}</Lien>}
+              {(peutEditerFiches(u) || peutExempter(u)) && <Lien a={`/modifier-fiche?membre=${m.id}`} className="btn s">{peutEditerFiches(u) ? "Modifier" : "Exemption de cotisation"}</Lien>}
               <Lien a={`/fiche-adhesion?membre=${m.id}`} className="btn s">Imprimer la fiche</Lien>
             </div>
           </div>

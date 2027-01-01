@@ -1,3 +1,4 @@
+import type { AuNomDe } from "./assistance";
 import { doublonsCarnet, etatRecu, normaliserCarnet } from "./carnet";
 import { formatCdf, formatMontant, formatUsd, lireMontant } from "./montants";
 import type { Devise } from "./types";
@@ -5,11 +6,11 @@ import type { Nature, Versement } from "./versement";
 
 export type EtatSouche = "a_verifier" | "souche_manquante" | "ecart" | "verifie";
 
-export interface Souche {
+export interface Souche extends Pick<AuNomDe, "pour"> {
   recuId: string;
   numero: string;
   numeroCarnet: string;
-  /** Personne qui a encaissé : elle seule ajoute la photo. */
+  /** Personne qui a encaissé : elle seule ajoute la photo, avec le super admin. */
   par: string;
   encaisseParNom: string;
   membreId: string;
@@ -40,10 +41,10 @@ export function lireSouches(d: {
       const parts = parRecu.get(c.recuId);
       const premier = parts?.find((v) => v.id === c.recuId);
       if (!parts || !premier || d.annules.has(c.recuId)) return [];
-      const { numero, encaisseParNom, membreId, type, date, devise } = premier;
+      const { numero, encaisseParNom, membreId, type, date, devise, pour } = premier;
       const total = (k: "montant" | "cents") => parts.reduce((t, v) => t + v[k], 0);
       return [{
-        recuId: c.recuId, numero, numeroCarnet: c.numeroCarnet, par: c.par, encaisseParNom, membreId, type, date, devise,
+        recuId: c.recuId, numero, numeroCarnet: c.numeroCarnet, par: c.par, pour, encaisseParNom, membreId, type, date, devise,
         montant: total("montant"), cents: total("cents"),
         etat: ecarts.has(c.recuId) ? "ecart" : (etatRecu({ recu: "manuel" }, c.photo, verifies.has(c.recuId)) as EtatSouche),
         doublon: doublons.has(normaliserCarnet(c.numeroCarnet)),

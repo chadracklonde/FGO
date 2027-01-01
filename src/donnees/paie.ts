@@ -8,6 +8,7 @@ import { ecritureDePaie, LIBELLE_AVANCE, totauxDePaie, type LigneDePaie, type Pa
 import type { Utilisateur } from "../domaine/roles";
 import type { Devise, Mois } from "../domaine/types";
 import { saisirDepense } from "./depenses";
+import { assistanceDe, auNom } from "./assistance";
 import { envoyerLot } from "./envoi";
 import { db } from "./firebase";
 
@@ -22,22 +23,24 @@ const nomDeListe = (p: Pick<Paie, "mois" | "rang">) => `paie de ${nomLong(p.mois
 
 /** Envoie la liste à approuver. `rang` : 1, ou un de plus que la dernière liste du mois. */
 export function envoyerPaie(u: Utilisateur, mois: Mois, rang: number, lignes: Record<string, LigneDePaie>): Paie {
-  const p: Paie = { id: `${mois}_${rang}`, mois, rang, lignes, totaux: totauxDePaie(lignes), prepareePar: u.uid, prepareeParNom: u.nom };
-  const { id, ...champs } = p;
-  void envoyerLot({ uid: u.uid, action: "paie préparée", objet: `paies/${id}`, resume: `Préparation de la ${nomDeListe(p)}` }, (lot) =>
-    lot.set(doc(db, "paies", id), { ...champs, creeLe: serverTimestamp() }));
+  const p: Paie = { id: `${mois}_${rang}`, mois, rang, lignes, totaux: totauxDePaie(lignes), prepareePar: u.uid, prepareeParNom: auNom(u).nom };
+  void envoyerLot({ uid: u.uid, action: "paie préparée", objet: `paies/${p.id}`, resume: `Préparation de la ${nomDeListe(p)}` }, (lot, lien) => {
+    Object.assign(p, lien);
+    const { id, ...champs } = p;
+    lot.set(doc(db, "paies", id), { ...champs, creeLe: serverTimestamp() });
+  });
   return p;
 }
 
 export function approuverPaie(u: Utilisateur, p: Paie): void {
-  void envoyerLot({ uid: u.uid, action: "paie approuvée", objet: `paies/${p.id}`, resume: `Approbation de la ${nomDeListe(p)}` }, (lot) =>
-    lot.set(doc(db, "approbations_paies", `${p.id}_${u.uid}`), { paieId: p.id, par: u.uid, parNom: u.nom, le: serverTimestamp() }));
+  void envoyerLot({ uid: u.uid, action: "paie approuvée", objet: `paies/${p.id}`, resume: `Approbation de la ${nomDeListe(p)}`, saisiePar: p.prepareePar }, (lot, lien) =>
+    lot.set(doc(db, "approbations_paies", `${p.id}_${assistanceDe(u.uid)?.pour.uid ?? u.uid}`), { paieId: p.id, par: u.uid, parNom: auNom(u).nom, le: serverTimestamp(), ...lien }));
 }
 
 /** La liste ne sera pas payée. Une autre se prépare au rang suivant. */
 export function refuserPaie(u: Utilisateur, p: Paie, motif: string): void {
-  void envoyerLot({ uid: u.uid, action: "paie refusée", objet: `paies/${p.id}`, resume: `Refus de la ${nomDeListe(p)}` }, (lot) =>
-    lot.set(doc(db, "refus_paies", p.id), { par: u.uid, parNom: u.nom, motif: motif.trim(), le: serverTimestamp() }));
+  void envoyerLot({ uid: u.uid, action: "paie refusée", objet: `paies/${p.id}`, resume: `Refus de la ${nomDeListe(p)}`, saisiePar: p.prepareePar }, (lot, lien) =>
+    lot.set(doc(db, "refus_paies", p.id), { par: u.uid, parNom: auNom(u).nom, motif: motif.trim(), le: serverTimestamp(), ...lien }));
 }
 
 /** Une dépense par devise, au total de la liste. `approbateurs` vient de `approbateursRetenus`. */

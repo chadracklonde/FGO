@@ -20,6 +20,7 @@ import { preparerCarte } from "../donnees/cartes";
 import { reduireSouche } from "../donnees/images";
 import { useMagasin } from "../donnees/magasin";
 import { lirePhoto } from "../donnees/membres";
+import { agir, auNom } from "../donnees/assistance";
 import { ajouterSouche, passerAuCarnet } from "../donnees/souches";
 import { encaisser, type RecuEmis } from "../donnees/versements";
 import { Carte } from "../impressions/Carte";
@@ -88,7 +89,7 @@ function Versement({ m, recommencer }: { m: Membre; recommencer: () => void }) {
   const appareil = lireAppareil(u.uid)!;
   const prevus = cents && !bloque
     ? preparerVersements({ ...saisie, montant: montant! }, m.id, avant.adhesion.resteCents, d.association.seuilResteCdf, {
-        recuId: "apercu", numero: formatNumero(appareil.serie, appareil.recu + 1), encaissePar: u.uid, encaisseParNom: u.nom, codePublic: "",
+        recuId: "apercu", numero: formatNumero(appareil.serie, appareil.recu + 1), encaissePar: u.uid, encaisseParNom: auNom(u).nom, codePublic: "",
       })
     : [];
   const apres = fige?.apres ?? d.etat(m, prevus);
@@ -112,7 +113,7 @@ function Versement({ m, recommencer }: { m: Membre; recommencer: () => void }) {
     if (!peutEncaisser(u, date)) return setErreur("Votre remplacement ne couvre pas cette date.");
     if (a.nonAffecteCents > 0) return setErreur(`${formatUsd(a.nonAffecteCents)} ne correspondent à aucun mois dû : ce membre ne doit pas de cotisation.`);
     setErreur("");
-    setEtape("question");
+    agir(u, (x) => peutEncaisser(x, date), () => setEtape("question"));
   }
 
   function emettre(numeroCarnet: string | null, souche: string | null): RecuEmis {
@@ -127,7 +128,7 @@ function Versement({ m, recommencer }: { m: Membre; recommencer: () => void }) {
         numero: recu.numero, codePublic: recu.codePublic, recuDe: civilite(m) + nomComplet(m), montant: montant!, devise, taux: t, cents,
         motif: libelleDuMotif(a, estAdh, categorie?.nom ?? ""),
         surplus: surplus ? { adhesionCents: a.partAdhesionCents, cotisationsCents: a.surplusCents, parts: a.parts } : null,
-        parts: a.parts, resteLibelle, resteCents, date, encaissePar: u.nom,
+        parts: a.parts, resteLibelle, resteCents, date, encaissePar: auNom(u).nom,
       },
     });
     return recu;

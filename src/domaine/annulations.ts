@@ -1,3 +1,4 @@
+import type { AuNomDe } from "./assistance";
 import type { EtatDuMembre } from "./cotisant";
 import { nomComplet, numeroDeFiche, type Membre } from "./membre";
 import { aujourdhui, formatDate, nomLong } from "./mois";
@@ -8,7 +9,7 @@ import type { Mois } from "./types";
 import type { Annulation, Versement } from "./versement";
 
 /** Décision du Directeur exécutif, ou du secrétaire général en son absence. */
-export interface Decision {
+export interface Decision extends AuNomDe {
   le: number;
   absenceDirecteur: boolean;
 }

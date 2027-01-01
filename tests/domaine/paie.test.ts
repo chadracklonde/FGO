@@ -78,6 +78,7 @@ test("un approbateur absent de la liste suffit, un approbateur présent en deman
   expect(approbateursRetenus(p, ["directeur", "sg"], liens)).toEqual(["sg"]);
   expect(approbateursRetenus(p, ["directeur", "sg"], { directeur: "a", sg: "a" })).toEqual(["directeur", "sg"]);
   expect(approbateursRetenus(p, ["comptable"], {})).toBe(null);
+  expect(approbateursRetenus({ ...p, prepareePar: "admin", pour: "comptable" }, ["comptable"], {})).toBe(null);
 });
 
 test("états d'une liste", () => {

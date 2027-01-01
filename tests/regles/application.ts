@@ -1,6 +1,7 @@
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import type { Firestore } from "firebase/firestore";
 import type { Role, Utilisateur } from "../../src/domaine/roles";
+import { definirAssistance } from "../../src/donnees/assistance";
 import { en } from "./outils";
 
 /**
@@ -19,6 +20,9 @@ Object.defineProperty(globalThis, "navigator", { value: { onLine: true, userAgen
 const ROLES: Record<string, Role> = {
   admin: "superadmin", ca: "ca_ecriture", lecteur: "ca_lecture", secretaire: "secretaire", comptable: "comptable", comptable2: "comptable", directeur: "directeur", sg: "secretaire_general",
 };
+const COMPTES_A_PART: Record<string, Partial<Utilisateur>> = {
+  remplacant: { role: "secretaire", remplacantJusquau: "2099-12-31" }, expire: { role: "secretaire", remplacantJusquau: "2026-07-31" }, inactif: { role: "superadmin", actif: false },
+};
 /** Séries semées par `APPAREILS`. */
 const SERIES = Object.fromEntries(Object.keys(ROLES).map((uid, i) => [uid, "ABCDEFGH"[i]!]));
 export const APPAREILS = Object.fromEntries(Object.entries(SERIES).map(([uid, serie]) => [`appareils/${serie}`, { uid, creeLe: 1 }]));
@@ -34,9 +38,17 @@ export function oublier() {
 export function comme(env: RulesTestEnvironment, uid: string): Utilisateur {
   if (!clients.has(uid)) clients.set(uid, en(env, uid));
   base = clients.get(uid)!;
+  definirAssistance(uid, null);
   const cle = `fgo:appareil:demo-fgo:${uid}`;
   if (!memoire.has(cle)) memoire.set(cle, JSON.stringify({ serie: SERIES[uid], recu: 0, membre: 0 }));
   return { uid, nom: uid, email: `${uid}@exemple.org`, role: ROLES[uid]!, actif: true, remplacantJusquau: null };
+}
+
+/** Le super admin agit au nom de cette personne. */
+export function aider(env: RulesTestEnvironment, uid: string, plus: Partial<Utilisateur> = {}): Utilisateur {
+  const admin = comme(env, "admin");
+  definirAssistance("admin", { pour: { ...admin, uid, nom: uid, role: ROLES[uid]!, ...COMPTES_A_PART[uid], ...plus }, motif: "Téléphone en panne" });
+  return admin;
 }
 
 const saisies = (): { uid: string; etat: string; resume: string }[] => JSON.parse(memoire.get("fgo:saisies") ?? "[]");

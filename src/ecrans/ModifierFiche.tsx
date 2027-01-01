@@ -13,6 +13,7 @@ import { ajouterMois, aujourdhui, moisDe, nomLong, suiteDeMois } from "../domain
 import { formatUsd, lireMontant } from "../domaine/montants";
 import { categorieDuMois } from "../domaine/repartition";
 import { peutEditerFiches, peutExempter, peutModifierAdhesion } from "../domaine/roles";
+import { agir } from "../donnees/assistance";
 import { tarifDuMois } from "../domaine/tarifs";
 import type { Mois } from "../domaine/types";
 import { reduirePhoto } from "../donnees/images";
@@ -154,7 +155,7 @@ function Formulaire({ m }: { m: Membre }) {
         <Lien a={`/fiche?membre=${m.id}`}>Retour à la fiche</Lien>
       </div>
       <div className={`al ${fiche || exempte ? "ok" : "warn"}`}>
-        {adhesion ? "Vous modifiez la fiche et l'adhésion." : fiche ? "Vous modifiez la fiche. L'adhésion et les exemptions sont réservées à d'autres rôles." : exempte ? "Vous consultez la fiche et décidez des exemptions de cotisation." : "Lecture seule : ce rôle ne modifie pas les fiches."}
+        {adhesion ? `Vous modifiez la fiche${exempte ? ", l'adhésion et les exemptions" : " et l'adhésion"}.` : fiche ? "Vous modifiez la fiche. L'adhésion et les exemptions sont réservées à d'autres rôles." : exempte ? "Vous consultez la fiche et décidez des exemptions de cotisation." : "Lecture seule : ce rôle ne modifie pas les fiches."}
       </div>
       <div className="modifier">
         <div className="col">
@@ -257,7 +258,7 @@ function Formulaire({ m }: { m: Membre }) {
           {lignes.map(([k, v]) => <div className="dl" key={k}><span>{k}</span><span>{v}</span></div>)}
           {!lignes.length && <p className="note">Aucun changement.</p>}
           {message && <div className={`al ${message.cls}`} role={message.cls === "bad" ? "alert" : "status"}>{message.texte}</div>}
-          <div className="row"><button type="button" className="btn" onClick={enregistrer}>Enregistrer</button><button type="button" className="btn s" onClick={annuler}>Annuler les changements</button></div>
+          <div className="row"><button type="button" className="btn" onClick={() => (f.exemption === undefined ? enregistrer() : agir(u, peutExempter, enregistrer))}>Enregistrer</button><button type="button" className="btn s" onClick={annuler}>Annuler les changements</button></div>
           <p className="note">Le journal garde l'auteur, la date et l'ancienne valeur. L'ancienne photo n'est pas gardée.</p>
         </section>
       )}

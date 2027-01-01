@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
+import { NotesAssistance } from "../composants/Assistance";
 import { Coquille } from "../composants/Coquille";
 import { Lien } from "../composants/Route";
 import { signataire } from "../domaine/annulations";
 import { nomComplet } from "../domaine/membre";
 import { formatDate } from "../domaine/mois";
 import { lireMontant } from "../domaine/montants";
-import { peutVerifier, peutVoirSouches, voitToutesLesSouches } from "../domaine/roles";
+import { peutPhotographier, peutVerifier, peutVoirSouches, voitToutesLesSouches, type Utilisateur } from "../domaine/roles";
 import { lireSouches, montantCorrespond, sommeDuRecu, type EtatSouche, type Souche } from "../domaine/souches";
+import { agir } from "../donnees/assistance";
 import { reduireSouche } from "../donnees/images";
 import { useMagasin } from "../donnees/magasin";
 import { ajouterSouche, lireSouche, signalerEcart, verifierRecu, type Carnet } from "../donnees/souches";
@@ -62,6 +64,7 @@ function Detail({ s, membre, suivre }: { s: Souche; membre: string; suivre: (eta
   const u = d.utilisateur;
   const m = d.membres.find((x) => x.id === s.membreId);
   const carnet: Carnet = { recuId: s.recuId, numeroCarnet: s.numeroCarnet, par: s.par, photo: s.etat !== "souche_manquante" };
+  const permis = (x: Utilisateur) => peutVerifier(x, s.par, s.pour);
   // Une image absente de l'appareil est redemandée au retour du réseau.
   const [image, setImage] = useState<string | null | undefined>(undefined);
   const aPhoto = carnet.photo;
@@ -83,22 +86,23 @@ function Detail({ s, membre, suivre }: { s: Souche; membre: string; suivre: (eta
       {!aPhoto && (
         <>
           <div className="al warn">Souche manquante. La personne qui a encaissé photographie la souche du carnet.</div>
-          {s.par === u.uid && <Photographier enregistrer={(x) => { ajouterSouche(u, carnet, x); suivre("a_verifier"); }} />}
+          {peutPhotographier(u, s.par) && <Photographier enregistrer={(x) => { ajouterSouche(u, carnet, x); suivre("a_verifier"); }} />}
         </>
       )}
       {aPhoto && image && <img className="souche grande" src={image} alt={`Souche du carnet ${s.numeroCarnet}`} />}
       {aPhoto && image === undefined && <p className="note">Ouverture de la photo…</p>}
       {aPhoto && image === null && <div className="al warn">La photo n'est pas sur cet appareil. Connectez-vous à internet pour la voir.</div>}
-      {s.etat === "a_verifier" && image && peutVerifier(u, s.par) && (
+      {s.etat === "a_verifier" && image && peutVerifier(u, s.par, s.pour) && (
         <Comparer
           s={s}
-          verifier={() => { verifierRecu(u, carnet); suivre("verifie"); }}
-          signaler={(lu) => { signalerEcart(u, carnet, lu); suivre("ecart"); }}
+          verifier={() => agir(u, permis, () => { verifierRecu(u, carnet); suivre("verifie"); })}
+          signaler={(lu) => agir(u, permis, () => { signalerEcart(u, carnet, lu); suivre("ecart"); })}
         />
       )}
       {s.etat === "verifie" && <div className="al ok">Vérifié {signataire(d.verifications.find((v) => v.recuId === s.recuId))}.</div>}
       {s.etat === "ecart" && <div className="al bad">Écart signalé au comptable {signataire(d.ecarts.find((v) => v.recuId === s.recuId))}. La correction passe par une annulation.</div>}
       {s.etat === "ecart" && <div className="row"><Lien a={`/versements?q=${encodeURIComponent(s.numero)}`} className="btn s">Ouvrir le versement</Lien></div>}
+      <NotesAssistance objet={`versements/${s.recuId}`} />
     </div>
   );
 }

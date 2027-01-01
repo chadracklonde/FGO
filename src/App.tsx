@@ -4,6 +4,7 @@ import { Mention } from "./composants/Mention";
 import { useRoute } from "./composants/Route";
 import { codeDuLien } from "./domaine/publique";
 import type { Utilisateur } from "./domaine/roles";
+import { definirAssistance } from "./donnees/assistance";
 import { auth } from "./donnees/firebase";
 import { FournisseurDeDonnees } from "./donnees/magasin";
 import { suivreUtilisateur } from "./donnees/utilisateurs";
@@ -82,6 +83,7 @@ function Prive() {
     () =>
       onAuthStateChanged(auth, (c) => {
         setUtilisateur(null);
+        definirAssistance("", null);
         setCompte(c);
       }),
     [],

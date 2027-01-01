@@ -42,9 +42,9 @@ test("saisie, approbation par une autre personne, paiement unique", async () => 
   expect(e.data()).toMatchObject({ type: "depense", rubrique: "loyer", montant: 20000, taux: 2850, compte: "caisse_usd", annee: 2026 });
 });
 
-test("qui saisit : comptable, super admin et conseil en modification", async () => {
-  for (const uid of ["admin", "ca"]) { saisir(uid); await ok(); }
-  for (const uid of ["secretaire", "directeur", "sg", "lecteur"]) { saisir(uid); await non(); }
+test("qui saisit en son nom : comptable et conseil en modification", async () => {
+  for (const uid of ["comptable2", "ca"]) { saisir(uid); await ok(); }
+  for (const uid of ["admin", "secretaire", "directeur", "sg", "lecteur"]) { saisir(uid); await non(); }
 });
 
 test("le comptable approuve la dépense d'une autre personne", async () => {

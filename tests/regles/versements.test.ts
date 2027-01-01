@@ -17,11 +17,11 @@ test("le comptable enregistre ensemble le versement, la recette, le numéro et l
   await accepte(lot("comptable", "A"));
 });
 
-test("qui encaisse : admin, conseil en écriture, remplaçant en cours ; pas le secrétaire ni le directeur", async () => {
+test("qui encaisse en son nom : comptable, conseil en écriture, remplaçant en cours ; pas le secrétaire, le directeur ni le super admin", async () => {
   await refuse(lot("secretaire", "B", { id: "v2", code: "b".repeat(32) }));
   await refuse(lot("directeur", "G", { id: "v3", code: "c".repeat(32) }));
   await accepte(lot("remplacant", "C", { id: "v4", code: "d".repeat(32) }));
-  await accepte(lot("admin", "E", { id: "v5", code: "e".repeat(32) }));
+  await refuse(lot("admin", "E", { id: "v5", code: "e".repeat(32) }));
   await accepte(lot("ca", "F", { id: "v6", code: "f".repeat(32) }));
 });
 

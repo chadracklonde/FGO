@@ -1,4 +1,4 @@
-import { collection, doc, onSnapshot, type DocumentData } from "firebase/firestore";
+import { collection, doc, onSnapshot, type DocumentData, query, where } from "firebase/firestore";
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ASSOCIATION_DE_DEPART, lireAssociation, type Association } from "../domaine/association";
 import type { Decision } from "../domaine/annulations";
@@ -12,6 +12,7 @@ import type { Utilisateur } from "../domaine/roles";
 import type { Categorie } from "../domaine/types";
 import { recusAnnules, type Annulation, type Versement } from "../domaine/versement";
 import { enregistrerAppareil, lireAppareil, surveillerAppareil, viderAppareil } from "./appareil";
+import type { Assistance } from "../domaine/assistance";
 import { verifierEnvois } from "./envoi";
 import { db } from "./firebase";
 import { initialiserParametres } from "./parametres";
@@ -32,6 +33,7 @@ const SUIVIES = {
   cartes_membres: "code",
   validations_cartes: "code",
   impressions_cartes: "code",
+  assistances: "id",
 } as const;
 
 export interface Controle extends Decision {
@@ -51,6 +53,8 @@ interface Collections {
   cartes_membres: CarteMembre[];
   validations_cartes: ({ code: string } & Validation)[];
   impressions_cartes: { code: string; le: number; signee: boolean; tirages?: { le: number; signee: boolean }[] }[];
+  /** Actes du super admin au nom d'une autre personne, sur les fiches et les reçus. */
+  assistances: Assistance[];
 }
 
 export interface Magasin extends Collections {
@@ -121,7 +125,8 @@ export function FournisseurDeDonnees({ utilisateur: u, children }: { utilisateur
       });
     const arrets = Object.entries(SUIVIES).map(([nom, cle]) => {
       let premier = true;
-      return onSnapshot(collection(db, nom), { includeMetadataChanges: true }, (s) => {
+      const source = nom === "assistances" ? query(collection(db, nom), where("portee", "==", "membres")) : collection(db, nom);
+      return onSnapshot(source, { includeMetadataChanges: true }, (s) => {
         if (premier || s.docChanges().length) {
           premier = false;
           const liste = s.docs.map((d) => ({ ...lireDoc(d.data({ serverTimestamps: "estimate" })), [cle]: d.id }));

@@ -1,3 +1,4 @@
+import type { AuNomDe } from "./assistance";
 import { conditionsDuMois, enService, type Agent, type Conditions } from "./agents";
 import { controlerDepense, type SaisieDepense } from "./depenses";
 import type { Ecriture } from "./livre";
@@ -39,7 +40,7 @@ export interface LigneDePaie {
 }
 
 /** Liste du mois. Une liste refusée, ou un oubli, donne une nouvelle liste au rang suivant. */
-export interface Paie {
+export interface Paie extends AuNomDe {
   /** « 2027-01_1 » : mois et rang. */
   id: string;
   mois: Mois;
@@ -135,9 +136,10 @@ export function controlerPaie(p: Pick<Paie, "lignes" | "totaux">): string[] {
 /**
  * Personnes dont l'approbation permet de payer, ou null s'il en manque. Une personne absente de la liste suffit.
  * Sinon il en faut deux : chacune couvre le paiement de l'autre. `liens` donne l'agent de chaque compte.
+ * Une approbation donnée par le super admin compte pour la personne au nom de qui il agit (`pour`).
  */
-export function approbateursRetenus(p: Pick<Paie, "lignes" | "prepareePar">, approbations: string[], liens: Record<string, string>): string[] | null {
-  const valables = [...new Set(approbations)].filter((uid) => uid !== p.prepareePar);
+export function approbateursRetenus(p: Pick<Paie, "lignes" | "prepareePar" | "pour">, approbations: string[], liens: Record<string, string>): string[] | null {
+  const valables = [...new Set(approbations)].filter((uid) => uid !== p.prepareePar && uid !== p.pour);
   const seul = valables.find((uid) => !liens[uid] || !(liens[uid] in p.lignes));
   return seul ? [seul] : valables.length >= 2 ? valables.slice(0, 2) : null;
 }

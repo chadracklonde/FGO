@@ -1,9 +1,10 @@
 import { doc, serverTimestamp, type WriteBatch } from "firebase/firestore";
 import { partVivante, type CartePublique } from "../domaine/carte";
 import type { Utilisateur } from "../domaine/roles";
-import { controlerAnnulation, preparerVersements, type SaisieVersement, type Versement } from "../domaine/versement";
+import { controlerAnnulation, preparerVersements, type Annulation, type SaisieVersement, type Versement } from "../domaine/versement";
 import { prochainNumero, reserverNumero } from "./appareil";
-import { codeAleatoire, envoyerLot, nouvelId } from "./envoi";
+import { auNom } from "./assistance";
+import { codeAleatoire, decision, envoyerLot, nouvelId } from "./envoi";
 import { db } from "./firebase";
 import { poserCarnet } from "./souches";
 
@@ -35,12 +36,12 @@ export function encaisser(u: Utilisateur, membreId: string, s: SaisieVersement &
   const codePublic = repris?.codePublic ?? codeAleatoire();
   let recu!: RecuEmis;
   const trace = { uid: u.uid, action: "versement", objet: `versements/${recuId}`, resume: "", donnees: {}, image: souche };
-  void envoyerLot(trace, (lot) => {
+  void envoyerLot(trace, (lot, lien) => {
     const numero = repris?.numero ?? prochainNumero(lot, u.uid, "recu", recuId);
     if (repris?.numero) reserverNumero(lot, "recu", numero, recuId);
     trace.resume = `Versement ${numero}`;
     trace.donnees = { membreId, ...s, recuId, numero, codePublic };
-    const versements = preparerVersements(s, membreId, resteAdhesionCents, seuilResteCdf, { recuId, numero, encaissePar: u.uid, encaisseParNom: u.nom, codePublic });
+    const versements = preparerVersements(s, membreId, resteAdhesionCents, seuilResteCdf, { recuId, numero, encaissePar: u.uid, encaisseParNom: auNom(u).nom, codePublic, ...lien });
     for (const { id, ...v } of versements) {
       lot.set(doc(db, "versements", id), { ...v, creeLe: serverTimestamp() });
       lot.set(doc(db, "ecritures", id), {
@@ -73,16 +74,18 @@ export function demanderAnnulation(u: Utilisateur, v: Versement, motif: string, 
   if (refus.length) throw new Error(refus[0]);
   void envoyerLot(
     { uid: u.uid, action: "annulation demandée", objet: `versements/${v.recuId}`, resume: `Annulation du reçu ${v.numero}`, donnees: { motif } },
-    (lot) => lot.set(doc(db, "annulations", v.recuId), { motif: motif.trim(), demandeePar: u.uid, demandeeParNom: u.nom, le: serverTimestamp(), rang }),
+    (lot, lien) => lot.set(doc(db, "annulations", v.recuId), { motif: motif.trim(), demandeePar: u.uid, demandeeParNom: auNom(u).nom, le: serverTimestamp(), rang, ...lien }),
   );
 }
 
+type DemandeJugee = Pick<Annulation, "rang" | "demandeePar">;
+
 /** Le secrétaire général approuve en déclarant l'absence du Directeur exécutif. */
-export function approuverAnnulation(u: Utilisateur, v: Versement, rang: number, carte: MajCarte | null): void {
+export function approuverAnnulation(u: Utilisateur, v: Versement, demande: DemandeJugee, carte: MajCarte | null): void {
   void envoyerLot(
-    { uid: u.uid, action: "annulation approuvée", objet: `versements/${v.recuId}`, resume: `Approbation de l'annulation ${v.numero}` },
-    (lot) => {
-      lot.set(doc(db, "approbations", v.recuId), { par: u.uid, le: serverTimestamp(), absenceDirecteur: u.role === "secretaire_general", rang });
+    { uid: u.uid, action: "annulation approuvée", objet: `versements/${v.recuId}`, resume: `Approbation de l'annulation ${v.numero}`, saisiePar: demande.demandeePar },
+    (lot, lien) => {
+      lot.set(doc(db, "approbations", v.recuId), { ...decision(u, lien), rang: demande.rang });
       lot.update(doc(db, "recus_publics", v.codePublic), { annule: true });
       actualiserCarte(lot, carte);
     },
@@ -90,9 +93,9 @@ export function approuverAnnulation(u: Utilisateur, v: Versement, rang: number, 
 }
 
 /** Le reçu reste valable. La demande peut être refaite. */
-export function refuserAnnulation(u: Utilisateur, v: Versement, rang: number): void {
+export function refuserAnnulation(u: Utilisateur, v: Versement, demande: DemandeJugee): void {
   void envoyerLot(
-    { uid: u.uid, action: "annulation refusée", objet: `versements/${v.recuId}`, resume: `Refus de l'annulation ${v.numero}` },
-    (lot) => lot.set(doc(db, "refus_annulations", v.recuId), { par: u.uid, le: serverTimestamp(), absenceDirecteur: u.role === "secretaire_general", rang }),
+    { uid: u.uid, action: "annulation refusée", objet: `versements/${v.recuId}`, resume: `Refus de l'annulation ${v.numero}`, saisiePar: demande.demandeePar },
+    (lot, lien) => lot.set(doc(db, "refus_annulations", v.recuId), { ...decision(u, lien), rang: demande.rang }),
   );
 }

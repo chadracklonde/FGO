@@ -1,3 +1,4 @@
+import type { AuNomDe } from "./assistance";
 import { ajouterMois, formatDate, moisDe } from "./mois";
 import { lireMontant } from "./montants";
 import type { Periode } from "./repartition";
@@ -14,7 +15,8 @@ export interface Reprise {
   date: string;
 }
 
-export interface Membre {
+/** `pour`, `assistance` : dernière exemption décidée au nom du Directeur exécutif. */
+export interface Membre extends AuNomDe {
   id: string;
   numero: string;
   annee: number;

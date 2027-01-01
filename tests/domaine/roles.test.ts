@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { LIBELLES, modulesDuRole, peutApprouverAnnulation, peutEditerFiches, peutEncaisser, peutValiderCarte, peutVerifier, type Role, type Utilisateur } from "../../src/domaine/roles";
+import { LIBELLES, modulesDuRole, peutApprouverAnnulation, peutEditerFiches, peutEncaisser, peutExempter, peutValiderCarte, peutVerifier, type Role, type Utilisateur } from "../../src/domaine/roles";
 
 const u = (role: Role, o: Partial<Utilisateur> = {}): Utilisateur => ({ uid: "u-" + role, nom: "Démo", email: "demo@exemple.org", role, actif: true, remplacantJusquau: null, ...o });
 const TOUS = Object.keys(LIBELLES) as Role[];
@@ -20,17 +20,25 @@ test("qui modifie les fiches", () => {
 });
 
 test("la vérification revient au directeur ou au secrétaire général, jamais à la personne qui a encaissé", () => {
-  expect(ceuxQui((x) => peutVerifier(x, "autre"))).toEqual(["directeur", "secretaire_general"]);
+  expect(ceuxQui((x) => peutVerifier(x, "autre"))).toEqual(["directeur", "secretaire_general", "superadmin"]);
   expect(peutVerifier(u("directeur"), "u-directeur")).toBe(false);
+  // Ni la personne au nom de qui le super admin a encaissé. Lui agit au nom d'une autre personne.
+  expect(peutVerifier(u("directeur"), "u-superadmin", "u-directeur")).toBe(false);
+  expect(peutVerifier(u("superadmin"), "u-superadmin")).toBe(true);
 });
 
 test("l'annulation est approuvée par une autre personne que son auteur", () => {
-  expect(ceuxQui((x) => peutApprouverAnnulation(x, "autre"))).toEqual(["directeur", "secretaire_general"]);
+  expect(ceuxQui((x) => peutApprouverAnnulation(x, "autre"))).toEqual(["directeur", "secretaire_general", "superadmin"]);
   expect(peutApprouverAnnulation(u("directeur"), "u-directeur")).toBe(false);
+  expect(peutApprouverAnnulation(u("superadmin"), "u-superadmin")).toBe(true);
+});
+
+test("qui exempte de cotisation", () => {
+  expect(ceuxQui(peutExempter)).toEqual(["directeur", "superadmin"]);
 });
 
 test("qui valide les cartes", () => {
-  expect(ceuxQui(peutValiderCarte)).toEqual(["directeur", "secretaire_general"]);
+  expect(ceuxQui(peutValiderCarte)).toEqual(["directeur", "secretaire_general", "superadmin"]);
 });
 
 test("un compte inactif n'a aucun droit", () => {

@@ -15,7 +15,7 @@ export const Utilisateurs = () => <Cadre titre="Utilisateurs et rôles" chemin="
 
 /** Membres et cotisations, finances, paramètres et comptes. */
 const DROITS: Record<Role, [string, string, string]> = {
-  superadmin: ["écriture", "écriture", "écriture"],
+  superadmin: ["tous les droits, au nom d'une personne pour encaisser ou décider", "tous les droits, au nom d'une personne pour saisir ou décider une dépense", "écriture"],
   ca_ecriture: ["écriture", "écriture", "lecture"],
   ca_lecture: ["lecture", "lecture", "aucun"],
   secretaire: ["fiches en écriture, cotisations en lecture", "aucun", "aucun"],

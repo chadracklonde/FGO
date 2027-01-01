@@ -24,7 +24,7 @@ const m = { de: "caisse_usd" as const, vers: "caisse_cdf" as const, montantDe: 3
 const recette = (uid: string, o = {}) => enregistrerRecette(comme(env, uid), { ...r, ...o });
 const mouvement = (uid: string, o = {}) => enregistrerMouvement(comme(env, uid), { ...m, ...o });
 const demander = (uid: string, cible: Parameters<typeof demanderAnnulationFinance>[1], id: string, rang = 1, motif = "Erreur de saisie") => demanderAnnulationFinance(comme(env, uid), cible, id, "essai", motif, rang);
-const decider = (uid: string, cible: Parameters<typeof demanderAnnulationFinance>[1], id: string, oui = true, rang = 1) => deciderAnnulationFinance(comme(env, uid), { id, cible, rang }, oui);
+const decider = (uid: string, cible: Parameters<typeof demanderAnnulationFinance>[1], id: string, oui = true, rang = 1) => deciderAnnulationFinance(comme(env, uid), { id, cible, rang, demandeePar: "" }, oui);
 
 test("les autres recettes : saisies par les finances, jamais sous une rubrique de cotisation", async () => {
   for (const uid of ["comptable", "admin", "ca"]) { recette(uid); await ok(); }
@@ -72,7 +72,7 @@ test("une recette de cotisation s'annule par son reçu, un paiement par sa dépe
   demander("comptable", "ecritures", "v1"); await non();
   demander("comptable", "ecritures", "absente"); await non();
   const s: SaisieDepense & { montant: number } = { rubrique: "loyer", libelle: "Loyer", beneficiaire: "", montant: 200, devise: "USD", taux: 2800, tauxConfirme: true, date: "2026-12-01", bon: null };
-  const d = saisirDepense(comme(env, "admin"), s, null); await ok();
+  const d = saisirDepense(comme(env, "ca"), s, null); await ok();
   deciderDepense(comme(env, "directeur"), d, true, ""); await ok();
   const payer = () => payerDepense(comme(env, "admin"), d, { compte: "caisse_usd", taux: 2800, tauxConfirme: true, date: "2026-12-02" });
   demander("comptable", "depenses", d.id); await ok();

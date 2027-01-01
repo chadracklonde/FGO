@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.24, 1er janvier 2027. Nom de la plateforme à choisir.
+Version 1.25, 1er janvier 2027. Nom de la plateforme à choisir.
 
 La version 1.2 est validée, avec les points qu'elle marquait « proposition ». Les ajouts suivants viennent des demandes et réponses données depuis.
 
@@ -132,7 +132,7 @@ La RDC est membre de l'OHADA. Le référentiel applicable est donc le SYCEBNL (s
 #### Approbation des dépenses
 
 - Une dépense est approuvée avant d'être payée, par le comptable, le Directeur exécutif ou le secrétaire général.
-- La personne qui a saisi la dépense ne l'approuve pas. Le comptable n'approuve donc pas ses propres dépenses.
+- La personne qui a saisi la dépense ne l'approuve pas. Le comptable n'approuve donc pas ses propres dépenses. Seul le super admin fait exception, au nom d'une autre personne (voir la section 8).
 - Sans connexion, l'approbation est donnée sur un bon signé, photographié avec la dépense, puis confirmée dans l'application après synchronisation.
 - Une dépense déjà payée puis rejetée reste dans la caisse, marquée « rejetée, à régulariser ».
 
@@ -193,7 +193,7 @@ Module qu'on active dans les paramètres.
 ### Paiements
 
 - Chaque mois, l'application prépare la liste à payer : salaire, primes, moins avances et retenues.
-- La liste est approuvée, puis payée. Nul n'approuve son propre paiement.
+- La liste est approuvée, puis payée. Nul n'approuve son propre paiement, le super admin non plus.
 - Chaque paiement crée une dépense dans les Finances et un bulletin ou un reçu, signé par l'agent.
 - Une avance est suivie jusqu'à son remboursement complet.
 - Les impôts et cotisations sociales dus en RDC (IPR, CNSS, INPP) sont saisis en montants. Leur calcul est à définir avec un comptable.
@@ -301,7 +301,8 @@ Propositions :
 - Le Directeur exécutif et le secrétaire général enregistrent chacun leur signature une fois, depuis leur compte. Personne n'enregistre celle d'une autre personne, le super admin non plus.
 - Sans signature enregistrée, la carte s'imprime avec une ligne à signer à la main.
 - Le sceau est unique. Le super admin et le Directeur exécutif le règlent ; le secrétaire général le lit pour imprimer.
-- La carte s'imprime avec la signature depuis le compte de la personne qui l'a validée, ou depuis celui du super admin. Les autres personnes autorisées l'impriment sans signature.
+- Le super admin ne signe jamais et n'enregistre pas de signature. Quand il valide une carte, c'est au nom du Directeur exécutif ou du secrétaire général : la carte porte le nom, le titre et la signature que cette personne a enregistrée elle-même.
+- La carte s'imprime avec la signature depuis le compte de la personne dont elle porte le nom, ou depuis celui du super admin. Les autres personnes autorisées l'impriment sans signature.
 - La signature du Directeur exécutif enregistrée avant cette règle reste utilisée pour ses cartes, si elle est à son nom.
 - Les images ne sont jamais placées dans le dépôt GitHub.
 - Une image imprimée peut être recopiée. Le QR code permet de vérifier le document dans la base, une fois la saisie synchronisée.
@@ -311,7 +312,7 @@ Propositions :
 
 | Rôle | Membres et cotisations | Finances | Paramètres et comptes |
 |---|---|---|---|
-| Super admin | écriture | écriture | écriture |
+| Super admin (assistance) | tous les droits, au nom d'une personne pour les actes qui portent un nom | tous les droits, au nom d'une personne pour les actes qui portent un nom | écriture |
 | Conseil d'administration, modification | écriture | écriture | lecture |
 | Conseil d'administration, lecture | lecture | lecture | aucun |
 | Secrétaire | fiches en écriture, cotisations en lecture | aucun | aucun |
@@ -323,6 +324,17 @@ Propositions :
 La répartition du détail (lecture ou aucun accès) est une proposition. Seul le super admin crée les comptes et attribue les rôles.
 
 Proposition : un journal garde la trace de qui a créé, modifié ou annulé quoi, et quand.
+
+### 8.1 Le super admin, assistance technique
+
+- Le super admin aide les personnes qui n'arrivent pas à faire une action. Il a tous les droits.
+- Il indique au nom de qui il agit, parmi les comptes actifs, et le motif.
+- Ce choix est obligatoire pour encaisser, demander ou décider une annulation, vérifier un reçu ou signaler un écart, valider une carte, exempter de cotisation, saisir ou décider une dépense, préparer ou décider une paie. La personne choisie doit avoir elle-même le droit de faire l'action. Pour les autres actions, il est facultatif.
+- Les documents portent le nom de cette personne : reçus, cartes, fiches, bulletins et états. Le nom du super admin n'y figure jamais, ni sur les pages publiques.
+- La base et le journal gardent l'auteur réel. L'historique indique « fait par le super administrateur au nom de », la personne et le motif. Les personnes qui voient la fiche ou le reçu lisent cette mention.
+- Le super admin peut décider sur une saisie qu'il a faite lui-même, au nom d'une autre personne que celle de la saisie. Le journal le marque « sur sa propre saisie ». Pour tous les autres rôles, la règle ne change pas : nul ne décide de sa propre saisie, ni d'une saisie faite en son nom.
+- Il peut ajouter la photo d'une souche à la place de la personne qui a encaissé.
+- Les conversations privées de la messagerie lui restent fermées, sauf les siennes.
 
 ## 9. Technique
 

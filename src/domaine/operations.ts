@@ -1,3 +1,4 @@
+import type { AuNomDe } from "./assistance";
 import { deviseDuCompte, type CompteId } from "./comptes";
 import { controlerCompte, controlerSomme, type DecisionDepense, type SommeSaisie } from "./depenses";
 import type { Ecriture } from "./livre";
@@ -49,7 +50,7 @@ export function controlerMouvement(m: SaisieMouvement, aujourdhui: string): stri
 /** Ce qu'une annulation vise. Une recette de cotisation s'annule par son reçu. */
 export type Cible = "ecritures" | "mouvements" | "depenses";
 
-export interface DemandeFinance {
+export interface DemandeFinance extends AuNomDe {
   id: string;
   cible: Cible;
   motif: string;
@@ -59,7 +60,7 @@ export interface DemandeFinance {
   rang: number;
 }
 
-export interface DecisionFinance extends Pick<DecisionDepense, "id" | "approuve" | "par" | "le"> {
+export interface DecisionFinance extends AuNomDe, Pick<DecisionDepense, "id" | "approuve" | "par" | "le"> {
   rang: number;
   absenceDirecteur: boolean;
 }

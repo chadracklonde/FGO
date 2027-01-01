@@ -114,6 +114,65 @@ service cloud.firestore {
         && request.resource.data.date == request.time;
     }
 
+    // --- Assistance : le super admin agit au nom d'une autre personne
+
+    function chemin(collection, id) {
+      return /databases/$(database)/documents/$(collection)/$(id);
+    }
+    function compte(uid) {
+      return get(chemin('utilisateurs', uid)).data;
+    }
+    function enSonNom(d) {
+      return !d.keys().hasAny(['pour', 'assistance']);
+    }
+    function assistance(d) {
+      return getAfter(chemin('assistances', d.assistance)).data;
+    }
+    // L'assistance part avec l'action : sa date empêche de reprendre une ancienne. Le rôle de la personne doit permettre l'action.
+    function agitPour(d, roles) {
+      return administre()
+        && assistance(d).par == request.auth.uid
+        && assistance(d).pour == d.pour
+        && assistance(d).le == request.time
+        && compte(d.pour).actif == true && compte(d.pour).role in roles;
+    }
+    // Un acte qui porte un nom : chacun le fait pour soi ; le super admin, au nom d'une personne qui en a le droit.
+    function agitAvecNom(d, roles, nom) {
+      return administre() ? agitPour(d, roles) && compte(d.pour).nom == nom : aRole(roles) && enSonNom(d);
+    }
+    // Nul ne décide de ce qu'il a saisi, ni de ce qui a été saisi en son nom. Le super admin le peut au nom d'une autre
+    // personne ; l'assistance doit alors dire que la saisie venait aussi de lui.
+    function autreQueSonAuteur(d, auteur, saisie) {
+      return administre()
+        ? d.pour != auteur && d.pour != saisie.get('pour', '') && assistance(d).propre == (auteur == request.auth.uid)
+        : request.auth.uid != auteur && request.auth.uid != saisie.get('pour', '');
+    }
+
+    match /assistances/{id} {
+      function porteeExacte(objet, portee) {
+        return portee == (objet.matches('^(membres|versements)/.*') ? 'membres'
+          : objet.matches('^(depenses|ecritures|mouvements|comptages|budgets|exercices)/.*') ? 'finances'
+          : objet.matches('^(agents|paies|conges|remunerations)/.*') ? 'agents' : 'admin');
+      }
+      allow read: if administre()
+        || actif() && resource.data.portee == 'membres'
+        || voitFinances() && resource.data.portee == 'finances'
+        || voitAgents() && resource.data.portee == 'agents';
+      allow create: if administre()
+        && request.resource.data.keys().hasOnly(['par', 'pour', 'pourNom', 'motif', 'action', 'objet', 'portee', 'propre', 'le'])
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.le == request.time
+        && compte(request.resource.data.pour).actif == true
+        && compte(request.resource.data.pour).role != null && compte(request.resource.data.pour).role != 'superadmin'
+        && request.resource.data.pourNom == compte(request.resource.data.pour).nom
+        && request.resource.data.motif is string && request.resource.data.motif.size() > 0 && request.resource.data.motif.size() <= 200
+        && request.resource.data.propre is bool
+        && porteeExacte(request.resource.data.objet, request.resource.data.portee)
+        && getAfter(chemin('journal', id)).data.auteur == request.auth.uid
+        && getAfter(chemin('journal', id)).data.action == request.resource.data.action
+        && getAfter(chemin('journal', id)).data.objet == request.resource.data.objet;
+    }
+
     // --- Membres
 
     function ficheValide(m) {
@@ -216,10 +275,17 @@ service cloud.firestore {
           && (avant.size() == 0 || derniere(avant).a != null && derniere(avant).a < derniere(apres).de);
     }
 
+    // L'exemption vient du Directeur exécutif, ou du super admin en son nom.
+    function exemptionPermise() {
+      return !champsModifies().hasAny(['exemptions', 'pour', 'assistance'])
+        || champsModifies().hasAny(['exemptions']) && exemptionCoherente() && agitPour(request.resource.data, ['directeur']);
+    }
+
     match /membres/{id} {
       allow read: if actif();
       allow create: if editeFiches()
         && ficheValide(request.resource.data)
+        && enSonNom(request.resource.data)
         && request.resource.data.get('exemptions', []).size() == 0
         && request.resource.data.creePar == request.auth.uid
         && numeroNouveau('membre', request.resource.data.numero, id)
@@ -236,7 +302,7 @@ service cloud.firestore {
           || avantMiseEnService(request.resource.data))
         && (!champsModifies().hasAny(['dateAdhesion']) || datePassee(request.resource.data.dateAdhesion))
         && (editeFiches()
-            && !champsModifies().hasAny(['exemptions'])
+            && exemptionPermise()
             && statutCoherent()
             && categoriesCoherentes(resource.data.categories, request.resource.data.categories)
             // Après la création, l'adhésion et le premier mois dû sont réservés au super admin et au conseil en modification.
@@ -256,13 +322,15 @@ service cloud.firestore {
 
     // --- Cotisations et reçus
 
-    function chemin(collection, id) {
-      return /databases/$(database)/documents/$(collection)/$(id);
-    }
     // La date du versement fait foi : un remplaçant peut envoyer après son dernier jour ce qu'il a encaissé avant.
-    function encaisse(date) {
-      return aRole(['superadmin', 'ca_ecriture', 'comptable'])
-        || actif() && moi().remplacantJusquau != null && date <= moi().remplacantJusquau;
+    function encaisse(v) {
+      return administre()
+        ? agitAvecNom(v, ['ca_ecriture', 'ca_lecture', 'secretaire', 'comptable', 'directeur', 'secretaire_general'], v.encaisseParNom)
+          && peutEncaisser(compte(v.pour), v.date)
+        : actif() && enSonNom(v) && peutEncaisser(moi(), v.date);
+    }
+    function peutEncaisser(c, date) {
+      return c.role in ['ca_ecriture', 'comptable'] || c.remplacantJusquau != null && date <= c.remplacantJusquau;
     }
     function dateValide(d) {
       return d is string && d.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
@@ -281,23 +349,26 @@ service cloud.firestore {
     // Le Directeur exécutif agit ; le secrétaire général agit en déclarant son absence.
     function dirige(d) {
       return d.par == request.auth.uid && d.le == request.time
-        && (aRole(['directeur']) || aRole(['secretaire_general']) && d.absenceDirecteur == true);
+        && (enSonNom(d) && (aRole(['directeur']) || aRole(['secretaire_general']) && d.absenceDirecteur == true)
+          || agitPour(d, ['directeur', 'secretaire_general']) && d.absenceDirecteur == (compte(d.pour).role == 'secretaire_general'));
     }
 
-    // Le nom et le titre de la personne qui valide ou signe sont les siens.
-    function sonTitre(titre) {
-      return aRole(['directeur']) && titre.matches('^Direct(eur|rice) [Ee]xécuti(f|ve)( a[.]i[.])?$')
-        || aRole(['secretaire_general']) && titre.matches('^Secrétaire [Gg]énérale?( a[.]i[.])?$');
+    // Le nom et le titre sont ceux de la personne qui valide ou signe, ou au nom de qui la carte est validée.
+    function titreDuRole(titre, role) {
+      return role == 'directeur' && titre.matches('^Direct(eur|rice) [Ee]xécuti(f|ve)( a[.]i[.])?$')
+        || role == 'secretaire_general' && titre.matches('^Secrétaire [Gg]énérale?( a[.]i[.])?$');
     }
     // Une validation de carte peut venir d'une version plus ancienne de l'application, sans nom ni titre.
     function valideUneCarte(d) {
-      return d.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'nom', 'fonction'])
+      return d.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'nom', 'fonction', 'pour', 'assistance'])
         && dirige(d)
-        && (!d.keys().hasAny(['nom', 'fonction']) || d.nom == moi().nom && sonTitre(d.fonction));
+        && (administre()
+          ? d.nom == compte(d.pour).nom && titreDuRole(d.fonction, compte(d.pour).role)
+          : !d.keys().hasAny(['nom', 'fonction']) || d.nom == moi().nom && titreDuRole(d.fonction, moi().role));
     }
-    // La signature sort pour la personne qui a validé la carte, et pour le super admin.
+    // La signature sort pour la personne au nom de qui la carte est validée, et pour le super admin.
     function imprimeSignee(validation) {
-      return aRole(['superadmin']) || aRole(['directeur', 'secretaire_general']) && validation.par == request.auth.uid;
+      return aRole(['superadmin']) || aRole(['directeur', 'secretaire_general']) && validation.get('pour', validation.par) == request.auth.uid;
     }
 
     // Un versement s'ajoute avec sa recette, son numéro et son reçu public. Il ne se modifie ni ne se supprime.
@@ -310,9 +381,9 @@ service cloud.firestore {
           && e.recuId == v.recuId && e.compte == v.caisse + '_' + v.devise.lower() && e.annee == int(v.date.split('-')[0]);
       }
       allow read: if actif();
-      allow create: if encaisse(request.resource.data.date)
+      allow create: if encaisse(request.resource.data)
         && request.resource.data.keys().hasOnly(['recuId', 'numero', 'membreId', 'type', 'montant', 'devise', 'taux', 'cents', 'toleranceCents',
-          'date', 'caisse', 'recu', 'numeroCarnet', 'encaissePar', 'encaisseParNom', 'codePublic', 'creeLe'])
+          'date', 'caisse', 'recu', 'numeroCarnet', 'encaissePar', 'encaisseParNom', 'codePublic', 'creeLe', 'pour', 'assistance'])
         && request.resource.data.encaissePar == request.auth.uid
         && request.resource.data.creeLe == request.time
         && request.resource.data.type in ['adhesion', 'cotisation']
@@ -341,7 +412,8 @@ service cloud.firestore {
         && request.resource.data.type == 'recette'
         && request.resource.data.versementId == id
         && request.resource.data.saisiPar == request.auth.uid
-        && !exists(chemin('versements', id))
+        // Le versement est créé dans la même opération.
+        && getAfter(chemin('versements', id)).data.creeLe == request.time
         && getAfter(chemin('versements', id)).data.encaissePar == request.auth.uid;
       // Opérations du module Finances. Elles ne se modifient ni ne se suppriment.
       allow create: if saisitFinances()
@@ -380,15 +452,21 @@ service cloud.firestore {
     // Une demande porte un rang. Après un refus, elle peut être refaite avec le rang suivant.
     function demandeAnnulation(recuId) {
       return actif()
-        && request.resource.data.keys().hasOnly(['motif', 'demandeePar', 'demandeeParNom', 'le', 'rang'])
+        && request.resource.data.keys().hasOnly(['motif', 'demandeePar', 'demandeeParNom', 'le', 'rang', 'pour', 'assistance'])
         && request.resource.data.demandeeParNom is string
         && request.resource.data.demandeePar == request.auth.uid
         && request.resource.data.le == request.time
         && request.resource.data.motif is string && request.resource.data.motif.size() > 0
         && get(chemin('versements', recuId)).data.recuId == recuId
-        // Un remplaçant ne demande que pour ses propres encaissements.
-        && (aRole(['superadmin', 'ca_ecriture', 'comptable'])
-          || moi().remplacantJusquau != null && get(chemin('versements', recuId)).data.encaissePar == request.auth.uid);
+        && (administre()
+          ? agitAvecNom(request.resource.data, ['ca_ecriture', 'ca_lecture', 'secretaire', 'comptable', 'directeur', 'secretaire_general'], request.resource.data.demandeeParNom)
+            && peutDemander(request.resource.data.pour, get(chemin('versements', recuId)).data)
+          : enSonNom(request.resource.data) && peutDemander(request.auth.uid, get(chemin('versements', recuId)).data));
+    }
+    // Un remplaçant ne demande que pour ses propres encaissements, ou ceux faits en son nom.
+    function peutDemander(uid, v) {
+      return compte(uid).role in ['ca_ecriture', 'comptable']
+        || compte(uid).remplacantJusquau != null && v.get('pour', v.encaissePar) == uid;
     }
     function dejaRefusee(recuId, rang) {
       return exists(chemin('refus_annulations', recuId)) && get(chemin('refus_annulations', recuId)).data.rang == rang;
@@ -402,29 +480,29 @@ service cloud.firestore {
     }
 
     // La décision vise la demande en cours, et une autre personne que son auteur la prend.
-    function demandeEnCours(recuId, rang) {
-      return get(chemin('annulations', recuId)).data.rang == rang
-        && get(chemin('annulations', recuId)).data.demandeePar != request.auth.uid;
+    function demandeEnCours(recuId, d) {
+      let demande = get(chemin('annulations', recuId)).data;
+      return demande.rang == d.rang && autreQueSonAuteur(d, demande.demandeePar, demande);
     }
     match /refus_annulations/{recuId} {
       allow read: if actif();
-      allow create, update: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'rang'])
+      allow create, update: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'rang', 'pour', 'assistance'])
         && dirige(request.resource.data)
-        && demandeEnCours(recuId, request.resource.data.rang)
+        && demandeEnCours(recuId, request.resource.data)
         && (resource == null || resource.data.rang < request.resource.data.rang)
         && !existsAfter(chemin('approbations', recuId));
     }
 
     match /approbations/{recuId} {
       allow read: if actif();
-      allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'rang'])
+      allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'rang', 'pour', 'assistance'])
         && dirige(request.resource.data)
-        && demandeEnCours(recuId, request.resource.data.rang)
+        && demandeEnCours(recuId, request.resource.data)
         && !dejaRefusee(recuId, request.resource.data.rang)
         && getAfter(chemin('recus_publics', get(chemin('versements', recuId)).data.codePublic)).data.annule == true;
     }
 
-    // Reçu du carnet : numéro, puis photo de la souche par la personne qui a encaissé.
+    // Reçu du carnet : numéro, puis photo de la souche par la personne qui a encaissé, ou par le super admin.
     function encaissePar(recuId) {
       return getAfter(chemin('versements', recuId)).data.encaissePar;
     }
@@ -437,7 +515,7 @@ service cloud.firestore {
         && encaissePar(recuId) == request.auth.uid
         && request.resource.data.photo == existsAfter(chemin('justificatifs', recuId));
       allow update: if actif()
-        && resource.data.par == request.auth.uid
+        && (resource.data.par == request.auth.uid || administre())
         && champsModifies().hasOnly(['photo'])
         && request.resource.data.photo == true
         && existsAfter(chemin('justificatifs', recuId));
@@ -449,26 +527,26 @@ service cloud.firestore {
       allow create, update: if actif()
         && request.resource.data.keys().hasOnly(['image'])
         && imageLegere(request.resource.data.image)
-        && encaissePar(recuId) == request.auth.uid
+        && (encaissePar(recuId) == request.auth.uid || administre())
         && !exists(chemin('verifications', recuId))
         && !exists(chemin('ecarts', recuId));
     }
     match /verifications/{recuId} {
       allow read: if actif();
-      allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur'])
+      allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'pour', 'assistance'])
         && dirige(request.resource.data)
         && get(chemin('carnets', recuId)).data.photo == true
-        && encaissePar(recuId) != request.auth.uid
+        && autreQueSonAuteur(request.resource.data, encaissePar(recuId), getAfter(chemin('versements', recuId)).data)
         && !existsAfter(chemin('ecarts', recuId));
     }
     // Écart entre la souche et le montant saisi. La correction passe par une annulation.
     match /ecarts/{recuId} {
       allow read: if actif();
-      allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'montantLu'])
+      allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'montantLu', 'pour', 'assistance'])
         && (request.resource.data.montantLu == null || request.resource.data.montantLu is int && request.resource.data.montantLu >= 0)
         && dirige(request.resource.data)
         && get(chemin('carnets', recuId)).data.photo == true
-        && encaissePar(recuId) != request.auth.uid
+        && autreQueSonAuteur(request.resource.data, encaissePar(recuId), getAfter(chemin('versements', recuId)).data)
         && !existsAfter(chemin('verifications', recuId));
     }
 
@@ -559,7 +637,7 @@ service cloud.firestore {
           : id == request.auth.uid
             && request.resource.data.keys().hasOnly(['image', 'signataire', 'fonction', 'par', 'parNom', 'le'])
             && request.resource.data.signataire == moi().nom
-            && sonTitre(request.resource.data.fonction));
+            && actif() && titreDuRole(request.resource.data.fonction, moi().role));
       allow delete: if aRole(['superadmin'])
         || aRole(['directeur']) && id in [request.auth.uid, 'signature', 'sceau']
         || aRole(['secretaire_general']) && id == request.auth.uid;
@@ -655,8 +733,9 @@ service cloud.firestore {
 
     // --- Dépenses
 
-    function approuveDepenses() {
-      return aRole(['comptable', 'directeur', 'secretaire_general']);
+    function approuveDepenses(d) {
+      return d.par == request.auth.uid && d.le == request.time
+        && agitAvecNom(d, ['comptable', 'directeur', 'secretaire_general'], d.parNom);
     }
     function equivalentCoherent(v) {
       return v.montant is int && v.montant > 0 && v.cents is int && v.cents >= 0 && v.taux is number && v.taux > 0
@@ -674,7 +753,8 @@ service cloud.firestore {
       allow read: if voitFinances();
       allow create: if saisitFinances()
         && request.resource.data.keys().hasOnly(['numero', 'rubrique', 'libelle', 'beneficiaire', 'date', 'montant', 'devise', 'taux', 'cents',
-          'bon', 'saisiPar', 'saisiParNom', 'creeLe'])
+          'bon', 'saisiPar', 'saisiParNom', 'creeLe', 'pour', 'assistance'])
+        && agitAvecNom(request.resource.data, ['ca_ecriture', 'comptable'], request.resource.data.saisiParNom)
         && request.resource.data.saisiPar == request.auth.uid
         && request.resource.data.creeLe == request.time
         && texteCourt(request.resource.data.libelle, 1)
@@ -693,14 +773,12 @@ service cloud.firestore {
 
     match /decisions_depenses/{id} {
       allow read: if voitFinances();
-      allow create: if approuveDepenses()
-        && request.resource.data.keys().hasOnly(['approuve', 'motif', 'par', 'parNom', 'le'])
+      allow create: if approuveDepenses(request.resource.data)
+        && request.resource.data.keys().hasOnly(['approuve', 'motif', 'par', 'parNom', 'le', 'pour', 'assistance'])
         && request.resource.data.approuve is bool
         && texteCourt(request.resource.data.motif, request.resource.data.approuve ? 0 : 1)
-        && request.resource.data.par == request.auth.uid
-        && request.resource.data.le == request.time
-        && get(chemin('depenses', id)).data.saisiPar != request.auth.uid
-        && (get(chemin('depenses', id)).data.rubrique != 'avance' || !estMonAgent(get(chemin('avances', id)).data.agentId));
+        && autreQueSonAuteur(request.resource.data, get(chemin('depenses', id)).data.saisiPar, get(chemin('depenses', id)).data)
+        && (get(chemin('depenses', id)).data.rubrique != 'avance' || !estLAgent(approbateur(request.resource.data), get(chemin('avances', id)).data.agentId) && !estLAgent(request.auth.uid, get(chemin('avances', id)).data.agentId));
     }
 
     // Une pièce se reprend tant que rien n'est décidé. Ensuite, seule une pièce manquante s'ajoute.
@@ -783,7 +861,8 @@ service cloud.firestore {
       }
       allow read: if voitFinances();
       allow create, update: if saisitFinances()
-        && request.resource.data.keys().hasOnly(['cible', 'motif', 'demandeePar', 'demandeeParNom', 'le', 'rang'])
+        && request.resource.data.keys().hasOnly(['cible', 'motif', 'demandeePar', 'demandeeParNom', 'le', 'rang', 'pour', 'assistance'])
+        && agitAvecNom(request.resource.data, ['ca_ecriture', 'comptable'], request.resource.data.demandeeParNom)
         && texteCourt(request.resource.data.motif, 1)
         && request.resource.data.demandeePar == request.auth.uid
         && request.resource.data.le == request.time
@@ -797,11 +876,11 @@ service cloud.firestore {
     }
     match /decisions_finances/{id} {
       allow read: if voitFinances();
-      allow create, update: if request.resource.data.keys().hasOnly(['approuve', 'rang', 'par', 'le', 'absenceDirecteur'])
+      allow create, update: if request.resource.data.keys().hasOnly(['approuve', 'rang', 'par', 'le', 'absenceDirecteur', 'pour', 'assistance'])
         && dirige(request.resource.data)
         && request.resource.data.approuve is bool
         && get(chemin('demandes_finances', id)).data.rang == request.resource.data.rang
-        && get(chemin('demandes_finances', id)).data.demandeePar != request.auth.uid
+        && autreQueSonAuteur(request.resource.data, get(chemin('demandes_finances', id)).data.demandeePar, get(chemin('demandes_finances', id)).data)
         && (resource == null || resource.data.approuve == false && resource.data.rang < request.resource.data.rang);
     }
 
@@ -869,8 +948,11 @@ service cloud.firestore {
 
     // --- Avances et listes de paie
 
-    function estMonAgent(agentId) {
-      return exists(chemin('agents_comptes', request.auth.uid)) && get(chemin('agents_comptes', request.auth.uid)).data.agentId == agentId;
+    function estLAgent(uid, agentId) {
+      return exists(chemin('agents_comptes', uid)) && get(chemin('agents_comptes', uid)).data.agentId == agentId;
+    }
+    function approbateur(d) {
+      return d.get('pour', d.par);
     }
     function avanceLiee(id, d) {
       let a = getAfter(chemin('avances', id)).data;
@@ -895,7 +977,8 @@ service cloud.firestore {
     match /paies/{id} {
       allow read: if voitAgents();
       allow create: if gereAgents()
-        && request.resource.data.keys().hasOnly(['mois', 'rang', 'lignes', 'totaux', 'prepareePar', 'prepareeParNom', 'creeLe'])
+        && request.resource.data.keys().hasOnly(['mois', 'rang', 'lignes', 'totaux', 'prepareePar', 'prepareeParNom', 'creeLe', 'pour', 'assistance'])
+        && agitAvecNom(request.resource.data, ['comptable'], request.resource.data.prepareeParNom)
         && moisValide(request.resource.data.mois)
         && request.resource.data.rang is int && request.resource.data.rang >= 1
         && id == request.resource.data.mois + '_' + string(request.resource.data.rang)
@@ -909,22 +992,21 @@ service cloud.firestore {
     }
     match /approbations_paies/{id} {
       allow read: if voitAgents();
-      allow create: if approuveDepenses()
-        && request.resource.data.keys().hasOnly(['paieId', 'par', 'parNom', 'le'])
-        && request.resource.data.par == request.auth.uid
-        && request.resource.data.le == request.time
-        && id == request.resource.data.paieId + '_' + request.auth.uid
-        && get(chemin('paies', request.resource.data.paieId)).data.prepareePar != request.auth.uid
+      allow create: if approuveDepenses(request.resource.data)
+        && request.resource.data.keys().hasOnly(['paieId', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && id == request.resource.data.paieId + '_' + approbateur(request.resource.data)
+        && autreQueSonAuteur(request.resource.data, get(chemin('paies', request.resource.data.paieId)).data.prepareePar, get(chemin('paies', request.resource.data.paieId)).data)
+        // Le super admin n'approuve pas, même au nom d'une autre personne, une liste où il figure.
+        && (!administre() || !exists(chemin('agents_comptes', request.auth.uid))
+          || !(get(chemin('agents_comptes', request.auth.uid)).data.agentId in get(chemin('paies', request.resource.data.paieId)).data.lignes))
         && !exists(chemin('refus_paies', request.resource.data.paieId));
     }
     match /refus_paies/{id} {
       allow read: if voitAgents();
-      allow create: if approuveDepenses()
-        && request.resource.data.keys().hasOnly(['par', 'parNom', 'motif', 'le'])
-        && request.resource.data.par == request.auth.uid
-        && request.resource.data.le == request.time
+      allow create: if approuveDepenses(request.resource.data)
+        && request.resource.data.keys().hasOnly(['par', 'parNom', 'motif', 'le', 'pour', 'assistance'])
         && texteCourt(request.resource.data.motif, 1)
-        && get(chemin('paies', id)).data.prepareePar != request.auth.uid
+        && autreQueSonAuteur(request.resource.data, get(chemin('paies', id)).data.prepareePar, get(chemin('paies', id)).data)
         && !exists(chemin('ecritures', 'paie_' + id + '_usd')) && !exists(chemin('ecritures', 'paie_' + id + '_cdf'));
     }
 

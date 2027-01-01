@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
+import { NotesAssistance } from "../composants/Assistance";
 import { Coquille } from "../composants/Coquille";
 import { Lien } from "../composants/Route";
 import { effetDeLAnnulation, filtrerRecus, lireRecus, signataire, type FiltreRecus, type Recu } from "../domaine/annulations";
 import { nomComplet } from "../domaine/membre";
 import { aujourdhui, formatDate, moisDe } from "../domaine/mois";
-import { peutApprouverAnnulation, peutDemanderAnnulation } from "../domaine/roles";
+import { peutApprouverAnnulation, peutDemanderAnnulation, type Utilisateur } from "../domaine/roles";
+import { agir } from "../donnees/assistance";
 import { useMagasin } from "../donnees/magasin";
 import { approuverAnnulation, demanderAnnulation, refuserAnnulation } from "../donnees/versements";
 import { ETATS } from "./Souches";
@@ -25,7 +27,7 @@ export function Versements({ recherche = "" }: { recherche?: string }) {
   const recus = useMemo(() => lireRecus(d), [d]);
   const membres = useMemo(() => new Map(d.membres.map((m) => [m.id, m])), [d.membres]);
   const lignes = filtrerRecus(recus, filtre, q, (id) => membres.get(id));
-  const attente = recus.filter((r) => r.etat === "demande" && peutApprouverAnnulation(u, r.demande!.demandeePar));
+  const attente = recus.filter((r) => r.etat === "demande" && peutApprouverAnnulation(u, r.demande!.demandeePar, r.demande!.pour));
   const approbateur = peutApprouverAnnulation(u, "");
   const choisi = recus.find((r) => r.recuId === ouvert);
 
@@ -33,16 +35,18 @@ export function Versements({ recherche = "" }: { recherche?: string }) {
   const nomDe = (r: Recu) => { const m = membreDe(r); return m ? nomComplet(m) : ""; };
   const motifDe = (r: Recu) => { const m = membreDe(r); return r.etat === "annule" || !m ? (r.v.type === "adhesion" ? "Adhésion" : "Cotisation") : d.motifDe(m, r.recuId); };
   const effetDe = (r: Recu) => { const m = membreDe(r); return m ? effetDeLAnnulation(d.etat(m), d.etat(m, [], [r.recuId]), moisDe(aujourdhui())) : ""; };
-  const demandable = (r: Recu) => (r.etat === "valable" || r.etat === "refus") && peutDemanderAnnulation(u, r.v.encaissePar);
+  const peutDemander = (x: Utilisateur, r: Recu) => peutDemanderAnnulation(x, r.v.pour ?? r.v.encaissePar);
+  const demandable = (r: Recu) => (r.etat === "valable" || r.etat === "refus") && peutDemander(u, r);
+  const juger = (r: Recu, decider: () => void) => agir(u, (x) => peutApprouverAnnulation(x, r.demande!.demandeePar, r.demande!.pour), decider);
 
   function approuver(r: Recu) {
     const m = membreDe(r);
     const carte = m && d.carteActive(m);
-    approuverAnnulation(u, r.v, r.demande!.rang, carte ? { code: carte.code, copie: d.copieDe(m, null, [], [r.recuId]) } : null);
+    approuverAnnulation(u, r.v, r.demande!, carte ? { code: carte.code, copie: d.copieDe(m, null, [], [r.recuId]) } : null);
     setFait(`Reçu ${r.v.numero} annulé. Il reste visible, barré ; la recette liée est annulée.`);
   }
   function refuser(r: Recu) {
-    refuserAnnulation(u, r.v, r.demande!.rang);
+    refuserAnnulation(u, r.v, r.demande!);
     setFait(`Demande refusée. Le reçu ${r.v.numero} reste valable.`);
   }
   const ouvrir = (r: Recu) => { setOuvert(r.recuId); setFait(""); };
@@ -69,7 +73,7 @@ export function Versements({ recherche = "" }: { recherche?: string }) {
               <div className="dl"><span>Raison</span><span>{r.demande!.motif}</span></div>
               <div className="dl"><span>Demandée par</span><span>{auteur(r)}</span></div>
               <div className="al warn">Si vous approuvez : {effetDe(r)} La recette liée est annulée aussi.</div>
-              <div className="row"><button type="button" className="btn rouge" onClick={() => approuver(r)}>Approuver l'annulation</button><button type="button" className="btn s" onClick={() => refuser(r)}>Refuser</button></div>
+              <div className="row"><button type="button" className="btn rouge" onClick={() => juger(r, () => approuver(r))}>Approuver l'annulation</button><button type="button" className="btn s" onClick={() => juger(r, () => refuser(r))}>Refuser</button></div>
             </div>
           ))}
         </section>
@@ -86,11 +90,11 @@ export function Versements({ recherche = "" }: { recherche?: string }) {
           key={choisi.recuId}
           r={choisi} membre={nomDe(choisi)} motif={motifDe(choisi)} effet={effetDe(choisi)}
           fermer={() => setOuvert(null)}
-          envoyer={(motif) => {
+          envoyer={(motif) => agir(u, (x) => peutDemander(x, choisi), () => {
             demanderAnnulation(u, choisi.v, motif, (choisi.demande?.rang ?? 0) + 1);
             setOuvert(null);
             setFait(`Demande envoyée pour le reçu ${choisi.v.numero}. Le versement compte jusqu'à l'approbation.`);
-          }}
+          })}
         />
       )}
 
@@ -102,6 +106,7 @@ export function Versements({ recherche = "" }: { recherche?: string }) {
             <div className="note num">{formatDate(r.v.date)} · reçu {r.v.numero} · {mode(r)}</div>
             {r.etat === "annule" && <div className="al bad" style={{ fontSize: 14 }}>{annulation(r)}</div>}
             {r.etat === "refus" && <div className="note">{refus(r)}</div>}
+            <NotesAssistance objet={`versements/${r.recuId}`} />
             {r.etat === "demande" && <div className="al warn" style={{ fontSize: 14 }}>Annulation demandée : {r.demande!.motif}. {auteur(r)}. Le versement compte encore.</div>}
             {r.etat !== "annule" && <div className="row" style={{ justifyContent: "space-between" }}>{souche(r)}<span className="row" style={{ gap: 6 }}>{ticket(r)}{demandable(r) && <button type="button" className="chip" onClick={() => ouvrir(r)}>Demander l'annulation</button>}</span></div>}
           </div>
@@ -126,6 +131,7 @@ export function Versements({ recherche = "" }: { recherche?: string }) {
                   <span className={barre(r)}>{motifDe(r)}</span>
                   {r.etat === "annule" && <div className="detail" style={{ color: "#8f1f14" }}>{annulation(r)}</div>}
                   {r.etat === "refus" && <div className="note">{refus(r)}</div>}
+                  <NotesAssistance objet={`versements/${r.recuId}`} />
                   {r.etat === "demande" && <div className="detail" style={{ color: "#6b4700" }}><span className="tag warn">annulation demandée</span> {r.demande!.motif}. {auteur(r)}.</div>}
                 </td>
                 <td className={`num ${barre(r)}`}>{r.somme}</td>

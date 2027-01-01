@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { NotesAssistance } from "../composants/Assistance";
 import { usePhoto } from "../composants/photo";
 import { Coquille } from "../composants/Coquille";
 import { Lien } from "../composants/Route";
@@ -7,7 +8,8 @@ import { signataire } from "../domaine/annulations";
 import { etatDeCarte, signataireDeLaCarte, type CarteMembre, type EtatDeCarte, type Validation } from "../domaine/carte";
 import { nomComplet, type Membre } from "../domaine/membre";
 import { formatUsd } from "../domaine/montants";
-import { peutImprimerSignee, peutValiderCarte, peutVoirCartes } from "../domaine/roles";
+import { peutImprimerSignee, peutValiderCarte, peutVoirCartes, type Utilisateur } from "../domaine/roles";
+import { agir, auNom } from "../donnees/assistance";
 import { lireImages, noterImpression, remplacerCarte, validerCarte } from "../donnees/cartes";
 import { useMagasin } from "../donnees/magasin";
 import { Carte } from "../impressions/Carte";
@@ -18,6 +20,9 @@ const ETATS: Record<EtatDeCarte, [texte: string, cls: string]> = { avalider: ["�
 
 /** Pourquoi la signature ne s'imprime pas depuis ce compte. */
 export const reserve = (v: Validation | undefined): string => `La signature sort pour ${v?.nom ?? "la personne qui a validé cette carte"} et pour le super admin.`;
+
+/** La carte est validée au nom de cette personne, pas du super admin. */
+const parQui = (u: Utilisateur) => (u.role === "superadmin" ? `au nom de ${auNom(u).nom}` : `par le ${u.role === "secretaire_general" ? "secrétaire général" : "Directeur exécutif"}`);
 
 interface Ligne {
   c: CarteMembre;
@@ -44,9 +49,9 @@ export function Cartes({ membreId = null }: { membreId?: string | null }) {
   const sansCarte = actifs.filter((m) => !d.carteActive(m)).map((m) => ({ m, e: d.etat(m) }));
 
   function validerCochees() {
-    for (const { c, m } of aValider) validerCarte(u, c, m.numero, titreDe(u, d.association.signataires));
+    for (const { c, m } of aValider) validerCarte(u, c, m.numero, titreDe(auNom(u), d.association.signataires));
     setFiltre("aimprimer"); setChoix(null); setCoches(new Set());
-    setMessage(`${aValider.length} carte${aValider.length > 1 ? "s validées" : " validée"} par le ${u.role === "secretaire_general" ? "secrétaire général" : "Directeur exécutif"}.`);
+    setMessage(`${aValider.length} carte${aValider.length > 1 ? "s validées" : " validée"} ${parQui(u)}.`);
   }
 
   if (!peutVoirCartes(u)) return <Coquille titre="Cartes de membre" chemin="/cartes"><div className="card">Votre rôle ne permet pas de voir les cartes à valider.</div></Coquille>;
@@ -73,7 +78,7 @@ export function Cartes({ membreId = null }: { membreId?: string | null }) {
             ) : ligne; })}
             {validables.length > 1 && (
               <>
-                <button type="button" className="btn" disabled={!aValider.length} onClick={validerCochees}>Valider les cartes cochées ({aValider.length})</button>
+                <button type="button" className="btn" disabled={!aValider.length} onClick={() => agir(u, peutValiderCarte, validerCochees)}>Valider les cartes cochées ({aValider.length})</button>
                 <p className="note">Ouvrez chaque carte pour vérifier la photo et les noms avant de valider.</p>
               </>
             )}
@@ -139,12 +144,13 @@ function Detail({ l: { c, m, etat }, message, suivre }: { l: Ligne; message: str
       <div ref={ref} className="carte-detail"><Carte membre={m} association={d.association} categorie={d.categorieDe(m)?.nom ?? ""} code={c.code} delivreeLe={c.delivreeLe} photo={photo ?? null} {...signataireDeLaCarte(validation)} {...tirage} /></div>
       {photoAbsente && <div className="al warn">La photo de ce membre n'est pas sur cet appareil. Connectez-vous à internet pour la voir, valider et imprimer.</div>}
       {validation?.le !== undefined && <p className="note">Validée {validation.nom ? `par ${validation.nom}, ` : ""}{signataire({ le: validation.le, absenceDirecteur: !!validation.absenceDirecteur })}.</p>}
+      <NotesAssistance objet={`membres/${m.id}`} seulement={/^carte/} />
       {!soldee && <div className="al bad">L'adhésion n'est plus soldée. Cette carte ne peut être ni validée ni imprimée.</div>}
       {soldee && etat === "avalider" && (
         <>
           <div className="al warn">Vérifiez la photo, les noms, la catégorie et l'adresse avant de valider.</div>
           <div className="row">
-            {peutValiderCarte(u) && <button type="button" className="btn" disabled={!pret} onClick={() => { validerCarte(u, c, m.numero, titreDe(u, d.association.signataires)); suivre("aimprimer", `Carte validée par le ${u.role === "secretaire_general" ? "secrétaire général" : "Directeur exécutif"}.`); }}>Valider la carte</button>}
+            {peutValiderCarte(u) && <button type="button" className="btn" disabled={!pret} onClick={() => agir(u, peutValiderCarte, () => { validerCarte(u, c, m.numero, titreDe(auNom(u), d.association.signataires)); suivre("aimprimer", `Carte validée ${parQui(u)}.`); })}>Valider la carte</button>}
             <Lien a={`/fiche?membre=${m.id}`} className="btn s">Ouvrir la fiche</Lien>
           </div>
           {sans("Imprimer sans validation, à signer à la main", "chip")}

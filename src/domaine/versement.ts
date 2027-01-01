@@ -1,3 +1,4 @@
+import type { AuNomDe } from "./assistance";
 import { equivalentCents, toleranceCents } from "./montants";
 import { ordreDesApports, type Apport } from "./repartition";
 import type { Devise } from "./types";
@@ -6,7 +7,7 @@ export type Nature = "adhesion" | "cotisation";
 export type Caisse = "caisse" | "banque" | "mobile";
 export const CAISSES: Record<Caisse, string> = { caisse: "Caisse (devise reçue)", banque: "Banque", mobile: "Monnaie mobile" };
 
-export interface Versement {
+export interface Versement extends AuNomDe {
   id: string;
   /** Identifiant du reçu : celui de son premier versement. Un surplus d'adhésion partage le reçu. */
   recuId: string;
@@ -108,7 +109,7 @@ export function preparerVersements(
   }));
 }
 
-export interface Annulation {
+export interface Annulation extends AuNomDe {
   recuId: string;
   motif: string;
   demandeePar: string;

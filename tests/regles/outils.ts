@@ -1,5 +1,5 @@
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { doc, setDoc, type Firestore } from "firebase/firestore";
+import { doc, serverTimestamp, setDoc, writeBatch, type Firestore } from "firebase/firestore";
 import { readFileSync } from "node:fs";
 import type { Role } from "../../src/domaine/roles";
 
@@ -37,10 +37,32 @@ export async function semer(env: RulesTestEnvironment, docs: Record<string, obje
 export const en = (env: RulesTestEnvironment, uid: string | null): Firestore =>
   (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore() as unknown as Firestore;
 
-/** Fiche fictive complète. */
-export const ficheTest = (o: object = {}) => ({
-  numero: "A-000001", annee: 2027, type: "personne", nom: "ESSAI", postnom: "Kilo", prenom: "Nadine", lieuNaissance: "Ville-Exemple",
-  dateNaissance: "1994-05-14", sexe: "Féminin", etatCivil: "", profession: "", etudes: "", adresse: "Avenue de l'Exemple 12", telephone: "", email: "",
-  province: "", nationalite: "", qualite: "", statut: "actif", situations: [], categories: [{ categorieId: "physique", depuis: "2027-01" }],
-  adhesionCents: 500, dateAdhesion: null, premierMoisDu: null, sansCotisation: [], declarationLe: "2027-01-01", ancien: false, reprises: [], creePar: "secretaire", ...o,
-});
+export { ficheTest } from "./fiche";
+
+/** Lot complet d'un encaissement, tel que l'application l'écrit. */
+export function lotDeVersement(db: Firestore, uid: string, o: { id?: string; n?: number; serie?: string; code?: string; versement?: object; ecriture?: object; recuPublic?: object; sans?: string[]; surplus?: object } = {}) {
+  const { id = "v1", n = 1, serie = "A", code = "a".repeat(32), sans = [] } = o;
+  const numero = `${serie}-${String(n).padStart(6, "0")}`;
+  const v = {
+    recuId: id, numero, membreId: "m1", type: "cotisation", montant: 800, devise: "USD", taux: 2800, cents: 800, toleranceCents: 0, date: "2026-12-10",
+    caisse: "caisse", recu: "electronique", numeroCarnet: null, encaissePar: uid, encaisseParNom: "Démo", codePublic: code, creeLe: serverTimestamp(), ...o.versement,
+  };
+  const ecriture = (idV: string, x: typeof v) => ({
+    type: "recette", rubrique: x.type, versementId: idV, recuId: x.recuId, date: x.date, annee: Number(x.date.slice(0, 4)), montant: x.montant, devise: x.devise, taux: x.taux, cents: x.cents,
+    compte: `${x.caisse}_${x.devise.toLowerCase()}`, libelle: `Reçu ${numero}`, saisiPar: uid,
+  });
+  const b = writeBatch(db);
+  const poser = (chemin: string, d: object) => { if (!sans.includes(chemin.split("/")[0]!)) b.set(doc(db, chemin), d); };
+  poser(`versements/${id}`, v);
+  poser(`ecritures/${id}`, { ...ecriture(id, v), ...o.ecriture });
+  let total = v.montant;
+  if (o.surplus) {
+    const s = { ...v, type: "cotisation", ...o.surplus };
+    total += s.montant;
+    poser(`versements/${id}_cotisation`, s);
+    poser(`ecritures/${id}_cotisation`, ecriture(`${id}_cotisation`, s));
+  }
+  poser(`numeros/recu_${numero}`, { type: "recu", numero, serie, pour: id });
+  poser(`recus_publics/${code}`, { numero, date: v.date, montant: total, devise: v.devise, annule: false, ...o.recuPublic });
+  return b;
+}

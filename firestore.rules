@@ -139,8 +139,114 @@ service cloud.firestore {
 
     // --- Cotisations et reçus
 
+    function chemin(collection, id) {
+      return /databases/$(database)/documents/$(collection)/$(id);
+    }
+    // La date du versement fait foi : un remplaçant peut envoyer après son dernier jour ce qu'il a encaissé avant.
+    function encaisse(date) {
+      return aRole(['superadmin', 'ca_ecriture', 'comptable'])
+        || actif() && moi().remplacantJusquau != null && date <= moi().remplacantJusquau;
+    }
+    // Kindu est à UTC+2.
+    function datePassee(d) {
+      return d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && timestamp.date(int(d.split('-')[0]), int(d.split('-')[1]), int(d.split('-')[2])) <= request.time + duration.value(2, 'h');
+    }
+    function montantsCoherents(v) {
+      return v.montant is int && v.montant > 0 && v.cents is int && v.cents >= 0 && v.taux is number && v.taux > 0
+        && (v.devise == 'USD' && v.cents == v.montant && v.toleranceCents == 0
+          || v.devise == 'CDF' && math.abs(v.cents - v.montant * 100.0 / v.taux) <= 1
+            && v.toleranceCents >= 0 && v.toleranceCents <= 500000.0 / v.taux);
+    }
+    // Le Directeur exécutif agit ; le secrétaire général agit en déclarant son absence.
+    function dirige(d) {
+      return d.par == request.auth.uid && d.le == request.time
+        && (aRole(['directeur']) || aRole(['secretaire_general']) && d.absenceDirecteur == true);
+    }
+
+    // Un versement s'ajoute avec sa recette, son numéro et son reçu public. Il ne se modifie ni ne se supprime.
     match /versements/{id} {
+      function recetteLiee(v) {
+        let e = getAfter(chemin('ecritures', id)).data;
+        return e.versementId == id && e.rubrique == v.type && e.montant == v.montant && e.devise == v.devise
+          && e.cents == v.cents && e.taux == v.taux && e.date == v.date;
+      }
       allow read: if actif();
+      allow create: if encaisse(request.resource.data.date)
+        && request.resource.data.keys().hasOnly(['recuId', 'numero', 'membreId', 'type', 'montant', 'devise', 'taux', 'cents', 'toleranceCents',
+          'date', 'caisse', 'recu', 'numeroCarnet', 'encaissePar', 'encaisseParNom', 'codePublic', 'creeLe'])
+        && request.resource.data.encaissePar == request.auth.uid
+        && request.resource.data.creeLe == request.time
+        && request.resource.data.type in ['adhesion', 'cotisation']
+        && request.resource.data.caisse in ['caisse', 'banque', 'mobile']
+        && (request.resource.data.recu == 'electronique' && request.resource.data.numeroCarnet == null
+          || request.resource.data.recu == 'manuel' && request.resource.data.numeroCarnet is string && request.resource.data.numeroCarnet.size() > 0)
+        && datePassee(request.resource.data.date)
+        && montantsCoherents(request.resource.data)
+        && (id == request.resource.data.recuId
+          || id == request.resource.data.recuId + '_cotisation' && request.resource.data.type == 'cotisation')
+        && exists(chemin('membres', request.resource.data.membreId))
+        && numeroNouveau('recu', request.resource.data.numero, request.resource.data.recuId)
+        && recetteLiee(request.resource.data)
+        && getAfter(chemin('recus_publics', request.resource.data.codePublic)).data.numero == request.resource.data.numero;
+    }
+
+    // Recettes liées aux versements. Les autres écritures viendront avec le module Finances.
+    match /ecritures/{id} {
+      allow read: if aRole(['superadmin', 'ca_ecriture', 'ca_lecture', 'comptable', 'directeur', 'secretaire_general'])
+        || actif() && resource.data.saisiPar == request.auth.uid;
+      allow create: if actif()
+        && request.resource.data.type == 'recette'
+        && request.resource.data.versementId == id
+        && request.resource.data.saisiPar == request.auth.uid
+        && !exists(chemin('versements', id))
+        && getAfter(chemin('versements', id)).data.encaissePar == request.auth.uid;
+    }
+
+    // Copie publique d'un reçu : numéro, date, montant, annulé ou non.
+    match /recus_publics/{code} {
+      function recuId(numero) {
+        return getAfter(chemin('numeros', 'recu_' + numero)).data.pour;
+      }
+      function total(id) {
+        return getAfter(chemin('versements', id)).data.montant
+          + (existsAfter(chemin('versements', id + '_cotisation')) ? getAfter(chemin('versements', id + '_cotisation')).data.montant : 0);
+      }
+      allow get: if true;
+      allow create: if actif()
+        && code.matches('^[0-9a-f]{32}$')
+        && request.resource.data.keys().hasOnly(['numero', 'date', 'montant', 'devise', 'annule'])
+        && request.resource.data.annule == false
+        && getAfter(chemin('versements', recuId(request.resource.data.numero))).data.codePublic == code
+        && getAfter(chemin('versements', recuId(request.resource.data.numero))).data.encaissePar == request.auth.uid
+        && getAfter(chemin('versements', recuId(request.resource.data.numero))).data.date == request.resource.data.date
+        && getAfter(chemin('versements', recuId(request.resource.data.numero))).data.devise == request.resource.data.devise
+        && total(recuId(request.resource.data.numero)) == request.resource.data.montant;
+      allow update: if actif()
+        && champsModifies().hasOnly(['annule'])
+        && request.resource.data.annule == true
+        && getAfter(chemin('approbations', recuId(resource.data.numero))).data.par == request.auth.uid;
+    }
+
+    match /annulations/{recuId} {
+      allow read: if actif();
+      allow create: if actif()
+        && request.resource.data.keys().hasOnly(['motif', 'demandeePar', 'le'])
+        && request.resource.data.demandeePar == request.auth.uid
+        && request.resource.data.le == request.time
+        && request.resource.data.motif is string && request.resource.data.motif.size() > 0
+        && get(chemin('versements', recuId)).data.recuId == recuId
+        // Un remplaçant ne demande que pour ses propres encaissements.
+        && (aRole(['superadmin', 'ca_ecriture', 'comptable'])
+          || moi().remplacantJusquau != null && get(chemin('versements', recuId)).data.encaissePar == request.auth.uid);
+    }
+
+    match /approbations/{recuId} {
+      allow read: if actif();
+      allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur'])
+        && dirige(request.resource.data)
+        && get(chemin('annulations', recuId)).data.demandeePar != request.auth.uid
+        && getAfter(chemin('recus_publics', get(chemin('versements', recuId)).data.codePublic)).data.annule == true;
     }
 
     // --- Cartes de membre

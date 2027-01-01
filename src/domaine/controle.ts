@@ -63,3 +63,7 @@ export function recettesParJour<E extends { id: string; date: string; compte: st
   const groupes = Map.groupBy(recettes, (e) => (e.recuId ? `${e.date}_${e.compte}` : e.id));
   return [...groupes].map(([cle, liste]) => ({ cle, liste, recus: new Set(liste.flatMap((e) => e.recuId ?? [])).size }));
 }
+
+/** Opérations dont la dernière marque du Trésorier général est une observation. */
+export const observationsOuvertes = (controles: Controle[]): number =>
+  [...Map.groupBy(controles, (c) => `${c.cible}/${c.objet}`).values()].filter(([c]) => marqueDe(controles, c!.cible, c!.objet)?.verifie === false).length;

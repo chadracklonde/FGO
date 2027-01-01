@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Coquille, entreeDesParametres } from "../composants/Coquille";
 import { Lien } from "../composants/Route";
 import { formatDate, formatInstant } from "../domaine/mois";
-import { LIBELLES } from "../domaine/roles";
+import { LIBELLES, peutVoirDossiersSensibles } from "../domaine/roles";
 import { changerMotDePasse, seDeconnecter } from "../donnees/compte";
 import { useMagasin } from "../donnees/magasin";
 
@@ -68,7 +68,7 @@ export function Compte() {
                 <button type="button" className="btn s" onClick={() => void seDeconnecter()}>Se déconnecter quand même</button>
               </>
             ) : (
-              <button type="button" className="btn s" onClick={() => (n ? setAlerte(true) : void seDeconnecter())}>Se déconnecter</button>
+              <button type="button" className="btn s" onClick={() => (n ? setAlerte(true) : void seDeconnecter(peutVoirDossiersSensibles(u)))}>Se déconnecter</button>
             )}
           </div>
         </div>

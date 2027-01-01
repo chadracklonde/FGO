@@ -306,7 +306,7 @@ function Financements({ p }: { p: Projet }) {
             <label className="f">Montant demandé<input inputMode="decimal" {...lier("montant")} /></label>
             <label className="f">Devise<select {...lier("devise")}><option value="USD">Dollars</option><option value="CDF">Francs</option></select></label>
           </div>
-          <label className="f">Objet<textarea maxLength={4000} {...lier("objet")} /></label>
+          <label className="f">Objet<input maxLength={300} {...lier("objet")} /></label>
           {message.affiche}
           <button type="button" className="btn" onClick={soumettre}>Soumettre la demande</button>
           <p className="note">Jusqu'à {texteDesSeuils(seuils)}, le Directeur exécutif approuve. Au-dessus, il donne son avis et le Président approuve. L'accord porte sur le budget : chaque dépense est ensuite demandée par le comptable.</p>

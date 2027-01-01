@@ -7,9 +7,10 @@ import { Tableau } from "../../src/ecrans/Tableau";
 import { afficher, membre } from "./outils";
 import { ecriture, finances } from "./outils-lot2";
 
-const faux = vi.hoisted(() => ({ donnees: null as unknown, demandees: [] as boolean[] }));
+const faux = vi.hoisted(() => ({ donnees: null as unknown, demandees: [] as boolean[], listes: {} as Record<string, unknown[]>, lues: [] as string[] }));
+vi.mock("../../src/donnees/administration", () => ({ useListe: (nom: string | null) => { if (nom) faux.lues.push(nom); return { liste: nom ? faux.listes[nom] ?? [] : undefined, erreur: false }; } }));
 vi.mock("../../src/donnees/suivi", () => ({ useFinances: (actif: boolean) => { faux.demandees.push(actif); return actif ? faux.donnees : null; } }));
-afterEach(() => { cleanup(); faux.demandees = []; });
+afterEach(() => { cleanup(); faux.demandees = []; faux.listes = {}; faux.lues = []; });
 
 const jour = aujourdhui();
 const annee = Number(jour.slice(0, 4));
@@ -62,4 +63,21 @@ test("un rôle sans tableau de bord ne voit rien", () => {
 test("l'échelle du graphique couvre le maximum, même à zéro", () => {
   expect(graduations(0)).toEqual([0, 1]);
   expect(graduations(214)).toEqual([0, 100, 200, 300]);
+});
+
+test("programmes et conseil : des nombres, selon ce que le rôle lit", () => {
+  remplir();
+  const signe = { par: "x", parNom: "X", le: 1 };
+  (faux.donnees as ReturnType<typeof finances>).controles.push({ id: "c1", cible: "depenses", objet: "d1", verifie: false, observation: "Cachet", ...signe });
+  faux.listes = {
+    projets: [{ id: "p1", etat: "en_cours" }, { id: "p2", etat: "termine" }], activites: [{ id: "a1", rang: 1 }, { id: "a2", rang: 1 }], validations_activites: [{ id: "a2", valide: true, rang: 1 }],
+    formations: [{ id: "f1", rang: 1 }], actes: [{ id: "r1", strategique: true }], statistiques_sociales: [{ annee, personnes: 40, enfants: 5, familles: 1 }],
+  };
+  afficher(<Tableau />, "president");
+  for (const [nom, n] of [["Projets en cours", 1], ["Activités de projet à valider", 1], ["Bénéficiaires suivis", 46], ["Décisions stratégiques à valider", 1], ["Observations du Trésorier", 1]] as const) expect(valeur(nom)).toBe(nom + n);
+  expect(screen.queryByText("Formations à valider")).toBeNull();
+  expect(faux.lues).not.toContain("formations");
+  cleanup();
+  afficher(<Tableau />, "directeur");
+  expect(valeur("Formations à valider")).toBe("Formations à valider1");
 });

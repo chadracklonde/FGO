@@ -148,7 +148,7 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
   async function quitter() {
     const n = saisies.filter((s) => s.etat === "attente").length;
     if (n && !confirm(`${n} saisie(s) n'ont pas encore été envoyées. Elles partiront à votre prochaine connexion sur cet appareil. Se déconnecter ?`)) return;
-    await seDeconnecter();
+    await seDeconnecter(!n && peutVoirDossiersSensibles(utilisateur));
   }
 
   return (

@@ -1,7 +1,8 @@
 import { EmailAuthProvider, reauthenticateWithCredential, sendPasswordResetEmail, signOut, updatePassword } from "firebase/auth";
+import { clearIndexedDbPersistence, terminate } from "firebase/firestore";
 import { aller } from "../composants/Route";
 import { exigerConnexion } from "./envoi";
-import { auth } from "./firebase";
+import { auth, db } from "./firebase";
 
 const code = (e: unknown) => (e as { code?: string }).code ?? "";
 
@@ -31,7 +32,15 @@ export async function changerMotDePasse(actuel: string, nouveau: string): Promis
   }
 }
 
-export async function seDeconnecter(): Promise<void> {
+/** `effacer` : vide aussi la copie locale, pour qui lit les dossiers sensibles. Seulement quand plus aucune saisie n'attend. */
+export async function seDeconnecter(effacer = false): Promise<void> {
   await signOut(auth);
-  aller("/");
+  if (!effacer) return aller("/");
+  try {
+    await terminate(db);
+    await clearIndexedDbPersistence(db);
+  } catch {
+    // Un autre onglet garde la base ouverte.
+  }
+  location.assign("/");
 }

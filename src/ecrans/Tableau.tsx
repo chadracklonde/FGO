@@ -13,6 +13,7 @@ import { lireSouches } from "../domaine/souches";
 import { aControler, evolution, tableauDeLArgent, tableauDesCotisations, tableauDesMembres } from "../domaine/tableau";
 import { useMagasin } from "../donnees/magasin";
 import { useFinances } from "../donnees/suivi";
+import { Suivi } from "./Suivi";
 import { comptesActifs, depensesEtats, type Finances } from "./finances/commun";
 
 export function Tableau() {
@@ -32,7 +33,7 @@ export function Tableau() {
           {partie === "tout" && (
             <>
               <Cotisations lignes={lignes} jour={jour} />
-              {f ? <Argent f={f} lignes={lignes} jour={jour} /> : <p role="status">Chargement des finances…</p>}
+              {f ? <><Argent f={f} lignes={lignes} jour={jour} /><Suivi controles={f.controles} jour={jour} /></> : <p role="status">Chargement des finances…</p>}
             </>
           )}
         </>

@@ -3,7 +3,7 @@ import { etatActe, prochainPv, type Acte } from "../../src/domaine/conseil";
 import { controlerCourrier, prochainCourrier, prochaineCote, suiteSuivante } from "../../src/domaine/courrier";
 import { controlerProjet, etatActivite, lireBudgetProjet, resultat, sommeImputee, totalPrevu } from "../../src/domaine/projets";
 import { pageDuRapport, periodesDeRapport } from "../../src/domaine/rapports";
-import { controlerAide, etatAide, indicateursSociaux, statistiquesSociales, type DonneesSociales } from "../../src/domaine/social";
+import { controlerAide, etatAide, indicateursSociaux, sansLesRenvoyees, statistiquesSociales, type DonneesSociales } from "../../src/domaine/social";
 
 describe("projets", () => {
   test("un projet a un nom et des dates dans l'ordre", () => {
@@ -105,4 +105,10 @@ describe("conseil et courrier", () => {
     expect(controlerCourrier({ date: "2026-12-31", correspondant: "", objet: "" }, "2026-12-31")).toHaveLength(1);
     expect(controlerCourrier({ date: "2027-01-01", correspondant: "a", objet: "b" }, "2026-12-31")).toHaveLength(1);
   });
+});
+
+test("une activité renvoyée ne compte pas ; corrigée, elle compte de nouveau", () => {
+  const renvoi = [{ id: "a", valide: false, rang: 1 }];
+  expect(sansLesRenvoyees([{ id: "a", rang: 1 }, { id: "b", rang: 1 }], renvoi).map((x) => x.id)).toEqual(["b"]);
+  expect(sansLesRenvoyees([{ id: "a", rang: 2 }], renvoi)).toHaveLength(1);
 });

@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, React, Vite, vite-plugin-pwa, Firebase (Auth, Firestore, Hosting), Vitest, `@firebase/rules-unit-testing` avec l'émulateur, `qrcode`, Capacitor.
 
-**Spec:** `docs/cahier-des-charges.md` (version 1.2)
+**Spec:** `docs/cahier-des-charges.md` (version 1.16)
 
 ## Global Constraints
 
@@ -23,6 +23,10 @@
 - Un versement ne se modifie ni ne se supprime.
 - Dépôt public : aucune donnée réelle (noms, téléphones, photos, signatures, sceau) dans le code, les tests ou les exemples.
 - Commits au nom de Chadrack Londe, sans ligne Co-Authored-By.
+
+## Ordre d'exécution
+
+Les tâches s'enchaînent sans attendre d'accord entre deux. Tâches 1 à 4, puis le calcul, les données et les règles des tâches 5 à 9, puis les écrans dont la maquette est validée (1, 3, 15, 17, 19 et la carte 28). Les autres écrans attendent leur validation.
 
 ## Review Focus
 

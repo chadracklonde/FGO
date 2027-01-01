@@ -6,7 +6,7 @@ import { accepte, en, ouvrir, refuse, semer } from "./outils";
 vi.mock("../../src/donnees/firebase", async () => (await import("./application")).fauxFirebase);
 import { COLLECTIONS_DU_LOT_2 } from "../../src/domaine/administration";
 import { peutVoirAgents, peutVoirFinances } from "../../src/domaine/roles";
-import { mesConversations, SUIVI_AGENTS, SUIVI_FINANCES } from "../../src/donnees/suivi";
+import { mesConversations, sourceSuivie, SUIVI_AGENTS, SUIVI_FINANCES } from "../../src/donnees/suivi";
 import { APPAREILS, comme, oublier } from "./application";
 
 let env: RulesTestEnvironment;
@@ -20,13 +20,13 @@ test("le super admin lit tout ce qui est à sauvegarder, réponses du forum comp
 });
 
 test("chaque écoute des finances et des agents est permise aux rôles qui voient l'écran, et à eux seuls", async () => {
-  for (const [collections, voit] of [[SUIVI_FINANCES, peutVoirFinances], [SUIVI_AGENTS, peutVoirAgents]] as const)
+  for (const [collections, voit, portee] of [[SUIVI_FINANCES, peutVoirFinances, "finances"], [SUIVI_AGENTS, peutVoirAgents, "agents"]] as const)
     for (const uid of UIDS) {
       const permis = voit(comme(env, uid));
       for (const c of Object.keys(collections)) {
         // Les écritures, déjà en ligne, gardent leur règle de lecture.
         if (!permis && c === "ecritures") continue;
-        await (permis ? accepte : refuse)(getDocs(collection(en(env, uid), c)));
+        await (permis ? accepte : refuse)(getDocs(sourceSuivie(c, portee)));
       }
     }
 });

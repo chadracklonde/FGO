@@ -60,12 +60,15 @@ export const SUIVI_AGENTS: Record<keyof Agents, string> = {
 const ecouter = (q: Query, cle: string, recevoir: (liste: unknown[]) => void) =>
   onSnapshot(q, (s) => recevoir(s.docs.map((d) => ({ ...lireDoc(d.data({ serverTimestamps: "estimate" })), [cle]: d.id }))));
 
+/** Chacun ne lit que les assistances de sa partie : la requête doit le dire. */
+export const sourceSuivie = (nom: string, portee: Portee): Query => (nom === "assistances" ? query(collection(db, nom), where("portee", "==", portee)) : collection(db, nom));
+
 /** Écoute ces collections tant que l'écran en a besoin. Rend null jusqu'à leur arrivée à toutes. */
 function useCollections<T>(champs: Record<keyof T & string, string>, actif: boolean, portee: Portee): T | null {
   const [recues, setRecues] = useState<Partial<T>>({});
   useEffect(() => {
     if (!actif) return;
-    const arrets = Object.entries<string>(champs).map(([nom, cle]) => ecouter(nom === "assistances" ? query(collection(db, nom), where("portee", "==", portee)) : collection(db, nom), cle, (liste) => setRecues((x) => ({ ...x, [nom]: liste }))));
+    const arrets = Object.entries<string>(champs).map(([nom, cle]) => ecouter(sourceSuivie(nom, portee), cle, (liste) => setRecues((x) => ({ ...x, [nom]: liste }))));
     return () => {
       arrets.forEach((f) => f());
       setRecues({});

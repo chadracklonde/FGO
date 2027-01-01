@@ -2,6 +2,7 @@ import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { useEffect, useState } from "react";
 import { Mention } from "./composants/Mention";
 import { useRoute } from "./composants/Route";
+import { codeDuLien } from "./domaine/publique";
 import type { Utilisateur } from "./domaine/roles";
 import { auth } from "./donnees/firebase";
 import { FournisseurDeDonnees } from "./donnees/magasin";
@@ -31,6 +32,7 @@ import { Signature } from "./ecrans/parametres/Signature";
 import { Utilisateurs } from "./ecrans/parametres/Utilisateurs";
 import { TicketDeCaisse } from "./ecrans/TicketDeCaisse";
 import { Souches } from "./ecrans/Souches";
+import { VerificationCarte, VerificationRecu } from "./ecrans/Verification";
 import { Versements } from "./ecrans/Versements";
 
 function Ecran() {
@@ -62,6 +64,12 @@ function Ecran() {
 }
 
 export function App() {
+  const lien = codeDuLien(useRoute().chemin);
+  if (lien) return lien.type === "carte" ? <VerificationCarte key={lien.code} code={lien.code} /> : <VerificationRecu key={lien.code} code={lien.code} />;
+  return <Prive />;
+}
+
+function Prive() {
   const { chemin } = useRoute();
   const [compte, setCompte] = useState<User | null | undefined>(undefined);
   const [utilisateur, setUtilisateur] = useState<Utilisateur | null>(null);

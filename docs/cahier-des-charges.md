@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.14, 1er janvier 2027. Nom de la plateforme à choisir.
+Version 1.15, 1er janvier 2027. Nom de la plateforme à choisir.
 
 La version 1.2 est validée, avec les points qu'elle marquait « proposition ». Les ajouts suivants viennent des demandes et réponses données depuis.
 
@@ -9,6 +9,8 @@ La version 1.2 est validée, avec les points qu'elle marquait « proposition ».
 Une plateforme tout-en-un pour la Fondation Georges Okanda (FGO), asbl établie à Kindu (RDC). Elle assiste la fondation dans sa gestion courante. La première version couvre les modules de la section 2. D'autres modules pourront s'ajouter.
 
 L'application est en français.
+
+Chaque écran porte en bas la mention « Made with love in DRC by Chadrack Londe », le nom renvoyant vers [chadracklonde.vercel.app](https://chadracklonde.vercel.app).
 
 ## 2. Modules
 

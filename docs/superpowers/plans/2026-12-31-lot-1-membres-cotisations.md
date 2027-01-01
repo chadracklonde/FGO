@@ -36,6 +36,10 @@
 
 La carte d'agent (lot 2) réutilisera la mise en page, le code QR et la page publique de la tâche 9. Garder `src/impressions/Carte.tsx` séparé des données propres aux membres.
 
+## Mention en bas des écrans
+
+Tous les écrans affichent « Made with love in DRC by Chadrack Londe », avec un lien sur le nom vers https://chadracklonde.vercel.app. Les documents imprimés ne la portent pas.
+
 ## Hypothèses à confirmer
 
 - La date d'adhésion est celle du premier versement d'adhésion. Les cotisations commencent le mois qui suit le solde de l'adhésion (partie payée en mai, solde en juillet : première cotisation en août).

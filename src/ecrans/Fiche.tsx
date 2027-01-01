@@ -118,7 +118,7 @@ function Detail({ m }: { m: Membre }) {
         <h2>Aperçu de la carte</h2>
         <div className="row" style={{ gap: 20 }}>
           <Carte apercu membre={m} association={d.association} categorie={categorie?.nom ?? ""} photo={photo} />
-          <div className="col" style={{ gap: 2 }}><span className="note">Reste à payer</span><strong className="big num">{formatUsd(reste)}</strong><span className="note">{soldee ? "L'adhésion est soldée." : "La carte est délivrée quand l'adhésion est entièrement payée."}</span></div>
+          <div className="col" style={{ gap: 2 }}><span className="note">Reste à payer</span><strong className="big num">{formatUsd(reste)}</strong><span className="note">{soldee ? (reste > 0 ? "L'adhésion est soldée ; il reste des cotisations à payer." : "L'adhésion est soldée.") : "La carte est délivrée quand l'adhésion est entièrement payée."}</span></div>
         </div>
       </section>
     </>

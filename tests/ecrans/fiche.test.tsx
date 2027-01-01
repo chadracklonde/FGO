@@ -87,3 +87,9 @@ test("une photo qui n'est pas encore là est annoncée, au lieu de passer pour a
   ouvrir("secretaire");
   expect(await screen.findByAltText("Photo du membre")).toBeTruthy();
 });
+
+test("à côté de l'aperçu, une adhésion soldée avec des cotisations dues le dit", () => {
+  ouvrir("comptable");
+  const apercu = screen.getByRole("region", { name: "Aperçu de la carte" });
+  expect(apercu.textContent).toContain("L'adhésion est soldée ; il reste des cotisations à payer.");
+});

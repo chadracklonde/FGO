@@ -20,6 +20,7 @@ a.btn,a.btn:hover{color:#fff}
 .btn.s{background:#fff;color:#083a4c;border-color:#083a4c}
 a.btn.s,a.btn.s:hover{color:#083a4c}
 .chip{font:inherit;font-size:14px;min-height:40px;padding:6px 14px;border-radius:20px;border:1px solid #93aaa6;background:#fff;color:#083a4c;cursor:pointer}
+.chip:disabled{background:#eef2f1;border-color:#c9d6d3;color:#5d7178;cursor:not-allowed}
 .chip.on{background:#083a4c;border-color:#083a4c;color:#fff;font-weight:700}
 .tag{display:inline-block;font-size:12.5px;font-weight:700;border-radius:5px;padding:2px 8px;white-space:nowrap;background:#e8eeed;color:#36525c}
 .ok{background:#ddf1e0;color:#135c22}.warn{background:#fdeec2;color:#6b4700}.bad{background:#fbe0dd;color:#8f1f14}

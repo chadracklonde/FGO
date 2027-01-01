@@ -402,7 +402,10 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 
 - Annonces et rappels de cotisation préparés par l'application, à partir de modèles, pour un membre ou un groupe.
 - Modèles : réunion, information générale, rappel de cotisation, second rappel. Le texte se modifie avant l'envoi ; le nom et le montant dû se remplissent pour chaque personne.
-- Envoi par WhatsApp ou SMS depuis le téléphone, une personne à la fois, confirmé par l'utilisateur. L'envoi automatique est payant et reste pour plus tard.
+- Envoi une personne à la fois : deux boutons, WhatsApp et SMS, ouvrent le message prêt. L'expéditeur l'envoie, puis le confirme. L'envoi automatique est payant et reste pour plus tard.
+- Le numéro vient de la fiche du membre. S'il manque ou s'il a changé, l'expéditeur en saisit un autre pour cet envoi, sans modifier la fiche.
+- L'écran le rappelle : le message part du téléphone et du numéro de la personne qui envoie, avec son propre forfait, pas de la plateforme.
+- Sur un ordinateur, les deux boutons sont grisés avec la mention « Envoyez depuis votre téléphone ».
 - Le comptable et le secrétaire administratif envoient. Le Président, le Trésorier général et le Directeur exécutif consultent les envois.
 
 ### Messagerie et forum internes

@@ -3,6 +3,7 @@ import { CANAUX, controlerEnvoi, destinataires, GROUPES, lienDEnvoi, limiteSms, 
 import { nomComplet, numeroDeFiche } from "../domaine/membre";
 import { formatUsd } from "../domaine/montants";
 import { peutEnvoyer, peutVoirEnvois } from "../domaine/roles";
+import { surTelephone } from "../domaine/telephone";
 import { useListe } from "../donnees/administration";
 import { nouvelId } from "../donnees/envoi";
 import { confirmerEnvoi } from "../donnees/envois";
@@ -44,9 +45,8 @@ function Preparer({ envois }: { envois: Envoi[] }) {
   const [cible, setCible] = useState<"membre" | "groupe">("groupe");
   const [groupe, setGroupe] = useState<GroupeDeMembres>("actifs");
   const [membreId, setMembreId] = useState("");
-  const [canal, setCanal] = useState<Canal>("whatsapp");
-  const [envoi, setEnvoi] = useState<Pick<Envoi, "id" | "genre" | "modele" | "texte" | "canal"> | null>(null);
-  const [ouverts, setOuverts] = useState<string[]>([]);
+  /** Le registre garde un envoi par moyen : WhatsApp et SMS ont chacun leur identifiant. */
+  const [envoi, setEnvoi] = useState<(Pick<Envoi, "genre" | "modele" | "texte"> & { ids: Record<Canal, string> }) | null>(null);
   const message = useMessage();
   const modeles = MODELES.filter((m) => m.genre === genre);
   const reclame = genre === "rappel" || texte.includes("{montant}");
@@ -56,15 +56,17 @@ function Preparer({ envois }: { envois: Envoi[] }) {
   const sansRetard = cible === "groupe" ? !choisis.length && (reclame || groupe === "retard") : reclame && !possibles.length;
   const pour = (l: (typeof lignes)[number], t = texte) => remplir(t, { nom: nomComplet(l.m), montant: formatUsd(l.resteCents) });
   const exemple = choisis[0] ? pour(choisis[0]) : texte;
-  const faits = envois.find((e) => e.id === envoi?.id)?.confirmes ?? [];
+  const faitsPar = (canal: Canal) => envois.find((e) => e.id === envoi?.ids[canal])?.confirmes ?? [];
+  const faits = [...new Set([...faitsPar("whatsapp"), ...faitsPar("sms")])];
+  const telephone = surTelephone();
 
   /** Tout changement du message commence un autre envoi. */
-  const changer = (f: () => void) => { f(); setEnvoi(null); setOuverts([]); message.effacer(); };
+  const changer = (f: () => void) => { f(); setEnvoi(null); message.effacer(); };
   const choisirModele = (nom: string) => { setModele(nom); setTexte(MODELES.find((m) => m.nom === nom)!.texte); };
 
   function preparer() {
     if (message.refuser([...controlerEnvoi(texte), ...(choisis.length ? [] : [sansRetard ? AUCUN_RETARD : cible === "membre" ? "Choisissez le membre." : "Personne ne correspond à ce groupe."])])) return;
-    setEnvoi({ id: nouvelId(), genre, modele, texte: texte.trim(), canal });
+    setEnvoi({ ids: { whatsapp: nouvelId(), sms: nouvelId() }, genre, modele, texte: texte.trim() });
   }
 
   return (
@@ -80,8 +82,6 @@ function Preparer({ envois }: { envois: Envoi[] }) {
         {sansRetard && !message.affiche && <div className="al info">{AUCUN_RETARD}</div>}
         <label className="f">Texte<textarea rows={5} maxLength={1000} value={texte} onChange={(e) => { const t = e.target.value; changer(() => setTexte(t)); }} /></label>
         <p className="note">{"{nom} et {montant} sont remplacés pour chaque destinataire."}</p>
-        <span className="etiquette">Envoyer avec</span>
-        <Puces nom="Envoyer avec" actif={canal} choisir={(x) => changer(() => setCanal(x))} choix={[["whatsapp", "WhatsApp"], ["sms", "SMS"]]} />
         {message.affiche}
         {!envoi && <button type="button" className="btn" onClick={preparer}>Préparer l'envoi</button>}
       </div>
@@ -89,37 +89,50 @@ function Preparer({ envois }: { envois: Envoi[] }) {
         <div className="card">
           <h3>Aperçu</h3>
           <div className="bulle" style={{ whiteSpace: "pre-wrap" }}>{exemple}</div>
-          <p className="note num">{exemple.length} caractères{canal === "sms" && exemple.length > limiteSms(exemple) ? " : ce texte sera facturé comme plusieurs SMS." : "."}</p>
+          <p className="note num">{exemple.length} caractères{exemple.length > limiteSms(exemple) ? ". Par SMS, ce texte sera facturé comme plusieurs messages." : "."}</p>
         </div>
         {envoi && (
           <div className="card">
             <div className="mt"><h3>Envoi, une personne à la fois</h3><b className="num">{faits.length} sur {choisis.length} confirmé{faits.length > 1 ? "s" : ""}</b></div>
-            <p className="note">L'application ouvre {CANAUX[canal]} sur ce téléphone avec le message prêt. La personne connectée l'envoie elle-même, puis le confirme ici. Rien ne part automatiquement.</p>
-            {choisis.map((l) => {
-              const numero = numeroInternational(l.m.telephone);
-              const fait = faits.includes(l.m.id);
-              const nom = nomComplet(l.m);
-              return (
-                <div className="ligne8" key={l.m.id}>
-                  <div className="mt"><b>{nom}</b><span className={`tag ${fait ? "ok" : numero ? "" : "bad"}`}>{fait ? "Envoi confirmé" : numero ? "À envoyer" : "Impossible"}</span></div>
-                  {!numero ? <span className="note">Aucun numéro sur la fiche</span> : !fait && (
-                    <>
-                      <a className="chip" style={{ alignSelf: "flex-start" }} href={lienDEnvoi(canal, numero, pour(l, envoi.texte))} target="_blank" rel="noopener" aria-label={`Ouvrir ${CANAUX[canal]} pour ${nom}`} onClick={() => setOuverts([...ouverts, l.m.id])}>Ouvrir {CANAUX[canal]}</a>
-                      {ouverts.includes(l.m.id) && (
-                        <div className="row" style={{ gap: 8 }}>
-                          <span>Avez-vous envoyé le message ?</span>
-                          <button type="button" className="btn s" aria-label={`Oui, envoyé à ${nom}`} onClick={() => confirmerEnvoi(u, envoi, faits, l.m.id)}>Oui, envoyé</button>
-                          <button type="button" className="chip" aria-label={`Non envoyé à ${nom}`} onClick={() => setOuverts(ouverts.filter((x) => x !== l.m.id))}>Non</button>
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
-              );
-            })}
+            <div className="al info">Le message part de votre téléphone et de votre numéro, avec votre propre forfait, pas de la plateforme. Envoyez-le vous-même, puis confirmez-le ici. Si la personne n'est pas sur WhatsApp, envoyez-lui le même message par SMS.</div>
+            {choisis.map((l) => <Destinataire key={`${envoi.ids.sms}${l.m.id}`} nom={nomComplet(l.m)} telephoneDeLaFiche={l.m.telephone} texte={pour(l, envoi.texte)} fait={faits.includes(l.m.id)} telephone={telephone}
+              confirmer={(canal) => { const { ids, ...e } = envoi; confirmerEnvoi(u, { ...e, id: ids[canal], canal }, faitsPar(canal), l.m.id); }} />)}
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Une ligne par personne. Le numéro saisi ici sert à cet envoi seulement : la fiche ne change pas. */
+function Destinataire({ nom, telephoneDeLaFiche, texte, fait, telephone, confirmer }: { nom: string; telephoneDeLaFiche: string; texte: string; fait: boolean; telephone: boolean; confirmer: (canal: Canal) => void }) {
+  const surLaFiche = numeroInternational(telephoneDeLaFiche) !== null;
+  const [saisi, setSaisi] = useState<string | null>(surLaFiche ? null : "");
+  const [ouvert, setOuvert] = useState<Canal | null>(null);
+  const numero = numeroInternational(saisi ?? telephoneDeLaFiche);
+  return (
+    <div className="ligne8">
+      <div className="mt"><b>{nom}</b><span className={`tag ${fait ? "ok" : numero ? "" : "warn"}`}>{fait ? "Envoi confirmé" : numero ? "À envoyer" : "Numéro à saisir"}</span></div>
+      {!fait && (
+        <>
+          {saisi === null
+            ? <div className="row" style={{ gap: 8 }}><span className="num">+{numero}</span><button type="button" className="chip" aria-label={`Autre numéro pour ${nom}`} onClick={() => setSaisi("")}>Autre numéro</button></div>
+            : <label className="f">{surLaFiche ? "Autre numéro" : "Numéro absent de la fiche"}<input type="tel" aria-label={`Numéro de ${nom}`} value={saisi} onChange={(e) => setSaisi(e.target.value)} /><small>{saisi.trim() && !numero ? "Ce numéro n'est pas complet." : "Pour cet envoi seulement. La fiche ne change pas."}</small></label>}
+          <div className="row" style={{ gap: 8 }}>
+            {(Object.keys(CANAUX) as Canal[]).map((canal) => telephone && numero
+              ? <a key={canal} className="chip" href={lienDEnvoi(canal, numero, texte)} {...(canal === "whatsapp" ? { target: "_blank", rel: "noopener" } : {})} aria-label={`${CANAUX[canal]} pour ${nom}`} onClick={() => setOuvert(canal)}>{CANAUX[canal]}</a>
+              : <button key={canal} type="button" className="chip" disabled aria-label={`${CANAUX[canal]} pour ${nom}`}>{CANAUX[canal]}</button>)}
+            {!telephone && <span className="note">Envoyez depuis votre téléphone</span>}
+          </div>
+          {ouvert && (
+            <div className="row" style={{ gap: 8 }}>
+              <span>Avez-vous envoyé le message par {CANAUX[ouvert]} ?</span>
+              <button type="button" className="btn s" aria-label={`Oui, envoyé à ${nom}`} onClick={() => confirmer(ouvert)}>Oui, envoyé</button>
+              <button type="button" className="chip" aria-label={`Non envoyé à ${nom}`} onClick={() => setOuvert(null)}>Non</button>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

@@ -104,11 +104,16 @@ export function estMineur(dateNaissance: string, aLaDate: string): boolean {
   return aLaDate < majorite;
 }
 
-export function manquesDeLaFiche(f: SaisieFiche, aujourdhui: string, miseEnService: string): string[] {
+export function manquesDIdentite(f: Pick<SaisieFiche, "type" | "nom" | "prenom" | "dateNaissance">, aujourdhui: string): string[] {
   const manque: string[] = [];
   if (!f.nom.trim()) manque.push("le nom");
   if (!f.prenom.trim() && f.type === "personne") manque.push("le prénom");
-  if (f.dateNaissance && f.dateNaissance > aujourdhui) manque.push("une date de naissance passée");
+  if (f.dateNaissance > aujourdhui) manque.push("une date de naissance passée");
+  return manque;
+}
+
+export function manquesDeLaFiche(f: SaisieFiche, aujourdhui: string, miseEnService: string): string[] {
+  const manque = manquesDIdentite(f, aujourdhui);
   if (!f.categorieId) manque.push("la catégorie");
   if (!f.declarationLue) manque.push("la déclaration");
   if (f.ancien && !miseEnService) manque.push("la date de mise en service, à régler par le super admin");

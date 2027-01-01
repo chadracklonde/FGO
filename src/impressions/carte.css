@@ -21,3 +21,8 @@
 .face{border-radius:0;box-shadow:none!important;break-after:page;break-inside:avoid}
 .face:last-child{break-after:auto}
 }
+.filigrane{inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.filigrane span{transform:rotate(-21deg);white-space:nowrap;font-size:70px;font-weight:850;color:#b3261e;background:#ffffffc7;border:5px solid #b3261e;border-radius:12px;padding:6px 28px;opacity:.82}
+.carte-faces.apercu-carte{zoom:.38}
+@media(max-width:379px){.carte-faces.apercu-carte{zoom:.33}}
+@media print{.carte-faces.apercu-carte{display:none!important}}

@@ -46,6 +46,14 @@ test("une autre modification ne touche pas la copie publique, une suspension la 
   expect(carte()).toEqual({ active: false });
 });
 
+test("un nom corrigé l'est aussi sur la copie publique, sauf si le nom y est masqué", () => {
+  modifierMembre("u1", membre(), { nom: "MODÈLE" }, "code1", true);
+  expect(carte()).toEqual({ nom: "MODÈLE Kilo Nadine" });
+  ecritures.length = 0;
+  modifierMembre("u1", membre(), { nom: "MODÈLE" }, "code1", false);
+  expect(carte()).toEqual({});
+});
+
 test("sans carte, seule la fiche est modifiée", () => {
   modifierMembre("u1", membre(), { dateNaissance: enfant }, null);
   expect(ecritures.map((e) => e.chemin)).toEqual(["membres/m1"]);

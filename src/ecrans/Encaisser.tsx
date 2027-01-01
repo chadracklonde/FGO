@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Coquille } from "../composants/Coquille";
+import { partager } from "../composants/partage";
 import { Lien } from "../composants/Route";
 import { carnetDejaUtilise } from "../domaine/carnet";
 import type { CarteMembre } from "../domaine/carte";
@@ -261,11 +262,9 @@ function RecuElectronique({ donnees, titre, versCarnet, children }: { donnees: D
   async function envoyer() {
     const text = texteDuRecu(donnees, association);
     try {
-      if (navigator.share) return await navigator.share({ title: `Reçu ${donnees.numero}`, text });
-      await navigator.clipboard.writeText(text);
-      setMessage({ cls: "ok", texte: "Texte du reçu copié. Collez-le dans WhatsApp ou un SMS." });
-    } catch (e) {
-      if ((e as Error).name !== "AbortError") setMessage({ cls: "bad", texte: "L'envoi n'est pas possible sur cet appareil." });
+      if ((await partager(`Reçu ${donnees.numero}`, text)) === "copie") setMessage({ cls: "ok", texte: "Texte du reçu copié. Collez-le dans WhatsApp ou un SMS." });
+    } catch {
+      setMessage({ cls: "bad", texte: "L'envoi n'est pas possible sur cet appareil." });
     }
   }
 

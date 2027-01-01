@@ -70,7 +70,7 @@ export function Membres() {
             <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
               <span className="av" aria-hidden="true">{initiales(m)}</span>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <strong>{nomComplet(m)}</strong>
+                <Lien a={`/fiche?membre=${m.id}`} className="nom">{nomComplet(m)}</Lien>
                 <div className="note num">{[numeroDeFiche(m), categorie, m.telephone].filter(Boolean).join(" · ")}</div>
               </div>
             </div>
@@ -94,7 +94,7 @@ export function Membres() {
           <tbody>
             {lignes.map(({ m, categorie, cotisation }) => (
               <tr key={m.id}>
-                <td><div style={{ display: "flex", gap: 10, alignItems: "center" }}><span className="av" aria-hidden="true">{initiales(m)}</span><div><strong>{nomComplet(m)}</strong><div className="note num">{m.telephone}</div></div></div></td>
+                <td><div style={{ display: "flex", gap: 10, alignItems: "center" }}><span className="av" aria-hidden="true">{initiales(m)}</span><div><Lien a={`/fiche?membre=${m.id}`} className="nom">{nomComplet(m)}</Lien><div className="note num">{m.telephone}</div></div></div></td>
                 <td className="num" style={{ whiteSpace: "nowrap" }}>{numeroDeFiche(m)}</td>
                 <td>{categorie}</td>
                 <td>{m.situations.join(", ")}</td>

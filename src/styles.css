@@ -134,3 +134,34 @@ button.ligne{font:inherit;text-align:left;width:100%;background:#fff;border:1px 
 button.ligne.on{border:2px solid #083a4c;background:#eef6f5}
 button.ligne>span:last-child{text-align:right}
 .souche.grande{max-width:420px}
+.big{font-family:Figtree,sans-serif;font-size:32px;font-weight:800;line-height:1.1}
+a.nom{font-weight:700;color:inherit;text-decoration:none}
+a.nom:hover{text-decoration:underline}
+.mois.annee{gap:5px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.mois.annee>div{padding:5px 2px;font-size:12.5px;line-height:1.25}
+.mois.serree{grid-template-columns:repeat(6,minmax(0,1fr))}
+.mois .du{background:#fbe0dd;color:#8f1f14}
+.mois .rien,.mois .avenir{background:#f1f4f3;color:#61767d;border-style:dashed}
+.tuiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tuiles .card{gap:2px}
+.portrait{width:88px;height:110px;flex:none;border-radius:8px;overflow:hidden}
+.portrait>*{width:100%;height:100%;object-fit:cover;display:block}
+.versement{border-bottom:1px solid #e6eeec;padding-bottom:8px}
+.versement>div:first-child{display:flex;justify-content:space-between;gap:12px}
+.versement strong.num{white-space:nowrap}
+.raye{text-decoration:line-through;color:#61767d}
+.fiche{display:flex;flex-direction:column;gap:16px}
+.fiche>.col{display:contents}
+.fiche .tete{order:0}.fiche .droite>.card{order:1}.fiche .identite{order:2}
+@media(min-width:900px){
+.fiche{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:18px;align-items:start}
+.fiche>.col{display:flex}
+.deux-colonnes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px}
+.mois.annee{grid-template-columns:repeat(6,minmax(0,1fr))}
+.mois.serree{grid-template-columns:repeat(12,minmax(0,1fr))}
+.tuiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.liste-imprimee table{border-collapse:collapse;width:100%;font-size:8pt}
+.liste-imprimee th,.liste-imprimee td{border:1px solid #888;padding:3px 4px;text-align:left}
+.liste-imprimee tr{break-inside:avoid}
+.liste-imprimee p{margin:4px 0;font-size:9pt}

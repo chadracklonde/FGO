@@ -14,8 +14,9 @@ import { useMagasin } from "../donnees/magasin";
 import { creerMembre } from "../donnees/membres";
 import { parMontant } from "./Membres";
 
-const ETATS_CIVILS = ["Célibataire", "Marié(e)", "Veuf ou veuve", "Divorcé(e)"];
-const ETUDES = ["Aucun", "Primaire", "Secondaire", "Diplômé d'État", "Graduat", "Licence ou master", "Doctorat"];
+export const SEXES = ["Féminin", "Masculin"];
+export const ETATS_CIVILS = ["Célibataire", "Marié(e)", "Veuf ou veuve", "Divorcé(e)"];
+export const ETUDES = ["Aucun", "Primaire", "Secondaire", "Diplômé d'État", "Graduat", "Licence ou master", "Doctorat"];
 
 type ChampTexte = { [K in keyof SaisieFiche]: SaisieFiche[K] extends string ? K : never }[keyof SaisieFiche];
 
@@ -100,7 +101,7 @@ export function Adhesion() {
           <h2>Identité</h2>
           <div className="g3 fixe">
             {champ("nom", "Nom *")}{champ("postnom", "Post-nom")}{champ("prenom", f.type === "personne" ? "Prénom *" : "Prénom")}
-            {champ("lieuNaissance", "Lieu de naissance")}{champ("dateNaissance", "Date de naissance", "date", { max: jour })}{liste("sexe", "Sexe", ["Féminin", "Masculin"])}
+            {champ("lieuNaissance", "Lieu de naissance")}{champ("dateNaissance", "Date de naissance", "date", { max: jour })}{liste("sexe", "Sexe", SEXES)}
             {liste("etatCivil", "État civil", ETATS_CIVILS)}{champ("profession", "Profession")}{liste("etudes", "Niveau d'études", ETUDES)}
           </div>
           {mineur && <div className="al warn">Personne mineure : la photo et l'historique seront masqués sur la page publique du code QR.</div>}

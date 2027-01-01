@@ -38,7 +38,7 @@ function Anneaux({ cx, cy, r0, n, pas, couleur, opacite }: { cx: number; cy: num
   );
 }
 
-const Silhouette = () => (
+export const Silhouette = () => (
   <svg width="196" height="250" viewBox="0 0 100 128" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Sans photo">
     <rect width="100" height="128" fill="#dfe8ea" />
     <circle cx="50" cy="48" r="23" fill="#8ea6ae" />
@@ -46,21 +46,32 @@ const Silhouette = () => (
   </svg>
 );
 
-export interface DonneesCarte {
+interface Porteur {
   membre: Membre;
   association: Association;
   categorie: string;
+  photo: string | null;
+}
+
+interface CarteDelivree extends Porteur {
+  apercu?: false;
   code: string;
   delivreeLe: string;
-  photo: string | null;
   /** Images appliquées seulement après la validation de la carte. */
   signature?: string | null;
   sceau?: string | null;
 }
 
-export function Carte({ membre: m, association: a, categorie, code, delivreeLe, photo, signature, sceau }: DonneesCarte) {
+/** Un aperçu n'a ni code QR, ni signature, ni sceau, et disparaît à l'impression. */
+export type DonneesCarte = CarteDelivree | (Porteur & { apercu: true });
+
+const Filigrane = () => <div className="filigrane"><span>APERÇU, non valable</span></div>;
+
+export function Carte(carte: DonneesCarte) {
+  const { membre: m, association: a, categorie, photo } = carte;
+  const delivree = carte.apercu ? null : carte;
   return (
-    <div className="carte-faces">
+    <div className={`carte-faces ${delivree ? "" : "apercu-carte"}`}>
       <div className="face recto" aria-label="Recto de la carte">
         <Anneaux cx={735} cy={252} r0={128} n={13} pas={17} couleur="#083a4c" opacite={0.085} />
         <div style={{ left: 0, top: 0, width: 856, height: 12, background: "#083a4c" }} />
@@ -89,19 +100,23 @@ export function Carte({ membre: m, association: a, categorie, code, delivreeLe, 
         <div className="tx lab" style={{ left: 264, top: 346 }}>Adresse</div>
         <Ajuste className="val" style={{ left: 366, top: 343, width: 246, height: 58, fontSize: 22, lineHeight: 1.25 }}>{m.adresse}</Ajuste>
 
-        <div className="qr"><CodeQr texte={lienCarte(code)} taille={184} titre="Code QR de la carte" /></div>
-        <div className="tx lab" style={{ left: 622, top: 358, width: 200, textAlign: "center" }}>Scanner pour vérifier</div>
-
-        <div className="tx lab" style={{ left: 40, top: 418 }}>Délivrée à {a.lieu}, le <b>{formatDate(delivreeLe)}</b></div>
+        {delivree && (
+          <>
+            <div className="qr"><CodeQr texte={lienCarte(delivree.code)} taille={184} titre="Code QR de la carte" /></div>
+            <div className="tx lab" style={{ left: 622, top: 358, width: 200, textAlign: "center" }}>Scanner pour vérifier</div>
+            <div className="tx lab" style={{ left: 40, top: 418 }}>Délivrée à {a.lieu}, le <b>{formatDate(delivree.delivreeLe)}</b></div>
+          </>
+        )}
         <div className="tx lab" style={{ left: 566, top: 418, width: 250, textAlign: "center" }}>Le Directeur Exécutif</div>
         <div style={{ left: 586, top: 456, width: 210, borderBottom: "1.5px dashed #9bb0b7" }} />
-        {sceau && <img src={sceau} alt="" style={{ left: 520, top: 376, height: 90 }} />}
-        {signature && <img src={signature} alt="" style={{ left: 606, top: 420, width: 170, height: 46, objectFit: "contain" }} />}
+        {delivree?.sceau && <img src={delivree.sceau} alt="" style={{ left: 520, top: 376, height: 90 }} />}
+        {delivree?.signature && <img src={delivree.signature} alt="" style={{ left: 606, top: 420, width: 170, height: 46, objectFit: "contain" }} />}
 
         <div style={{ left: 0, top: 468, width: 856, height: 72, background: "#083a4c", color: "#fff" }}>
           <Ajuste className="tx" style={{ left: 40, top: 10, width: 780, fontSize: 21, fontWeight: 600 }}>{a.adresse}</Ajuste>
           <Ajuste className="tx" style={{ left: 40, top: 40, width: 780, fontSize: 20, color: "#d4e2e6" }}>{[a.telephone, a.email].filter(Boolean).join("\u2003\u2003")}</Ajuste>
         </div>
+        {!delivree && <Filigrane />}
       </div>
 
       <div className="face verso" aria-label="Verso de la carte">
@@ -122,6 +137,7 @@ export function Carte({ membre: m, association: a, categorie, code, delivreeLe, 
         )}
         <Ajuste className="tx pied" style={{ left: 48, top: 462, width: 760 }}>{a.adresse}</Ajuste>
         <Ajuste className="tx pied" style={{ left: 48, top: 490, width: 760 }}>{a.email}</Ajuste>
+        {!delivree && <Filigrane />}
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 # Hub FGO : cahier des charges
 
-Version 2.4, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
+Version 2.5, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
 
 Cette version reprend tout le document sur la base des orientations du Président du conseil d'administration. En cas de contradiction avec ce qui était décidé ou construit, les orientations du Président l'emportent ; la section 13 donne la liste des points remplacés. Les décisions prises ensuite sur les comptes d'administration sont à la section 8.
 
@@ -361,6 +361,9 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 
 - Bien, numéro, date et mode d'acquisition (achat ou don), valeur, emplacement, détenteur, état.
 - Sortie avec motif et approbation. Inventaire annuel à cocher.
+- Étiquettes à coller sur les biens : logo ou nom de la fondation, numéro d'inventaire, désignation et code QR. Le code ouvre la fiche du bien pour une personne connectée.
+- Deux modes d'impression au choix : feuille A4 de 40 étiquettes à découper (52,5 × 29,7 mm), pour plusieurs biens à la fois, ou une étiquette par bien sur une imprimante d'étiquettes (50 × 30 mm, à confirmer selon le modèle acheté).
+- Sur la feuille A4, on choisit la première case à imprimer pour réutiliser une feuille entamée.
 
 ### Communication
 

@@ -249,6 +249,42 @@ service cloud.firestore {
         && getAfter(chemin('recus_publics', get(chemin('versements', recuId)).data.codePublic)).data.annule == true;
     }
 
+    // Reçu du carnet : numéro, puis photo de la souche par la personne qui a encaissé.
+    function encaissePar(recuId) {
+      return getAfter(chemin('versements', recuId)).data.encaissePar;
+    }
+    match /carnets/{recuId} {
+      allow read: if actif();
+      allow create: if actif()
+        && request.resource.data.keys().hasOnly(['numeroCarnet', 'par', 'photo', 'le'])
+        && request.resource.data.numeroCarnet is string && request.resource.data.numeroCarnet.size() > 0
+        && request.resource.data.par == request.auth.uid
+        && encaissePar(recuId) == request.auth.uid
+        && request.resource.data.photo == existsAfter(chemin('justificatifs', recuId));
+      allow update: if actif()
+        && resource.data.par == request.auth.uid
+        && champsModifies().hasOnly(['photo'])
+        && request.resource.data.photo == true
+        && existsAfter(chemin('justificatifs', recuId));
+    }
+    match /justificatifs/{recuId} {
+      allow read: if aRole(['superadmin', 'ca_ecriture', 'ca_lecture', 'comptable', 'directeur', 'secretaire_general'])
+        || actif() && encaissePar(recuId) == request.auth.uid;
+      // La photo peut être reprise tant que le reçu n'est pas vérifié.
+      allow create, update: if actif()
+        && request.resource.data.keys().hasOnly(['image'])
+        && imageLegere(request.resource.data.image)
+        && encaissePar(recuId) == request.auth.uid
+        && !exists(chemin('verifications', recuId));
+    }
+    match /verifications/{recuId} {
+      allow read: if actif();
+      allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur'])
+        && dirige(request.resource.data)
+        && get(chemin('carnets', recuId)).data.photo == true
+        && encaissePar(recuId) != request.auth.uid;
+    }
+
     // --- Cartes de membre
 
     // Copie publique : lisible par son code aléatoire, jamais en liste.

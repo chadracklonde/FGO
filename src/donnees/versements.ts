@@ -5,6 +5,7 @@ import { controlerAnnulation, partager, type SaisieVersement, type Versement } f
 import { prochainNumero } from "./appareil";
 import { codeAleatoire, envoyerLot, nouvelId } from "./envoi";
 import { db } from "./firebase";
+import { poserCarnet } from "./souches";
 
 export interface RecuEmis {
   recuId: string;
@@ -16,7 +17,7 @@ export interface RecuEmis {
  * Écrit en une seule opération le versement (deux si l'adhésion laisse un surplus), la recette,
  * le numéro et la copie publique du reçu. N'attend pas le serveur. La saisie a déjà été contrôlée.
  */
-export function encaisser(u: Utilisateur, membreId: string, s: SaisieVersement & { montant: number }, resteAdhesionCents: number, seuilResteCdf: number): RecuEmis {
+export function encaisser(u: Utilisateur, membreId: string, s: SaisieVersement & { montant: number }, resteAdhesionCents: number, seuilResteCdf: number, souche: string | null = null): RecuEmis {
   const recuId = nouvelId();
   const codePublic = codeAleatoire();
   const parts = partager(s.nature, s.montant, s.devise, s.taux, resteAdhesionCents);
@@ -61,6 +62,7 @@ export function encaisser(u: Utilisateur, membreId: string, s: SaisieVersement &
       });
     }
     lot.set(doc(db, "recus_publics", codePublic), { numero, date: s.date, montant: s.montant, devise: s.devise, annule: false });
+    if (s.recu === "manuel") poserCarnet(lot, u.uid, recuId, s.numeroCarnet!, souche);
     recu = { recuId, numero, versements };
   });
   return recu;

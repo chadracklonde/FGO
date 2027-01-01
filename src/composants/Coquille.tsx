@@ -157,7 +157,7 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
         <nav className="side" aria-label="Menu principal">
           <div className="enseigne">
             <span><Logo /></span>
-            <strong>Hub FGO<small>Plateforme cloud de gestion de la fondation.</small></strong>
+            <strong>Hub FGO<small>Plateforme cloud de gestion de la Fondation Georges Okanda</small></strong>
           </div>
           {menu.map((x) => <Lien key={x.a} a={x.a} courant={x.a === chemin} className={actif(x.a) ? "cur" : ""}>{x.long}</Lien>)}
           <button type="button" onClick={quitter}>Se déconnecter</button>

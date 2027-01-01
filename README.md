@@ -1,8 +1,8 @@
 # Hub FGO
 
-Plateforme cloud de gestion de la fondation.
+Plateforme cloud de gestion de la Fondation Georges Okanda, asbl établie à Kindu (RDC).
 
-Logiciel de la Fondation Georges Okanda, asbl établie à Kindu (RDC) : membres, cotisations, reçus, cartes, finances, agents, projets, bénéficiaires, conseil d'administration, courrier et archives. Il fonctionne aussi hors ligne.
+Elle réunit les membres, cotisations, reçus, cartes, finances, agents, projets, bénéficiaires, conseil d'administration, courrier et archives. Elle fonctionne aussi hors ligne.
 
 - [Cahier des charges](docs/cahier-des-charges.md)
 - [Écrans](docs/ecrans.md)

@@ -13,7 +13,7 @@ export default defineConfig({
         name: "Hub FGO",
         short_name: "Hub FGO",
         id: "/",
-        description: "Plateforme cloud de gestion de la fondation.",
+        description: "Plateforme cloud de gestion de la Fondation Georges Okanda",
         lang: "fr",
         display: "standalone",
         start_url: "/",

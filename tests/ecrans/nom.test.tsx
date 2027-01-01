@@ -13,7 +13,7 @@ afterEach(cleanup);
 test("la plateforme s'appelle Hub FGO", () => {
   afficher(<Connexion />, "comptable");
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Hub FGO");
-  expect(screen.getByText("Plateforme cloud de gestion de la fondation.")).toBeTruthy();
+  expect(screen.getByText("Plateforme cloud de gestion de la Fondation Georges Okanda")).toBeTruthy();
   cleanup();
   afficher(<Coquille titre="Membres" chemin="/membres">{null}</Coquille>, "comptable");
   expect(screen.getAllByText("Hub FGO").length).toBeGreaterThan(0);

@@ -41,13 +41,10 @@ export function VoirRapport({ r, projet }: { r: Rapport; projet: string }) {
 const direction = (x: Utilisateur) => x.role === "directeur" || x.role === "secretaire_general";
 
 /** Rapports déjà transmis, avec l'accusé de réception du Directeur exécutif et la marque du Trésorier général. */
-export function RapportsTransmis({ rapports, receptions, controles, projet = "", remplacant = true }: {
+export function RapportsTransmis({ rapports, receptions, controles, projet = "" }: {
   rapports: Rapport[]; receptions: Reception[]; controles: Controle[]; projet?: string;
-  /** Le secrétaire général remplace le Directeur absent pour les projets, pas pour les bénéficiaires. */
-  remplacant?: boolean;
 }) {
   const { utilisateur: u } = useMagasin();
-  const recoit = (x: Utilisateur) => (remplacant ? direction(x) : x.role === "directeur");
   return (
     <div className="card">
       <h3>Rapports transmis</h3>
@@ -60,7 +57,7 @@ export function RapportsTransmis({ rapports, receptions, controles, projet = "",
             <div className="mt"><b>{r.periode}</b><span className={`tag ${recu ? "ok" : "warn"}`}>{recu ? `Reçu le ${leJour(recu.le)}` : "Attend le Directeur"}</span></div>
             <span className="note">Transmis par {r.parNom}, le {leJour(r.le)}.{recu && ` Reçu par ${recu.parNom}.`}{marque && ` Trésorier : ${marque.verifie ? "vérifié" : marque.observation}.`}</span>
             <VoirRapport r={r} projet={projet} />
-            {!recu && (u.role === "superadmin" || recoit(u)) && <button type="button" className="btn s" aria-label={`Accuser réception : ${r.periode}`} onClick={() => agir(u, recoit, () => recevoirRapport(u, r, auNom(u).role === "directeur" ? "directeur" : "absence"))}>Accuser réception</button>}
+            {!recu && (u.role === "superadmin" || direction(u)) && <button type="button" className="btn s" aria-label={`Accuser réception : ${r.periode}`} onClick={() => agir(u, direction, () => recevoirRapport(u, r, auNom(u).role === "directeur" ? "directeur" : "absence"))}>Accuser réception</button>}
           </div>
         );
       })}

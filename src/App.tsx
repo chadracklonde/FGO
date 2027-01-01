@@ -53,6 +53,8 @@ import { Seuil } from "./ecrans/controle/Seuil";
 import { Conseil } from "./ecrans/conseil/Conseil";
 import { Decisions } from "./ecrans/conseil/Decisions";
 import { Delegations } from "./ecrans/conseil/Delegations";
+import { FicheProjet } from "./ecrans/projets/FicheProjet";
+import { Projets } from "./ecrans/projets/Projets";
 import { Rapprochements } from "./ecrans/finances/Rapprochements";
 import { Utilisateurs } from "./ecrans/parametres/Utilisateurs";
 import { Tableau } from "./ecrans/Tableau";
@@ -104,6 +106,8 @@ function Ecran() {
   if (chemin === "/finances/rapprochements") return <Rapprochements />;
   if (chemin === "/controle") return <Controle />;
   if (chemin === "/controle/seuil") return <Seuil />;
+  if (chemin === "/projets") return <Projets />;
+  if (chemin === "/projets/fiche") return <FicheProjet id={parametres.get("projet")} />;
   if (chemin === "/conseil") return <Conseil />;
   if (chemin === "/conseil/decisions") return <Decisions />;
   if (chemin === "/conseil/delegation") return <Delegations />;

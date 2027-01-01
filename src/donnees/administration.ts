@@ -1,4 +1,4 @@
-import { collection, doc, documentId, getDocsFromServer, limit, onSnapshot, orderBy, query, serverTimestamp, startAfter, Timestamp, where, type QuerySnapshot } from "firebase/firestore";
+import { collection, doc, documentId, getDocsFromServer, limit, onSnapshot, orderBy, query, serverTimestamp, startAfter, Timestamp, where, type WhereFilterOp, type QuerySnapshot } from "firebase/firestore";
 import { useEffect, useState } from "react";
 import { COLLECTIONS_SAUVEGARDEES } from "../domaine/administration";
 import { aujourdhui } from "../domaine/mois";
@@ -7,7 +7,7 @@ import { ecrireEnLigne, exigerConnexion, nouvelId } from "./envoi";
 import { db } from "./firebase";
 
 /** Parts de collections que les règles ouvrent au chargé des projets et à la chargée genre. */
-export const PARTS = { projets: ["projetId", ">", ""], aides: ["aide", "==", true], rapports: ["cible", "==", "rapports"] } as const;
+export const PARTS: Record<"projets" | "aides" | "rapports", [champ: string, op: WhereFilterOp, valeur: unknown]> = { projets: ["projetId", ">", ""], aides: ["aide", "==", true], rapports: ["cible", "==", "rapports"] };
 
 /**
  * Suit une collection. `tri` : champ d'instant, du plus récent au plus ancien. Sans nom, rien n'est lu.

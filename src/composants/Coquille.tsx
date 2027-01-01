@@ -157,7 +157,7 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
         <nav className="side" aria-label="Menu principal">
           <div className="enseigne">
             <span><Logo /></span>
-            <strong>HUB FGO<small>La gestion de la fondation</small></strong>
+            <strong>Hub FGO<small>Plateforme cloud de gestion de la fondation.</small></strong>
           </div>
           {menu.map((x) => <Lien key={x.a} a={x.a} courant={x.a === chemin} className={actif(x.a) ? "cur" : ""}>{x.long}</Lien>)}
           <button type="button" onClick={quitter}>Se déconnecter</button>
@@ -165,7 +165,7 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
         <div className="page">
           <header className="top">
             <Logo alt="Fondation Georges Okanda" className="mobile" />
-            <div><span className="mobile marque">HUB FGO</span><h1>{titre}</h1></div>
+            <div><span className="mobile marque">Hub FGO</span><h1>{titre}</h1></div>
             {synchro && <PastilleSynchro />}
             <span className="mobile quitter"><Lien a="/compte" className="chip" courant={chemin === "/compte"}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" role="img" aria-label="Mon compte"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-5 4-7 8-7s8 2 8 7" /></svg></Lien></span>
           </header>

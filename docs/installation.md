@@ -1,4 +1,4 @@
-# HUB FGO : installation
+# Hub FGO : installation
 
 ## Travailler en local
 

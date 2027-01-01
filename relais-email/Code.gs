@@ -143,7 +143,7 @@ function ecrire(adresse, objet, phrase) {
   var lien = PropertiesService.getScriptProperties().getProperty("ADRESSE_APPLICATION");
   MailApp.sendEmail({
     to: adresse,
-    subject: "HUB FGO : " + objet.charAt(0).toLowerCase() + objet.slice(1),
+    subject: "Hub FGO : " + objet.charAt(0).toLowerCase() + objet.slice(1),
     body: "Bonjour,\n\n" + phrase + "\n\n" + lien + "\n\nCe message est envoyé par l'application. Merci de ne pas y répondre.",
     name: "Fondation Georges Okanda",
   });

@@ -49,7 +49,7 @@ export function Connexion({ motif }: { motif?: string }) {
         </div>
         <div className="titre">
           <span className="plaque"><Logo variante="complet" alt="Fondation Georges Okanda" /></span>
-          <div><h1>HUB FGO</h1><p>La gestion de la fondation</p></div>
+          <div><h1>Hub FGO</h1><p>Plateforme cloud de gestion de la fondation.</p></div>
         </div>
         <div className="acces">
           <div className="col">

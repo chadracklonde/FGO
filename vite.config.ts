@@ -10,10 +10,10 @@ export default defineConfig({
       includeAssets: ["logo.png", "symbole.png", "symbole-blanc.png"],
       workbox: { globPatterns: ["**/*.{js,css,html,woff2}", "photos/*.webp"], maximumFileSizeToCacheInBytes: 4_000_000 },
       manifest: {
-        name: "HUB FGO",
-        short_name: "HUB FGO",
+        name: "Hub FGO",
+        short_name: "Hub FGO",
         id: "/",
-        description: "La gestion de la fondation",
+        description: "Plateforme cloud de gestion de la fondation.",
         lang: "fr",
         display: "standalone",
         start_url: "/",

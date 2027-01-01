@@ -1,4 +1,4 @@
-# HUB FGO : écrans
+# Hub FGO : écrans
 
 Chaque écran est maquetté puis validé avant d'être construit. Les maquettes montrent le téléphone et l'ordinateur, avec des données fictives.
 

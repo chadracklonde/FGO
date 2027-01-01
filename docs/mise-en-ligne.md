@@ -1,4 +1,4 @@
-# HUB FGO : mise en ligne
+# Hub FGO : mise en ligne
 
 Une mise en ligne d'essai a été faite le 1er janvier 2027 (base en `europe-west1`, connexion par e-mail, règles et application). Les essais se font avec des données simulées, qui seront supprimées avant la mise en service. Seules des données fictives doivent y entrer d'ici là. Les étapes ci-dessous servent aussi aux mises à jour.
 

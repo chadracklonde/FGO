@@ -9,24 +9,24 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 | N° | Écran | État |
 |---|---|---|
 | 1 | Connexion | validé |
-| 2 | Mot de passe oublié | maquetté, à valider |
+| 2 | Mot de passe oublié | validé |
 | 3 | Accueil et menu (selon le rôle, état de la synchronisation) | validé |
-| 4 | Saisies refusées | maquetté, à valider |
-| 5 | Mon compte | maquetté, à valider |
+| 4 | Saisies refusées | validé |
+| 5 | Mon compte | validé |
 
 ### Paramètres et utilisateurs
 
 | N° | Écran | État |
 |---|---|---|
-| 6 | Identité de la fondation et signataires | maquetté, à valider |
-| 7 | Catégories et tarifs | maquetté, à valider |
-| 8 | Devises et taux | maquetté, à valider |
-| 9 | Signature et sceau | maquetté, à valider |
-| 10 | Informations publiques des cartes | maquetté, à valider |
-| 11 | Utilisateurs et rôles | maquetté, à valider |
-| 12 | Appareils et séries de numéros | maquetté, à valider |
-| 13 | Journal des actions | maquetté, à valider |
-| 14 | Sauvegarde | maquetté, à valider |
+| 6 | Identité de la fondation et signataires | validé |
+| 7 | Catégories et tarifs | validé |
+| 8 | Devises et taux | validé |
+| 9 | Signature et sceau | validé |
+| 10 | Informations publiques des cartes | validé |
+| 11 | Utilisateurs et rôles | validé |
+| 12 | Appareils et séries de numéros | validé |
+| 13 | Journal des actions | validé |
+| 14 | Sauvegarde | validé |
 
 ### Membres
 
@@ -35,7 +35,7 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 | 15 | Liste des membres | validé |
 | 16 | Fiche d'un membre | validé |
 | 17 | Formulaire d'adhésion | validé |
-| 18 | Import de la liste existante | maquetté, à valider |
+| 18 | Import de la liste existante | validé |
 
 ### Cotisations et reçus
 
@@ -51,22 +51,22 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 | N° | Écran | État |
 |---|---|---|
 | 23 | Cartes à valider et à imprimer | validé |
-| 24 | Aperçu et impression d'une carte | maquetté, à valider |
+| 24 | Aperçu et impression d'une carte | validé |
 
 ### Pages publiques (code QR)
 
 | N° | Écran | État |
 |---|---|---|
-| 25 | Vérification d'une carte de membre | maquetté, à valider |
-| 26 | Vérification d'un reçu | maquetté, à valider |
+| 25 | Vérification d'une carte de membre | validé |
+| 26 | Vérification d'un reçu | validé |
 
 ### Documents imprimés
 
 | N° | Écran | État |
 |---|---|---|
-| 27 | Fiche d'adhésion | maquetté, à valider |
+| 27 | Fiche d'adhésion | validé |
 | 28 | Carte de membre | validé |
-| 29 | Reçu pour petite imprimante | maquetté, à valider |
+| 29 | Reçu pour petite imprimante | validé |
 
 ## Lot 2
 

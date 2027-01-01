@@ -10,7 +10,7 @@ import { useMagasin } from "../../donnees/magasin";
 import { useAgents } from "../../donnees/suivi";
 import type { Avis, DecisionDuCircuit } from "../../domaine/circuit";
 import { CLASSES, Entete, Justificatif } from "../finances/AApprouver";
-import { CadreFinances, depensesEtats, nomDeRubrique, type Finances } from "../finances/commun";
+import { CadreFinances, depensesEtats, Fractionnement, nomDeRubrique, type Finances } from "../finances/commun";
 import { Financement } from "../projets/Financement";
 
 export const Seuil = () => <CadreFinances titre="Approbation au-dessus du seuil" chemin="/controle/seuil" ouvert={peutVoirControle}>{(f) => <Contenu f={f} />}</CadreFinances>;
@@ -37,8 +37,9 @@ function Contenu({ f }: { f: Finances }) {
       <span className={`tag ${CLASSES[etat]}`} style={{ alignSelf: "flex-start" }}>{ETATS_DEPENSE[etat]}</span>
       {d.devise === "CDF" && <Equivalence d={d} ecritures={f.ecritures} />}
       <h3>Circuit</h3>
-      <EtapesDuCircuit haut avis={avis} decision={decision} derniere={{ nom: "Paiement par le comptable", fait: etat === "payee" }} />
+      <EtapesDuCircuit piece haut avis={avis} decision={decision} derniere={{ nom: "Paiement par le comptable", fait: etat === "payee" }} />
       <SuiteDuCircuit avis={avis} decision={decision} />
+      {!decision && <Fractionnement f={f} d={d} />}
       <Justificatif d={d} />
       {etat !== "annulee" && <ActionsDuCircuit objet={{ genre: "depenses", id: d.id, nom: `dépense ${d.numero}`, auteur: d.saisiPar }} haut={auDessus(d.cents, seuils)} avis={avis} decision={decision} auteurs={[d.saisiPar, d.pour]} delegations={f.delegations} cents={d.cents} concerne={(x) => pourLui(x, d.id)} />}
       {etat === "approuvee" && <div className="al ok">Approuvée : le comptable peut payer. {(u.role === "comptable" || u.role === "superadmin") && <Lien a="/finances/approbations">Exécuter le paiement</Lien>}</div>}

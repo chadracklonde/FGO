@@ -34,7 +34,7 @@ export default defineConfig({
       },
       {
         extends: true,
-        test: { name: "regles", include: ["tests/regles/**/*.test.ts"], environment: "node", fileParallelism: false, testTimeout: 20000 },
+        test: { name: "regles", include: ["tests/regles/**/*.test.ts"], environment: "node", fileParallelism: false, testTimeout: 20000, hookTimeout: 60000 },
       },
     ],
   },

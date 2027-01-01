@@ -41,6 +41,7 @@ function Nouveau({ d }: { d: Social }) {
     <div className="card">
       <label className="f">Période<select {...lier("periode")}>{periodes.map((x) => <option key={x.nom}>{x.nom}</option>)}</select></label>
       <Chiffres liste={Object.entries(chiffres)} />
+      <p className="note">« Femmes accompagnées » additionne les participantes des accompagnements enregistrés sur la période. Une aide remise à une personne n'y compte pas : décrivez-la dans les faits marquants.</p>
       <label className="f">Faits marquants et difficultés<textarea maxLength={4000} rows={6} {...lier("texte")} /></label>
       <p className="note">Le rapport ne contient que des totaux, sans nom ni dossier. N'écrivez aucun nom dans le texte : le Président, le Trésorier général et les membres du conseil le lisent.</p>
       {message.affiche}

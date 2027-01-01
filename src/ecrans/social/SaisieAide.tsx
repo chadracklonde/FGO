@@ -9,7 +9,9 @@ import { controlerAide, NATURES, numeroDeBeneficiaire, type Nature } from "../..
 import type { Devise } from "../../domaine/types";
 import { useListe } from "../../donnees/administration";
 import { useMagasin } from "../../donnees/magasin";
+import { reduireSouche } from "../../donnees/images";
 import { enregistrerAide } from "../../donnees/social";
+import { BoutonPhoto } from "../finances/commun";
 import { useChamps, useMessage } from "../modules/commun";
 import { CadreSocial, type Social } from "./commun";
 
@@ -22,13 +24,14 @@ function Formulaire({ d, depart }: { d: Social; depart: string }) {
   const { liste: projets = [] } = useListe<Projet>("projets");
   const { s, lier } = useChamps({ beneficiaireId: depart, date: aujourdhui(), nature: "vivres", detail: "", valeur: "", devise: "USD", projetId: "" }, message.effacer);
   const [enDon, setEnDon] = useState(false);
+  const [piece, setPiece] = useState<string | null>(null);
   const devise = s.devise as Devise;
   const montant = lireMontant(s.valeur, devise);
   const b = d.beneficiaires.find((x) => x.id === s.beneficiaireId);
   const saisie = { beneficiaireId: b?.id ?? "", date: s.date, nature: s.nature as Nature, enDon, montant };
   function enregistrer() {
     if (message.refuser(controlerAide(saisie))) return;
-    enregistrerAide(u, { ...saisie, montant: montant!, numero: b!.numero, detail: s.detail.trim(), devise, projetId: s.projetId || null });
+    enregistrerAide(u, { ...saisie, montant: montant!, numero: b!.numero, detail: s.detail.trim(), devise, projetId: s.projetId || null }, enDon ? null : piece);
     aller(`/beneficiaires/fiche?beneficiaire=${b!.id}`);
   }
   return (
@@ -50,6 +53,14 @@ function Formulaire({ d, depart }: { d: Social; depart: string }) {
           : "Crée une dépense dans le seuil : approbation du Directeur exécutif avant la remise."}
         {!enDon && " Le comptable enregistre la demande avec la pièce. Il voit le numéro du bénéficiaire, pas son nom."}
       </div>
+      {!enDon && (
+        <>
+          <span className="etiquette">Justificatif, s'il existe déjà : devis, facture ou ordonnance</span>
+          {piece && <div className="vide"><img src={piece} alt="Justificatif de l'aide" /></div>}
+          <BoutonPhoto texte={piece ? "Reprendre la photo" : "Photographier le justificatif"} choisie={setPiece} reduire={reduireSouche} />
+          <p className="note">Le comptable le retrouve en demandant la dépense, et le voit. Évitez une pièce qui montre un nom.</p>
+        </>
+      )}
       {message.affiche}
       <button type="button" className="btn" onClick={enregistrer}>Enregistrer l'aide</button>
       <p className="note">Au moment de la remise, photographiez la décharge signée depuis la fiche du bénéficiaire.</p>

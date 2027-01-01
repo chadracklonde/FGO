@@ -37,7 +37,19 @@ test("la liste compare le budget prévu et les dépenses imputées, sans les op�
   expect(screen.getByRole("alert").textContent).toContain("Indiquez le nom du projet.");
   ecrire("Nom", "Semences");
   clic("Créer");
-  expect(faux.enregistrerProjet).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ nom: "Semences", etat: "prevu", budget: [] }));
+  expect(faux.enregistrerProjet).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ nom: "Semences", etat: "en_cours", budget: [] }));
+});
+
+test("un projet à venir est prévu ; quand son début passe, la liste invite à changer son état", () => {
+  faux.enregistrerProjet.mockReturnValue("p3");
+  faux.listes.projets = [projet({ etat: "prevu", debut: "2026-01-05" })];
+  afficher(<Projets />, "charge_projets");
+  expect(screen.getByText(/Le début est passé/)).toBeTruthy();
+  clic("Nouveau projet");
+  ecrire("Nom", "Récoltes");
+  ecrire("Début", "2099-01-01");
+  clic("Créer");
+  expect(faux.enregistrerProjet).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ etat: "prevu" }));
 });
 
 test("la chargée genre voit les projets sans lire les finances", () => {

@@ -36,6 +36,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+test("annulation demandée : le reçu mène à l'écran où elle s'approuve", () => {
+  faux.finances = finances({ demandes_finances: [{ id: "d1", cible: "dons", motif: "Erreur", demandeePar: "x", demandeeParNom: "Comptable Démo", le: 1, rang: 1 }] } as never);
+  afficher(<EcranDuRecu id="d1" />, "directeur");
+  expect(screen.getByRole("link", { name: "Finances, À approuver" }).getAttribute("href")).toBe("/finances/approbations");
+});
+
 test("registre : totaux, emploi d'un don réservé, filtres, et saisie réservée au comptable", () => {
   const vue = afficher(<RegistreDesDons />, "comptable");
   expect(screen.getByRole("link", { name: "Enregistrer un don" })).toBeTruthy();

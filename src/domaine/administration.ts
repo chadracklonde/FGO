@@ -60,7 +60,7 @@ export const COLLECTIONS_DU_LOT_2 = [
 export const COLLECTIONS_DES_ORIENTATIONS = [
   "copies_comptages", "controles", "delegations", "avis_depenses", "avis_paies", "transmissions_budgets", "avis_budgets", "decisions_budgets",
   "projets", "activites", "validations_activites", "indicateurs", "mesures", "rapports", "depenses_rapports", "receptions_rapports", "demandes_financement", "avis_financements", "decisions_financements",
-  "beneficiaires", "suivis", "associations_feminines", "aides", "decharges", "accompagnements", "formations", "validations_sociales", "statistiques_sociales",
+  "beneficiaires", "suivis", "associations_feminines", "aides", "pieces_aides", "decharges", "accompagnements", "formations", "validations_sociales", "statistiques_sociales",
   "proces_verbaux", "copies_conseil", "actes", "validations_actes", "courriers", "copies_courriers", "archives", "copies_archives",
   "donateurs", "dons", "pieces_dons", "achats", "biens", "sorties", "avis_sorties", "decisions_sorties", "inventaires", "pointages", "envois",
   "comptes_speciaux", "noms_comptes", "decisions_comptes", "virements", "decisions_virements", "pieces_virements", "pieces_recettes",

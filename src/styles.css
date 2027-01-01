@@ -360,7 +360,17 @@ textarea{resize:vertical;min-height:88px}
 table.depenses{font-size:12px;width:100%}
 table.depenses thead{display:table-header-group}
 table.depenses tr{break-inside:avoid}
-.defile{overflow-x:auto}.defile table.depenses{min-width:720px}
+.defile{overflow-x:auto}
+@media screen{
+.defile{container-type:inline-size}
+@container (max-width:719px){
+.defile table.depenses,.defile table.depenses tbody,.defile table.depenses tr{display:block}
+.defile table.depenses thead{display:none}
+.defile table.depenses tr{border:1px solid #d3dfdc;border-radius:8px;padding:6px 10px;margin-bottom:8px}
+.defile table.depenses td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right;white-space:normal;overflow-wrap:anywhere}
+.defile table.depenses td::before{content:attr(data-titre);color:#4b6068;text-align:left;flex:none}
+}
+}
 /* Reçu de don */
 .recu-don{background:#fff;border:1px solid #93aaa6;padding:20px;max-width:720px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:14px;color:#10242c}
 .recu-don header{display:flex;gap:16px;align-items:center}

@@ -47,6 +47,18 @@ test("un bien acheté s'inscrit depuis une dépense payée qui n'est pas déjà 
   expect(screen.getByText("Bien inscrit sous le numéro INV-A-000009.")).toBeTruthy();
 });
 
+test("les biens cochés dans la liste restent cochés à l'ouverture des étiquettes", () => {
+  afficher(<Biens />, "secretaire");
+  fireEvent.click(screen.getByLabelText("Choisir INV-D-000002"));
+  cleanup();
+  afficher(<Etiquettes biens={null} />, "secretaire");
+  expect(screen.getByText("1 coché")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Tout décocher" }));
+  cleanup();
+  afficher(<Biens />, "secretaire");
+  expect((screen.getByLabelText("Choisir INV-D-000002") as HTMLInputElement).checked).toBe(false);
+});
+
 test("les autres rôles consultent seulement", () => {
   for (const role of ["directeur", "president", "tresorier", "comptable"] as const) {
     afficher(<Biens />, role);

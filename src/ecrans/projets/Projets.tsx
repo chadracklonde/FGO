@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { aller, Lien } from "../../composants/Route";
-import { controlerProjet, ETATS_PROJET, sommeImputee, totalPrevu, type EtatProjet, type Projet } from "../../domaine/projets";
+import { controlerProjet, etatDeDepart, ETATS_PROJET, sommeImputee, totalPrevu, type EtatProjet, type Projet } from "../../domaine/projets";
 import { aujourdhui } from "../../domaine/mois";
 import { formatUsd } from "../../domaine/montants";
 import { LIBELLES, peutTenirProjets, peutVoirFinances, peutVoirProjets, type Utilisateur } from "../../domaine/roles";
@@ -60,6 +60,7 @@ function Contenu({ projets }: { projets: Projet[] }) {
             <div className="card" key={p.id}>
               <div className="mt"><h3>{p.nom}</h3><span className={`tag ${CLASSES_PROJET[p.etat]}`}>{ETATS_PROJET[p.etat]}</span></div>
               <p className="note">{p.responsable}</p>
+              {p.etat === "prevu" && p.debut <= aujourdhui() && <div className="al info">Le début est passé. Le projet compte « En cours » quand son état change, par « Modifier le projet ».</div>}
               <div className="dl"><span>Budget prévu</span><span className="num">{formatUsd(prevu)}</span></div>
               {depense !== null && <div className="dl"><span>Dépensé</span><span className="num">{formatUsd(depense)}</span></div>}
               {depense !== null && depense > prevu && <div className="al warn">Les dépenses dépassent le budget prévu.</div>}
@@ -79,7 +80,7 @@ function Nouveau({ renoncer }: { renoncer: () => void }) {
   function creer() {
     const p = { nom: s.nom.trim(), objectif: s.objectif.trim(), responsable: s.responsable.trim(), debut: s.debut, fin: s.fin || null };
     if (message.refuser(controlerProjet(p))) return;
-    aller(`/projets/fiche?projet=${enregistrerProjet(u, { ...p, etat: "prevu", budget: [], bilan: "" })}`);
+    aller(`/projets/fiche?projet=${enregistrerProjet(u, { ...p, etat: etatDeDepart(p.debut, aujourdhui()), budget: [], bilan: "" })}`);
   }
   return (
     <div className="card">

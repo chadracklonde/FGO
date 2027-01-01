@@ -49,7 +49,7 @@ function Contenu({ archives }: { archives: Archive[] }) {
         ))}
         {liste.length > nombre && <button type="button" className="btn s" onClick={() => setNombre(nombre + PAR_PAGE)}>Afficher la suite ({liste.length - nombre})</button>}
       </div>
-      <p className="note">Les dossiers d'enfants et de familles ne sont pas classés ici.</p>
+      <p className="note">Les procès-verbaux signés restent au registre du conseil, avec leurs propres droits de lecture. Les dossiers d'enfants et de familles ne sont pas classés ici.</p>
     </>
   );
 }

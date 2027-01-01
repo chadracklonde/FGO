@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { NotesAssistance } from "../composants/Assistance";
+import { useAbsence } from "../composants/Absence";
 import { Coquille } from "../composants/Coquille";
 import { Lien } from "../composants/Route";
 import { effetDeLAnnulation, filtrerRecus, lireRecus, signataire, type FiltreRecus, type Recu } from "../domaine/annulations";
@@ -37,7 +38,8 @@ export function Versements({ recherche = "" }: { recherche?: string }) {
   const effetDe = (r: Recu) => { const m = membreDe(r); return m ? effetDeLAnnulation(d.etat(m), d.etat(m, [], [r.recuId]), moisDe(aujourdhui())) : ""; };
   const peutDemander = (x: Utilisateur, r: Recu) => peutDemanderAnnulation(x, r.v.pour ?? r.v.encaissePar);
   const demandable = (r: Recu) => (r.etat === "valable" || r.etat === "refus") && peutDemander(u, r);
-  const juger = (r: Recu, decider: () => void) => agir(u, (x) => peutApprouverAnnulation(x, r.demande!.demandeePar, r.demande!.pour), decider);
+  const absence = useAbsence();
+  const juger = (r: Recu, decider: () => void) => absence.manque() || agir(u, (x) => peutApprouverAnnulation(x, r.demande!.demandeePar, r.demande!.pour), decider);
 
   function approuver(r: Recu) {
     const m = membreDe(r);
@@ -63,7 +65,7 @@ export function Versements({ recherche = "" }: { recherche?: string }) {
       {approbateur && (
         <section className="card" style={{ border: "2px solid #b98900" }} aria-label="Annulations à approuver">
           <h2>Annulations à approuver ({attente.length})</h2>
-          {attente.length === 0 && <p>Aucune demande en attente.</p>}
+          {attente.length === 0 ? <p>Aucune demande en attente.</p> : absence.champ}
           {attente.map((r) => (
             <div className="col" style={{ gap: 6, borderTop: "1px solid #d3dfdc", paddingTop: 10 }} key={r.recuId}>
               <div className="dl"><span>Reçu</span><span className="num">{r.v.numero} · {formatDate(r.v.date)}</span></div>

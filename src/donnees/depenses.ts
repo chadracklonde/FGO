@@ -3,6 +3,7 @@ import type { CompteId } from "../domaine/comptes";
 import type { Depense, SaisieDepense, SaisiePaiement } from "../domaine/depenses";
 import { equivalentCents } from "../domaine/montants";
 import type { Utilisateur } from "../domaine/roles";
+import { peutEtreUnBien } from "../domaine/rubriques";
 import { prochainNumero } from "./appareil";
 import { auNom } from "./assistance";
 import { envoyerLot, nouvelId } from "./envoi";
@@ -59,7 +60,7 @@ export function payerDepense(u: Utilisateur, d: Depense, s: SaisiePaiement): voi
     (lot) => {
       poserPaiement(lot, u, d, s);
       // Le secrétaire administratif ne lit pas les dépenses : cette copie lui dit lesquelles peuvent entrer à l'inventaire.
-      if (!d.aide && d.rubrique !== "avance") lot.set(doc(db, "achats", d.id), { numero: d.numero, libelle: d.libelle, date: s.date, cents: equivalentCents(d.montant, d.devise, s.taux) });
+      if (peutEtreUnBien(d)) lot.set(doc(db, "achats", d.id), { numero: d.numero, libelle: d.libelle, date: s.date, cents: equivalentCents(d.montant, d.devise, s.taux) });
     },
   );
 }

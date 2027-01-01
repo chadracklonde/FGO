@@ -32,5 +32,9 @@ export const RUBRIQUES_DE_DEPART: Rubrique[] = (
 /** Remplies par un encaissement, un don, une avance ou une liste de paie. */
 export const RUBRIQUES_RESERVEES = ["adhesion", "cotisation", "remuneration", "avance", "don"];
 
+/** Rubriques qui ne paient jamais un bien durable : leurs dépenses ne sont pas proposées à l'inventaire. */
+const SANS_BIEN = ["remuneration", "avance", "impots_sociaux", "aide", "loyer", "transport", "communication", "frais_bancaires"];
+export const peutEtreUnBien = (d: { rubrique: string; aide?: boolean }): boolean => !d.aide && !SANS_BIEN.includes(d.rubrique);
+
 export const rubriquesASaisir = (rubriques: Rubrique[], sens: Sens): Rubrique[] =>
   rubriques.filter((r) => r.sens === sens && r.active && !RUBRIQUES_RESERVEES.includes(r.id));

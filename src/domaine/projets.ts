@@ -3,6 +3,8 @@ import { lireMontant } from "./montants";
 import type { Devise } from "./types";
 
 export type EtatProjet = "prevu" | "en_cours" | "termine";
+/** Un projet dont le début est arrivé naît en cours. Ensuite, son responsable tient l'état. */
+export const etatDeDepart = (debut: string, aujourdhui: string): EtatProjet => (debut <= aujourdhui ? "en_cours" : "prevu");
 export const ETATS_PROJET: Record<EtatProjet, string> = { prevu: "Prévu", en_cours: "En cours", termine: "Terminé" };
 
 export interface LigneDeProjet {

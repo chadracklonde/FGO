@@ -43,6 +43,10 @@ export function fractionnements<T extends Fraction>(depenses: T[], seuils: Seuil
   });
 }
 
+/** La suite à laquelle une dépense appartient, elle comprise ; `null` si rien ne fait penser à un fractionnement. */
+export const suiteDe = <T extends Fraction>(d: T, depenses: T[], seuils: Seuils): T[] | null =>
+  fractionnements([...depenses.filter((x) => x.id !== d.id), d], seuils).find((s) => s.some((x) => x.id === d.id)) ?? null;
+
 export type EtatDuControle = "a_verifier" | "verifie" | "observation";
 export const ETATS_DU_CONTROLE: Record<EtatDuControle, string> = { a_verifier: "À vérifier", verifie: "Vérifiée", observation: "Observation" };
 interface Cible {

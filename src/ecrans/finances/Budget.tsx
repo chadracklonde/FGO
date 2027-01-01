@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAbsence } from "../../composants/Absence";
 import { useAction } from "../../composants/action";
 import { Etapes } from "../../composants/Circuit";
 import { AVIS_DU_TRESORIER, budgetApprouve, comparerBudget, controlerAvisBudget, controlerBudget, ETATS_BUDGET, suivreBudget, type AvisDuTresorier, type EtatBudget } from "../../domaine/budget";
@@ -85,6 +86,7 @@ export function CircuitDuBudget({ f, annee }: { f: Finances; annee: number }) {
   const [texte, setTexte] = useState("");
   const [voir, setVoir] = useState(false);
   const { lancer, attente, avis: retour, refuser, effacer } = useAction();
+  const absence = useAbsence();
   const secours = u.role === "superadmin";
   const direction = (x: Utilisateur): Qualite | null => (x.role === "directeur" ? "directeur" : x.role === "secretaire_general" ? "absence" : null);
   const presidence = (x: Utilisateur) => ((transmission?.pour ?? transmission?.par) === x.uid ? null : qualiteDePresidence(x, "budgets", 0, f.delegations, aujourdhui()));
@@ -126,7 +128,7 @@ export function CircuitDuBudget({ f, annee }: { f: Finances; annee: number }) {
         {decision?.motif && <div className="al warn">Motif : {decision.motif}</div>}
       </div>
       {etat === "a_transmettre" && (secours || direction(u)) && (
-        <div className="card"><h3>Transmission</h3><button type="button" className="btn" disabled={desactive} onClick={() => faire((x) => !!direction(x), () => transmettreBudget(u, budget!, direction(auNom(u))!), "Budget transmis au Trésorier général.")}>Transmettre au Trésorier général</button></div>
+        <div className="card"><h3>Transmission</h3>{absence.champ}<button type="button" className="btn" disabled={desactive} onClick={() => absence.manque() || faire((x) => !!direction(x), () => transmettreBudget(u, budget!, direction(auNom(u))!), "Budget transmis au Trésorier général.")}>Transmettre au Trésorier général</button></div>
       )}
       {etat === "au_tresorier" && (secours || u.role === "tresorier") && (
         <div className="card">

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAbsence } from "./Absence";
 import { actionPermise, controlerMotif, SEUILS_DE_DEPART, lireSeuils, tauxEcarte, titreDuCircuit, type ActionPermise, type Avis, type DecisionDuCircuit, type Delegation, type Seuils } from "../domaine/circuit";
 import { aujourdhui, formatDate } from "../domaine/mois";
 import { formatCdf, formatMontant, formatUsd } from "../domaine/montants";
@@ -74,6 +75,7 @@ export function ActionsDuCircuit(d: DemandeEnCircuit) {
   };
   const secours = u.role === "superadmin";
   const a = (secours ? (enCours && permise(enCours.pour)) ?? { action: !d.avis && d.haut ? ("avis" as const) : ("decision" as const), qualite: "directeur" as const, peutTransmettre: !d.avis && !d.haut && !d.seul } : permise(u));
+  const absence = useAbsence(!!a && a.qualite === "absence");
   if (d.decision) return null;
   if (!secours && d.auteurs.includes(u.uid)) return <div className="al warn">Vous avez saisi cette demande : une autre personne l'approuve.</div>;
   if (secours && d.concerne?.(u)) return <div className="al warn">Cette demande vous concerne : une autre personne l'approuve.</div>;
@@ -86,6 +88,7 @@ export function ActionsDuCircuit(d: DemandeEnCircuit) {
     const motifs = [...controlerMotif(oui, texte), ...(geste === "approuver" ? d.verifier?.() ?? [] : [])];
     if (motifs.length) return setErreur(motifs.join(" "));
     setErreur("");
+    if (absence.manque()) return;
     const peut = (x: Utilisateur) => { const p = permise(x); return !!p && (avis ? p.action === "avis" || p.peutTransmettre : p.action === "decision"); };
     agir(u, peut, () => {
       const p = permise(auNom(u))!;
@@ -99,7 +102,7 @@ export function ActionsDuCircuit(d: DemandeEnCircuit) {
   return (
     <div className="col" style={{ gap: 8 }}>
       <b>{titre}</b>
-      {a.qualite === "absence" && <p className="note">Vous agissez en l'absence du Directeur exécutif.</p>}
+      {absence.champ}
       {d.concerne?.(u) && <div className="al warn">Cette demande vous concerne : transmettez-la au Président.</div>}
       <label className="f">{avis ? "Commentaire, obligatoire si l'avis est défavorable" : "Motif, obligatoire pour un rejet"}<input maxLength={300} value={texte} onChange={(e) => { setTexte(e.target.value); setErreur(""); }} /></label>
       {erreur && <div className="al bad" role="alert">{erreur}</div>}
@@ -112,12 +115,12 @@ export function ActionsDuCircuit(d: DemandeEnCircuit) {
   );
 }
 
-/** Étapes d'une demande, de la saisie au paiement. */
-export function EtapesDuCircuit({ haut, avis, decision, derniere }: Pick<DemandeEnCircuit, "haut" | "avis" | "decision"> & { derniere?: { nom: string; fait: boolean } }) {
+/** Étapes d'une demande, de la saisie au paiement. `piece` : la saisie exige un justificatif. */
+export function EtapesDuCircuit({ piece = false, haut, avis, decision, derniere }: Pick<DemandeEnCircuit, "haut" | "avis" | "decision"> & { piece?: boolean; derniere?: { nom: string; fait: boolean } }) {
   const president = haut || !!avis;
   const decidee = decision ? `${decision.approuve ? "donnée" : "refusée"} par ${titreDuCircuit(decision)}` : "attendue";
   const etapes: [nom: string, texte: string, fait: boolean][] = [
-    ["Saisie, avec la pièce", "faite", true],
+    [piece ? "Saisie, avec la pièce" : "Saisie", "faite", true],
     ...(president
       ? [["Avis du Directeur exécutif", avis ? (avis.favorable ? "favorable" : "défavorable") : "attendu", !!avis], ["Approbation préalable du Président", decidee, !!decision?.approuve]] as [string, string, boolean][]
       : [["Approbation du Directeur exécutif", decidee, !!decision?.approuve]] as [string, string, boolean][]),

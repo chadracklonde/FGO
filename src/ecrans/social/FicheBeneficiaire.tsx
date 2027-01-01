@@ -8,7 +8,7 @@ import { etatAide, ETATS_AIDE, NATURES, numeroDeBeneficiaire, SITUATIONS, type B
 import { useListe } from "../../donnees/administration";
 import { reduireSouche } from "../../donnees/images";
 import { useMagasin } from "../../donnees/magasin";
-import { ajouterSuivi, enregistrerBeneficiaire, remettreAide } from "../../donnees/social";
+import { ajouterSuivi, enregistrerBeneficiaire, joindrePieceDAide, remettreAide } from "../../donnees/social";
 import { BoutonPhoto } from "../finances/commun";
 import { Ligne, useChamps, useMessage } from "../modules/commun";
 import { CadreSocial, type Social } from "./commun";
@@ -61,6 +61,8 @@ function Contenu({ b, d }: { b: Beneficiaire; d: Social }) {
               <div className="ligne8" key={a.id}>
                 <div className="mt"><b>{NATURES[a.nature]}</b><span className="num">{formatMontant(a.montant, a.devise)}</span></div>
                 <div className="mt"><span className="note">{[formatDate(a.remiseLe ?? a.date), a.detail, a.enDon && "don en nature"].filter(Boolean).join(", ")}</span><span className={`tag ${CLASSES[etat]}`}>{ETATS_AIDE[etat]}</span></div>
+                {!a.enDon && <VoirImage collection="pieces_aides" id={a.id} texte="Voir le justificatif" nom={`Justificatif, ${NATURES[a.nature]}`} />}
+                {etat === "a_demander" && <BoutonPhoto texte="Joindre le justificatif" reduire={reduireSouche} choisie={(image) => { joindrePieceDAide(u, a, image); message.ok("Justificatif joint. Le comptable le retrouve en demandant la dépense."); }} />}
                 {etat === "a_remettre" && <BoutonPhoto texte="Photographier la décharge signée" reduire={reduireSouche} choisie={(image) => { remettreAide(u, a, aujourdhui(), image); message.ok("Aide remise, décharge jointe."); }} />}
                 {etat === "remise" && <VoirImage collection="decharges" id={a.id} texte="Voir la décharge" nom={`Décharge, ${NATURES[a.nature]}`} />}
               </div>

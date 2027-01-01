@@ -4,6 +4,7 @@ import { VoirImage } from "../../composants/Image";
 import { partager } from "../../composants/partage";
 import { Lien } from "../../composants/Route";
 import { numeroDeDon, type Don } from "../../domaine/dons";
+import { etatDemande } from "../../domaine/operations";
 import { numeroDeBien } from "../../domaine/inventaire";
 import { useMagasin } from "../../donnees/magasin";
 import { useInventaire } from "../../donnees/suivi";
@@ -29,6 +30,7 @@ function Contenu({ d, x }: { d: DonneesDesDons; x: Don }) {
   const bien = inventaire?.biens.find((b) => b.id === x.id);
   const detail = { ...(bien ? { bien: numeroDeBien(bien) } : {}), ...(x.projetId ? { projet: d.nomDuProjet(x) } : {}) };
   const annule = d.annules.has(x.id);
+  const enAttente = etatDemande(d.f.demandes_finances.find((y) => y.id === x.id), d.f.decisions_finances.find((y) => y.id === x.id)) === "demande";
   const envoyer = () => void partager(`Reçu ${numeroDeDon(x)}`, texteDuRecuDeDon(x, detail, association)).then(
     (r) => setMessage(r === "copie" ? "Texte du reçu copié. Collez-le dans votre message." : ""), () => setMessage("Le partage n'a pas pu s'ouvrir."));
   return (
@@ -44,6 +46,7 @@ function Contenu({ d, x }: { d: DonneesDesDons; x: Don }) {
         {x.piece && <VoirImage collection="pieces_dons" id={x.id} texte="Voir la pièce jointe" nom="Pièce jointe au don" />}
         <NotesAssistance objet={`dons/${x.id}`} dans={d.f.assistances} />
         <DemanderAnnulation f={d.f} cible="dons" id={x.id} resume={numeroDeDon(x)} />
+        {enAttente && <p>Cette annulation s'approuve dans <Lien a="/finances/approbations">Finances, À approuver</Lien>.</p>}
       </div>
       <div ref={ref}><RecuDeDon don={x} detail={detail} association={association} /></div>
       <p className="note">Le reçu porte le nom de la personne qui enregistre, sans signature ni sceau. Le code QR ouvre une page qui ne nomme pas le donateur.</p>

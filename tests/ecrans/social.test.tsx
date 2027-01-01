@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const faux = vi.hoisted(() => ({
-  listes: {} as Record<string, unknown[]>, lues: [] as string[], enregistrerBeneficiaire: vi.fn(), ajouterSuivi: vi.fn(), enregistrerAssociationFeminine: vi.fn(), enregistrerAide: vi.fn(), remettreAide: vi.fn(),
+  listes: {} as Record<string, unknown[]>, lues: [] as string[], enregistrerBeneficiaire: vi.fn(), ajouterSuivi: vi.fn(), enregistrerAssociationFeminine: vi.fn(), enregistrerAide: vi.fn(), remettreAide: vi.fn(), joindrePieceDAide: vi.fn(),
   enregistrerActiviteSociale: vi.fn(), validerActiviteSociale: vi.fn(), ouvrirDossier: vi.fn(), noterOuverture: vi.fn(), ajouterNoteSensible: vi.fn(), cloreDossier: vi.fn(), publierStatistiques: vi.fn(), transmettreRapport: vi.fn(), recevoirRapport: vi.fn(), telecharger: vi.fn(),
 }));
 vi.mock("../../src/donnees/social", () => faux);
@@ -124,7 +124,27 @@ test("une aide annonce son circuit, et un don en nature ne crée aucune dépense
   fireEvent.click(screen.getByLabelText(/^Tirée d'un don en nature/));
   expect(screen.getByText(/elle sort du stock, sans dépense/)).toBeTruthy();
   clic("Enregistrer l'aide");
-  expect(faux.enregistrerAide).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ beneficiaireId: "b1", numero: "A-000001", montant: 30100, enDon: true }));
+  expect(faux.enregistrerAide).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ beneficiaireId: "b1", numero: "A-000001", montant: 30100, enDon: true }), null);
+});
+
+test("la chargée genre joint le justificatif de l'aide, à la demande ou ensuite", async () => {
+  const photo = { target: { files: [new File(["x"], "f.png", { type: "image/png" })] } };
+  const vue = afficher(<SaisieAide beneficiaire="b1" />, "chargee_genre");
+  ecrire("Valeur", "40");
+  fireEvent.change(screen.getByLabelText("Photographier le justificatif", { selector: "input" }), photo);
+  expect(await screen.findByAltText("Justificatif de l'aide")).toBeTruthy();
+  clic("Enregistrer l'aide");
+  expect(faux.enregistrerAide.mock.calls[0]!.slice(1)).toEqual([expect.objectContaining({ montant: 4000, enDon: false }), expect.stringMatching(/^data:image/)]);
+  vue.unmount();
+  faux.listes.aides = [aide()];
+  const fiche = afficher(<FicheBeneficiaire id="b1" />, "chargee_genre");
+  fireEvent.change(screen.getByLabelText("Joindre le justificatif", { selector: "input" }), photo);
+  await waitFor(() => expect(faux.joindrePieceDAide).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: "d1" }), expect.any(String)));
+  fiche.unmount();
+  faux.listes.depenses = [{ id: "d1" }];
+  afficher(<FicheBeneficiaire id="b1" />, "chargee_genre");
+  expect(screen.queryByLabelText("Joindre le justificatif")).toBeNull();
+  expect(screen.getByRole("button", { name: "Voir le justificatif" })).toBeTruthy();
 });
 
 test("une aide se remet seulement après l'approbation de sa dépense", async () => {

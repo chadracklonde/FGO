@@ -18,7 +18,7 @@ const faux = vi.hoisted(() => ({
   donnees: null as unknown, enregistrerRecette: vi.fn(), enregistrerMouvement: vi.fn(), demanderAnnulationFinance: vi.fn(), deciderAnnulationFinance: vi.fn(),
   saisirDepense: vi.fn(), decider: vi.fn(), donnerAvis: vi.fn(), payerDepense: vi.fn(), ajouterPiece: vi.fn(), lirePiece: vi.fn(),
   initialiserRubriques: vi.fn(), enregistrerRubrique: vi.fn(), reglerCompte: vi.fn(), enregistrerComptage: vi.fn(), cloturer: vi.fn(), enregistrerBudget: vi.fn(),
-  telecharger: vi.fn(), imprimer: vi.fn(), liste: [] as unknown[],
+  telecharger: vi.fn(), imprimer: vi.fn(), liste: [] as unknown[], aides: [] as unknown[], lirePieceDAide: vi.fn(),
 }));
 vi.mock("../../src/donnees/suivi", () => ({ useFinances: (actif: boolean) => (actif ? faux.donnees : null), useAgents: () => null }));
 vi.mock("../../src/donnees/operations", () => faux);
@@ -26,14 +26,15 @@ vi.mock("../../src/donnees/circuit", () => faux);
 vi.mock("../../src/donnees/reglages", () => ({ useParametre: (_: string, lire: (x: unknown) => unknown) => lire({}), enregistrerParametre: vi.fn() }));
 vi.mock("../../src/donnees/depenses", () => faux);
 vi.mock("../../src/donnees/finances", () => faux);
-vi.mock("../../src/donnees/administration", () => ({ useListe: (nom: string) => ({ liste: nom === "projets" || nom === "aides" ? [] : faux.liste, erreur: false }) }));
+vi.mock("../../src/donnees/social", () => faux);
+vi.mock("../../src/donnees/administration", () => ({ useListe: (nom: string) => ({ liste: nom === "aides" ? faux.aides : nom === "projets" ? [] : faux.liste, erreur: false }) }));
 vi.mock("../../src/composants/partage", () => faux);
 vi.mock("../../src/impressions/imprimer", () => faux);
 vi.mock("../../src/donnees/images", () => ({ reduireSouche: async () => "data:image/webp;base64,AA" }));
 
 const jour = aujourdhui();
 const annee = Number(jour.slice(0, 4));
-beforeEach(() => { Object.values(faux).forEach((f) => typeof f === "function" && (f as ReturnType<typeof vi.fn>).mockReset()); faux.liste = []; faux.donnees = finances(); faux.lirePiece.mockResolvedValue("data:image/webp;base64,AA"); });
+beforeEach(() => { Object.values(faux).forEach((f) => typeof f === "function" && (f as ReturnType<typeof vi.fn>).mockReset()); faux.liste = []; faux.aides = []; faux.donnees = finances(); faux.lirePiece.mockResolvedValue("data:image/webp;base64,AA"); });
 afterEach(cleanup);
 
 const poser = (f: F) => { faux.donnees = f; };
@@ -115,6 +116,41 @@ test("dépense : ce qui manque est nommé, la photo comprise ; le solde dépass�
   expect(screen.getByRole("status").textContent).toContain("Elle ne peut pas être payée avant approbation");
 });
 
+test("aide : rubrique et justificatif de la chargée genre repris dans la demande", async () => {
+  faux.aides = [{ id: "a1", beneficiaireId: "b1", numero: "M-000001", date: jour, nature: "soins", detail: "", montant: 4000, devise: "USD", projetId: null, enDon: false, remiseLe: null, par: "g", parNom: "Genre", le: 1 }];
+  faux.lirePieceDAide.mockResolvedValue("data:image/webp;base64,BB");
+  afficher(<SaisieDepense reprise={null} />, "comptable");
+  await userEvent.selectOptions(screen.getByLabelText("Aide à un bénéficiaire"), "a1");
+  expect((screen.getByLabelText("Rubrique") as HTMLSelectElement).value).toBe("aide");
+  expect((screen.getByLabelText("Payé à") as HTMLInputElement).value).toBe("Bénéficiaire BEN-M-000001");
+  expect((await screen.findByAltText("Justificatif") as HTMLImageElement).src).toContain("BB");
+  await remplir(/^Taux/, "2800");
+  await userEvent.click(screen.getByLabelText(/Je confirme ce taux/));
+  await cliquer("Envoyer à l'approbation");
+  expect(faux.saisirDepense.mock.calls[0]!.slice(2)).toEqual(["data:image/webp;base64,BB", { aide: "a1" }]);
+});
+
+test("fractionnement : signalé à la saisie, sans bloquer, et à l'approbation", async () => {
+  poser(finances({ depenses: [depense({ date: jour, montant: 20000, devise: "USD", cents: 20000 })] }));
+  afficher(<SaisieDepense reprise={null} />, "comptable");
+  await remplir("Payé à", "papeterie exemple");
+  await remplir(/^Taux/, "2800");
+  await remplir(/^Montant/, "100");
+  expect(screen.queryByText(/Fractionnement possible/)).toBeNull();
+  await remplir(/^Montant/, "150");
+  expect(screen.getByText(/Fractionnement possible/).parentElement!.textContent).toContain("le total atteint 350,00 $");
+  cleanup();
+  poser(finances({ depenses: [depense({ date: jour, cents: 20000 }), depense({ id: "d2", libelle: "Encre", date: jour, cents: 15000 })] }));
+  afficher(<AApprouver />, "directeur");
+  expect(screen.getAllByText(/Fractionnement possible/)).toHaveLength(2);
+});
+
+test("sans rubrique, l'écran dit où les créer", () => {
+  poser({ ...finances(), rubriques: [] });
+  afficher(<SaisieDepense reprise={null} />, "comptable");
+  expect(within(screen.getByText(/Aucune rubrique de dépense/)).getByRole("link", { name: "Caisses" }).getAttribute("href")).toBe("/finances/caisses");
+});
+
 test("approbation : ni par le comptable, ni par la personne qui a saisi ; le rejet demande un motif", async () => {
   poser(finances({ depenses: [depense(), depense({ id: "d2", numero: "D-A-000002", libelle: "Encre", saisiPar: "u1" })] }));
   afficher(<AApprouver />, "comptable");
@@ -129,6 +165,23 @@ test("approbation : ni par le comptable, ni par la personne qui a saisi ; le rej
   await remplir(/^Motif/, "Facture illisible");
   await cliquer("Rejeter");
   expect(faux.decider.mock.calls[0]!.slice(2, 4)).toEqual([false, "Facture illisible"]);
+});
+
+test("le secrétaire général déclare l'absence du Directeur avant d'approuver à sa place ; pas le Directeur", async () => {
+  poser(finances({ depenses: [depense()], demandes_finances: [{ id: "e1", cible: "ecritures", motif: "Erreur", demandeePar: "u9", demandeeParNom: "Comptable Démo", le: 1, rang: 1 }], ecritures: [ecriture()] } as never));
+  afficher(<AApprouver />, "directeur");
+  expect(screen.queryByLabelText("Le Directeur exécutif est absent")).toBeNull();
+  cleanup();
+  afficher(<AApprouver />, "secretaire_general");
+  await cliquer("Approuver");
+  await cliquer("Approuver l'annulation");
+  expect(faux.decider).not.toHaveBeenCalled();
+  expect(faux.deciderAnnulationFinance).not.toHaveBeenCalled();
+  for (const c of screen.getAllByLabelText("Le Directeur exécutif est absent")) await userEvent.click(c);
+  await cliquer("Approuver");
+  await cliquer("Approuver l'annulation");
+  expect(faux.decider.mock.calls[0]!.at(-1)).toMatchObject({ qualite: "absence" });
+  expect(faux.deciderAnnulationFinance).toHaveBeenCalledTimes(1);
 });
 
 test("au-dessus du seuil : avis du Directeur, puis approbation du Président ; rien à payer entre les deux", async () => {

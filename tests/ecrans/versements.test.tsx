@@ -57,6 +57,10 @@ test("la décision revient au directeur ou au secrétaire général, pas à l'au
   cleanup();
   ouvrir("secretaire_general", { annulations: [demande] });
   await cliquer("Refuser");
+  expect(faux.refuserAnnulation).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert").textContent).toContain("Cochez « Le Directeur exécutif est absent »");
+  await userEvent.click(screen.getByLabelText("Le Directeur exécutif est absent"));
+  await cliquer("Refuser");
   expect(faux.refuserAnnulation.mock.calls[0]!.slice(1)).toEqual([v, demande]);
   expect(screen.getByRole("status").textContent).toContain("reste valable");
 });

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { NotesAssistance } from "../composants/Assistance";
+import { useAbsence } from "../composants/Absence";
 import { Coquille } from "../composants/Coquille";
 import { Lien } from "../composants/Route";
 import { signataire } from "../domaine/annulations";
@@ -65,6 +66,7 @@ function Detail({ s, membre, suivre }: { s: Souche; membre: string; suivre: (eta
   const m = d.membres.find((x) => x.id === s.membreId);
   const carnet: Carnet = { recuId: s.recuId, numeroCarnet: s.numeroCarnet, par: s.par, photo: s.etat !== "souche_manquante" };
   const permis = (x: Utilisateur) => peutVerifier(x, s.par, s.pour);
+  const absence = useAbsence();
   // Une image absente de l'appareil est redemandée au retour du réseau.
   const [image, setImage] = useState<string | null | undefined>(undefined);
   const aPhoto = carnet.photo;
@@ -93,11 +95,11 @@ function Detail({ s, membre, suivre }: { s: Souche; membre: string; suivre: (eta
       {aPhoto && image === undefined && <p className="note">Ouverture de la photo…</p>}
       {aPhoto && image === null && <div className="al warn">La photo n'est pas sur cet appareil. Connectez-vous à internet pour la voir.</div>}
       {s.etat === "a_verifier" && image && peutVerifier(u, s.par, s.pour) && (
-        <Comparer
+        <>{absence.champ}<Comparer
           s={s}
-          verifier={() => agir(u, permis, () => { verifierRecu(u, carnet); suivre("verifie"); })}
-          signaler={(lu) => agir(u, permis, () => { signalerEcart(u, carnet, lu); suivre("ecart"); })}
-        />
+          verifier={() => absence.manque() || agir(u, permis, () => { verifierRecu(u, carnet); suivre("verifie"); })}
+          signaler={(lu) => absence.manque() || agir(u, permis, () => { signalerEcart(u, carnet, lu); suivre("ecart"); })}
+        /></>
       )}
       {s.etat === "verifie" && <div className="al ok">Vérifié {signataire(d.verifications.find((v) => v.recuId === s.recuId))}.</div>}
       {s.etat === "ecart" && <div className="al bad">Écart signalé au comptable {signataire(d.ecarts.find((v) => v.recuId === s.recuId))}. La correction passe par une annulation.</div>}
@@ -107,7 +109,7 @@ function Detail({ s, membre, suivre }: { s: Souche; membre: string; suivre: (eta
   );
 }
 
-function Comparer({ s, verifier, signaler }: { s: Souche; verifier: () => void; signaler: (montantLu: number | null) => void }) {
+function Comparer({ s, verifier, signaler }: { s: Souche; verifier: () => unknown; signaler: (montantLu: number | null) => unknown }) {
   const [lu, setLu] = useState("");
   const [alerte, setAlerte] = useState<"" | "vide" | "ecart">("");
 

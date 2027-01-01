@@ -6,7 +6,7 @@ import { formatUsd } from "../domaine/montants";
 export const TableDesDepenses = ({ r }: { r: ListeDeDepenses }) => (
   <table className="t depenses">
     <thead><tr>{COLONNES.map((c) => <th key={c}>{c}</th>)}</tr></thead>
-    <tbody>{r.lignes.map((l, i) => <tr key={i}>{cellules(l).map((c, j) => <td key={j} className={j > 2 && j < 6 ? "num" : ""}>{c}</td>)}</tr>)}</tbody>
+    <tbody>{r.lignes.map((l, i) => <tr key={i}>{cellules(l).map((c, j) => <td key={j} data-titre={COLONNES[j]} className={j > 2 && j < 6 ? "num" : ""}>{c}</td>)}</tr>)}</tbody>
   </table>
 );
 
@@ -16,7 +16,7 @@ export const Reversements = ({ r }: { r: ListeDeDepenses }) => !!r.reversements?
     <div className="defile">
       <table className="t depenses">
         <thead><tr>{COLONNES_REVERSEMENT.map((c) => <th key={c}>{c}</th>)}</tr></thead>
-        <tbody>{r.reversements.map((l, i) => <tr key={i}>{cellulesDuReversement(l).map((c, j) => <td key={j} className={j === 2 || j === 3 ? "num" : ""}>{c}</td>)}</tr>)}</tbody>
+        <tbody>{r.reversements.map((l, i) => <tr key={i}>{cellulesDuReversement(l).map((c, j) => <td key={j} data-titre={COLONNES_REVERSEMENT[j]} className={j === 2 || j === 3 ? "num" : ""}>{c}</td>)}</tr>)}</tbody>
       </table>
     </div>
     <p className="note">{NOTE_REVERSEMENT}</p>

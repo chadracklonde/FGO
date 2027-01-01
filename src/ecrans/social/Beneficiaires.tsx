@@ -23,6 +23,7 @@ function Contenu({ d }: { d: Social }) {
     <>
       {annees.length > 1 && <label className="f">Année<select value={annee} onChange={(e) => setAnnee(Number(e.target.value))}>{annees.map((a) => <option key={a}>{a}</option>)}</select></label>}
       {t ? <Chiffres liste={[["Personnes suivies", t.personnes], ["Associations féminines", t.associations], ["Enfants et familles suivis", t.enfants + t.familles], [`Aides remises en ${annee}`, t.aides]]} /> : <div className="card">Aucun chiffre pour {annee}.</div>}
+      {t && <p className="note">Une aide compte quand sa décharge signée est jointe à la fiche.</p>}
       {!peutVoirBeneficiaires(u) ? (
         <div className="card">
           {t && <><Ligne nom={`Femmes accompagnées en ${annee}`}>{t.femmesAccompagnees}</Ligne><Ligne nom={`Femmes formées en ${annee}`}>{t.femmesFormees}</Ligne><Ligne nom={`Hommes formés en ${annee}`}>{t.hommesFormes}</Ligne><Ligne nom={`Dossiers de protection ouverts en ${annee}`}>{t.dossiersOuverts}</Ligne><p className="note">Chiffres du {leJour((t as { le?: number }).le ?? Date.now())}.</p></>}

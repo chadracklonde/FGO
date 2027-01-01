@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { peutEtreUnBien } from "../../src/domaine/rubriques";
 import { controlerDepense, controlerPaiement, decouvert, etatDepense, type SaisieDepense } from "../../src/domaine/depenses";
 
 const s = (o: Partial<SaisieDepense> = {}): SaisieDepense => ({
@@ -38,4 +39,10 @@ test("contrôle d'un paiement", () => {
 test("un découvert se signale", () => {
   expect(decouvert(100, 100)).toBe(false);
   expect(decouvert(100, 101)).toBe(true);
+});
+
+test("l'inventaire ne propose que des dépenses qui peuvent payer un bien", () => {
+  expect(["fournitures", "activite", "autre_depense", "rubrique_creee"].every((rubrique) => peutEtreUnBien({ rubrique }))).toBe(true);
+  expect(["loyer", "transport", "communication", "frais_bancaires", "impots_sociaux", "avance", "aide"].some((rubrique) => peutEtreUnBien({ rubrique }))).toBe(false);
+  expect(peutEtreUnBien({ rubrique: "autre_depense", aide: true })).toBe(false);
 });

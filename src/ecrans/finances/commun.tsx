@@ -1,9 +1,12 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { texteDesSeuils, useSeuils } from "../../composants/Circuit";
 import { Coquille } from "../../composants/Coquille";
 import { deviseDuCompte, estSpecial, nomDuCompte, type CompteId } from "../../domaine/comptes";
 import { sommesBloquees } from "../../domaine/comptes-speciaux";
-import { etatDepense } from "../../domaine/depenses";
+import { suiteDe } from "../../domaine/controle";
+import { etatDepense, type Depense } from "../../domaine/depenses";
 import { soldes } from "../../domaine/livre";
+import { formatDate } from "../../domaine/mois";
 import { ecartDeTaux, equivalentCents, formatCdf, formatMontant, formatUsd } from "../../domaine/montants";
 import { etatDemande, type Cible } from "../../domaine/operations";
 import { peutSaisirFinances, peutVoirFinances, type Utilisateur } from "../../domaine/roles";
@@ -38,6 +41,19 @@ export const depensesEtats = (f: Finances) => {
     .map((d) => ({ d, avis: avis.get(d.id), decision: decisions.get(d.id), etat: etatDepense(d, avis.get(d.id), decisions.get(d.id), payees.has(d.id), f.annulees.has(d.id)) }))
     .sort((a, b) => b.d.date.localeCompare(a.d.date) || b.d.numero.localeCompare(a.d.numero));
 };
+
+/** Plusieurs petites dépenses proches qui, ensemble, dépassent le seuil. L'avertissement ne bloque rien. */
+export function Fractionnement({ f, d }: { f: Finances; d: Pick<Depense, "id" | "rubrique" | "libelle" | "beneficiaire" | "date" | "cents"> }) {
+  const seuils = useSeuils();
+  const suite = suiteDe(d, depensesEtats(f).filter((x) => x.etat !== "annulee" && x.etat !== "rejetee").map((x) => x.d as typeof d), seuils);
+  if (!suite) return null;
+  const autres = suite.filter((x) => x.id !== d.id);
+  return (
+    <div className="al warn" role="status">
+      <b>Fractionnement possible.</b> Avec {autres.map((x) => `${x.libelle} (${formatUsd(x.cents)}, ${formatDate(x.date)})`).join(", ")}, le total atteint {formatUsd(suite.reduce((t, x) => t + x.cents, 0))} en sept jours, au-dessus du seuil de {texteDesSeuils(seuils)}. S'il s'agit du même achat, une seule demande passe par le Président. Le Trésorier général voit aussi ce signalement.
+    </div>
+  );
+}
 
 export const lireNombre = (texte: string): number => Number(texte.replace(/\s/g, "").replace(",", ".")) || 0;
 

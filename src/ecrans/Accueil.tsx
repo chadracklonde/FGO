@@ -3,12 +3,19 @@ import { Lien } from "../composants/Route";
 import { carteAProposer } from "../domaine/carte";
 import { statutDeCotisation } from "../domaine/cotisant";
 import { aujourdhui, formatInstant, moisDe } from "../domaine/mois";
+import { etatDemande } from "../domaine/operations";
 import { modulesDuRole, peutApprouverAnnulation, peutEditerFiches, peutEncaisser, peutValiderCarte, peutVoirMembres } from "../domaine/roles";
+import { useListe } from "../donnees/administration";
 import { useMagasin } from "../donnees/magasin";
 
 function useTaches(): { nom: string; n: number }[] {
   const d = useMagasin();
   const u = d.utilisateur;
+  // Dons, recettes, dépenses et mouvements : leur annulation s'approuve dans Finances.
+  const approuve = peutValiderCarte(u);
+  const { liste: demandes = [] } = useListe<NonNullable<Parameters<typeof etatDemande>[0]> & { id: string; demandeePar: string; pour?: string }>(approuve ? "demandes_finances" : null);
+  const { liste: decisions = [] } = useListe<NonNullable<Parameters<typeof etatDemande>[1]> & { id: string }>(approuve ? "decisions_finances" : null);
+  const enFinances = demandes.filter((x) => etatDemande(x, decisions.find((y) => y.id === x.id)) === "demande" && peutApprouverAnnulation(u, x.demandeePar, x.pour)).length;
   const refusees = new Map(d.refus_annulations.map((r) => [r.recuId, r.rang]));
   const taches: { nom: string; n: number }[] = [];
   const verifies = new Set(d.verifications.map((v) => v.recuId));
@@ -26,7 +33,7 @@ function useTaches(): { nom: string; n: number }[] {
     const valides = new Set(d.validations_cartes.map((v) => v.code));
     taches.push({ nom: "Reçus à vérifier", n: carnets.filter((c) => c.photo && (u.role === "superadmin" || c.par !== u.uid) && !verifies.has(c.recuId) && !ecarts.has(c.recuId)).length });
     taches.push({ nom: "Cartes à valider", n: d.cartes_membres.filter((c) => c.active && !valides.has(c.code)).length });
-    taches.push({ nom: "Annulations à approuver", n: d.annulations.filter((a) => !d.annules.has(a.recuId) && refusees.get(a.recuId) !== a.rang && peutApprouverAnnulation(u, a.demandeePar, a.pour)).length });
+    taches.push({ nom: "Annulations à approuver", n: enFinances + d.annulations.filter((a) => !d.annules.has(a.recuId) && refusees.get(a.recuId) !== a.rang && peutApprouverAnnulation(u, a.demandeePar, a.pour)).length });
   }
   if (peutEditerFiches(u)) {
     taches.push({ nom: "Fiches incomplètes", n: d.membres.filter((m) => m.type === "personne" && m.statut === "actif" && (!m.dateNaissance || !m.prenom || !m.declarationLe)).length });

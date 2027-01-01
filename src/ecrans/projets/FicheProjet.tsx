@@ -180,7 +180,7 @@ function Activites({ p, liste, validations }: { p: Projet; liste: Activite[]; va
               <p className="note">{[formatDate(a.date), a.lieu, a.parNom].filter(Boolean).join(", ")}</p>
               {a.compteRendu && <p>{a.compteRendu}</p>}
               {etat !== "a_valider" && <SuiteDeValidation v={v} />}
-              {etat === "a_valider" && <Valider permis={(x) => x.role === "directeur" || x.role === "secretaire_general"} auteurs={[a.par]} objet={a.titre} decider={(oui, motif) => { validerActivite(u, a, oui, motif, auNom(u).role === "directeur" ? "directeur" : "absence"); message.ok(oui ? "Activité validée." : "Activité renvoyée."); }} />}
+              {etat === "a_valider" && <Valider remplacable permis={(x) => x.role === "directeur" || x.role === "secretaire_general"} auteurs={[a.par]} objet={a.titre} decider={(oui, motif) => { validerActivite(u, a, oui, motif, auNom(u).role === "directeur" ? "directeur" : "absence"); message.ok(oui ? "Activité validée." : "Activité renvoyée."); }} />}
               {etat === "renvoyee" && tient && <button type="button" className="btn s" aria-label={`Corriger : ${a.titre}`} onClick={() => setReprise(a)}>Corriger</button>}
             </div>
           );

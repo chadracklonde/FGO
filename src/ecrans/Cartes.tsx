@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { NotesAssistance } from "../composants/Assistance";
 import { usePhoto } from "../composants/photo";
+import { useAbsence } from "../composants/Absence";
 import { Coquille } from "../composants/Coquille";
 import { Lien } from "../composants/Route";
 import { titreDe } from "../domaine/association";
@@ -46,6 +47,7 @@ export function Cartes({ membreId = null }: { membreId?: string | null }) {
   const u = d.utilisateur;
   const validables = filtre === "avalider" && peutValiderCarte(u) ? lignes.filter((l) => d.etat(l.m).adhesion.soldee) : [];
   const aValider = validables.filter((l) => coches.has(l.c.code));
+  const absence = useAbsence();
   const sansCarte = actifs.filter((m) => !d.carteActive(m)).map((m) => ({ m, e: d.etat(m) }));
 
   function validerCochees() {
@@ -78,7 +80,8 @@ export function Cartes({ membreId = null }: { membreId?: string | null }) {
             ) : ligne; })}
             {validables.length > 1 && (
               <>
-                <button type="button" className="btn" disabled={!aValider.length} onClick={() => agir(u, peutValiderCarte, validerCochees)}>Valider les cartes cochées ({aValider.length})</button>
+                {absence.champ}
+                <button type="button" className="btn" disabled={!aValider.length} onClick={() => absence.manque() || agir(u, peutValiderCarte, validerCochees)}>Valider les cartes cochées ({aValider.length})</button>
                 <p className="note">Ouvrez chaque carte pour vérifier la photo et les noms avant de valider.</p>
               </>
             )}
@@ -105,6 +108,7 @@ function Detail({ l: { c, m, etat }, message, suivre }: { l: Ligne; message: str
   const ref = useRef<HTMLDivElement>(null);
   const { photo, absente: photoAbsente } = usePhoto(m.id, d.enLigne);
   const [tirage, setTirage] = useState<{ signature?: string; sceau?: string; nom?: string; fonction?: string } | null>(null);
+  const absence = useAbsence();
   const [confirme, setConfirme] = useState(false);
   const [erreur, setErreur] = useState("");
   const soldee = d.etat(m).adhesion.soldee;
@@ -149,8 +153,9 @@ function Detail({ l: { c, m, etat }, message, suivre }: { l: Ligne; message: str
       {soldee && etat === "avalider" && (
         <>
           <div className="al warn">Vérifiez la photo, les noms, la catégorie et l'adresse avant de valider.</div>
+          {peutValiderCarte(u) && absence.champ}
           <div className="row">
-            {peutValiderCarte(u) && <button type="button" className="btn" disabled={!pret} onClick={() => agir(u, peutValiderCarte, () => { validerCarte(u, c, m.numero, titreDe(auNom(u), d.association.signataires)); suivre("aimprimer", `Carte validée ${parQui(u)}.`); })}>Valider la carte</button>}
+            {peutValiderCarte(u) && <button type="button" className="btn" disabled={!pret} onClick={() => absence.manque() || agir(u, peutValiderCarte, () => { validerCarte(u, c, m.numero, titreDe(auNom(u), d.association.signataires)); suivre("aimprimer", `Carte validée ${parQui(u)}.`); })}>Valider la carte</button>}
             <Lien a={`/fiche?membre=${m.id}`} className="btn s">Ouvrir la fiche</Lien>
           </div>
           {sans("Imprimer sans validation, à signer à la main", "chip")}

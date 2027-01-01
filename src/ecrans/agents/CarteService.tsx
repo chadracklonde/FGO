@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useAbsence } from "../../composants/Absence";
 import { NotesAssistance } from "../../composants/Assistance";
 import { Portrait } from "../../composants/Portrait";
 import type { Agent, FicheAgent } from "../../domaine/agents";
@@ -122,6 +123,7 @@ function Contenu({ a, agent, r }: { a: Agents; agent: Agent; r: ReglagesAgents }
   };
   const champ = (k: (typeof CHAMPS)[number], nom: string, type = "text") => <label className="f">{nom}<input type={type} readOnly={!gere} value={fiche[k] ?? ""} onChange={(e) => { setV({ ...v, [k]: e.target.value || (k === "dateNaissance" ? null : "") }); setMessage(null); }} /></label>;
   const imprimable = active && !!validation && !aRefaire && peutValiderCarte(u);
+  const absence = useAbsence();
   const signable = peutImprimerSignee(u, validation);
   const suivi: [string, string][] = [
     ...a.cartes_service.filter((c) => c.agentId === agent.id && c !== carte).map((c): [string, string] => [`N° ${c.numero}`, ETATS_SERVICE[c.etat === "active" ? "a_valider" : c.etat][0].toLowerCase()]),
@@ -155,7 +157,7 @@ function Contenu({ a, agent, r }: { a: Agents; agent: Agent; r: ReglagesAgents }
         {carte && (
           <div className="card">
             {active && !validation && !aRefaire && (peutValiderCarte(u)
-              ? <button type="button" className="btn" onClick={() => agir(u, peutValiderCarte, () => { validerCarteService(u, carte, titreDe(auNom(u), association.signataires)); dite("Carte validée. Elle peut être imprimée."); })}>Valider la carte</button>
+              ? <>{absence.champ}<button type="button" className="btn" onClick={() => absence.manque() || agir(u, peutValiderCarte, () => { validerCarteService(u, carte, titreDe(auNom(u), association.signataires)); dite("Carte validée. Elle peut être imprimée."); })}>Valider la carte</button></>
               : <p className="note">La carte attend la validation du Directeur exécutif, ou du secrétaire général en son absence.</p>)}
             {imprimable && (
               <>

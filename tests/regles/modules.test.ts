@@ -14,7 +14,7 @@ import { enregistrerActe, enregistrerPv, joindreCopie, validerActe } from "../..
 import { archiver, archiverCourrier, inscrireCourrier, marquerTraite } from "../../src/donnees/courrier";
 import { saisirDepense } from "../../src/donnees/depenses";
 import { ajouterMesure, demanderFinancement, enregistrerActivite, enregistrerIndicateur, enregistrerProjet, recevoirRapport, transmettreRapport, validerActivite, type SaisieProjet } from "../../src/donnees/projets";
-import { ajouterNoteSensible, ajouterSuivi, cloreDossier, enregistrerActiviteSociale, enregistrerAide, enregistrerAssociationFeminine, enregistrerBeneficiaire, noterOuverture, ouvrirDossier, publierStatistiques, remettreAide, validerActiviteSociale } from "../../src/donnees/social";
+import { ajouterNoteSensible, ajouterSuivi, cloreDossier, enregistrerActiviteSociale, enregistrerAide, joindrePieceDAide, enregistrerAssociationFeminine, enregistrerBeneficiaire, noterOuverture, ouvrirDossier, publierStatistiques, remettreAide, validerActiviteSociale } from "../../src/donnees/social";
 import { aider, APPAREILS, comme, oublier, refusees } from "./application";
 import { aviser, objetDepense, trancher } from "./decisions";
 
@@ -157,7 +157,20 @@ test("les noms des bénéficiaires restent à la chargée genre, au Directeur ex
   ajouterSuivi(comme(env, "genre"), b, date, "Visite"); await ok();
   enregistrerAssociationFeminine(comme(env, "genre"), { nom: "Essai", membres: 12, activite: "", referente: "", telephone: "", active: true }); await ok();
   for (const nom of ["beneficiaires", "suivis", "associations_feminines", "accompagnements", "formations", "validations_sociales", "decharges"]) await lisent(nom, SOCIAL);
+  await lisent("pieces_aides", [...SOCIAL, "comptable"]);
   await lisent("aides", [...SOCIAL, "comptable"]);
+});
+
+test("le justificatif d'une aide se joint tant que la dépense n'est pas demandée", async () => {
+  const b = await beneficiaire();
+  const s = { beneficiaireId: b.id, numero: b.numero, date, nature: "soins" as const, detail: "", montant: 4000, devise: "USD" as const, projetId: null, enDon: false };
+  enregistrerAide(comme(env, "genre"), { ...s, enDon: true }, image); await non();
+  enregistrerAide(comme(env, "genre"), s, image); await ok();
+  const a = await dernier<Aide>("aides");
+  joindrePieceDAide(comme(env, "comptable"), a, image); await non();
+  joindrePieceDAide(comme(env, "genre"), a, image); await ok();
+  saisirDepense(comme(env, "comptable"), { rubrique: "assistance", libelle: "Aide", beneficiaire: b.numero, montant: 4000, devise: "USD", taux: 2800, tauxConfirme: true, date }, image, { aide: a.id }); await ok();
+  joindrePieceDAide(comme(env, "genre"), a, image); await non();
 });
 
 test("une aide se remet après l'approbation de sa dépense, avec la décharge", async () => {

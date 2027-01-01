@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useAbsence } from "../../composants/Absence";
 import { NotesAssistance } from "../../composants/Assistance";
 import { ActionsDuCircuit, Equivalence, EtapesDuCircuit, SuiteDuCircuit, texteDesSeuils, useSeuils } from "../../composants/Circuit";
 import { auDessus } from "../../domaine/circuit";
@@ -18,7 +19,7 @@ import { reduireSouche } from "../../donnees/images";
 import { useMagasin } from "../../donnees/magasin";
 import { deciderAnnulationFinance } from "../../donnees/operations";
 import { useAgents } from "../../donnees/suivi";
-import { BoutonPhoto, CadreFinances, DemanderAnnulation, depensesEtats, equivalent, nomDeRubrique, OptionsDeCompte, SommeDisponible, useDisponible, useTaux, type Finances } from "./commun";
+import { BoutonPhoto, CadreFinances, DemanderAnnulation, depensesEtats, equivalent, Fractionnement, nomDeRubrique, OptionsDeCompte, SommeDisponible, useDisponible, useTaux, type Finances } from "./commun";
 
 export const AApprouver = () => <CadreFinances titre="Dépenses à approuver" chemin="/finances/approbations">{(f) => <Contenu f={f} />}</CadreFinances>;
 
@@ -44,6 +45,7 @@ function Contenu({ f }: { f: Finances }) {
   const demandes = f.demandes_finances.filter((x) => etatDemande(x, f.decisions_finances.find((y) => y.id === x.id)) === "demande");
   const { liste: dons } = useListe<Don>(peutVoirDons(u) && demandes.some((x) => x.cible === "dons") ? "dons" : null);
   const don = (x: { id: string; cible: string }) => (x.cible === "dons" ? dons?.find((y) => y.id === x.id) : undefined);
+  const absence = useAbsence();
   const argent = useDisponible(f);
   // Annuler une entrée d'un compte spécial ne doit pas le rendre négatif : l'argent a pu être dépensé.
   const manque = (x: { id: string; cible: string }) => {
@@ -79,8 +81,9 @@ function Contenu({ f }: { f: Finances }) {
               <Entete d={d} detail={detail(d)} />
               <span className={`tag ${CLASSES[etat]}`} style={{ alignSelf: "flex-start" }}>{ETATS_DEPENSE[etat]}</span>
               {d.devise === "CDF" && <Equivalence d={d} ecritures={f.ecritures} />}
-              <EtapesDuCircuit haut={haut} avis={avis} decision={decision} derniere={{ nom: "Paiement par le comptable", fait: false }} />
+              <EtapesDuCircuit piece haut={haut} avis={avis} decision={decision} derniere={{ nom: "Paiement par le comptable", fait: false }} />
               <SuiteDuCircuit avis={avis} decision={decision} />
+              <Fractionnement f={f} d={d} />
               <Justificatif d={d} />
               <NotesAssistance objet={`depenses/${d.id}`} dans={f.assistances} />
               <ActionsDuCircuit objet={{ genre: "depenses", id: d.id, nom: `dépense ${d.numero}`, auteur: d.saisiPar }} haut={haut} avis={avis} decision={decision} auteurs={[d.saisiPar, d.pour]} delegations={f.delegations} cents={d.cents} concerne={(x) => pourLui(x, d.id)} />
@@ -108,6 +111,7 @@ function Contenu({ f }: { f: Finances }) {
       {demandes.length > 0 && (
         <>
           <h2>Annulations demandées ({demandes.length})</h2>
+          {absence.champ}
           <div className="trois">
             {demandes.map((x) => (
               <div className="card" key={x.id}>
@@ -119,8 +123,8 @@ function Contenu({ f }: { f: Finances }) {
                 {/* Sans le don, son reçu public ne serait pas marqué annulé. */}
                 {(x.cible !== "dons" || don(x)) && !manque(x) && peutApprouverAnnulation(u, x.demandeePar, x.pour) && (
                   <div className="row" style={{ gap: 8 }}>
-                    <button type="button" className="btn" disabled={ferme(x)} onClick={() => agir(u, (y) => peutApprouverAnnulation(y, x.demandeePar, x.pour), () => x.cible === "dons" ? deciderAnnulationFinance(u, x, true, don(x)!.codePublic) : deciderAnnulationFinance(u, x, true))}>Approuver l'annulation</button>
-                    <button type="button" className="btn s" onClick={() => agir(u, (y) => peutApprouverAnnulation(y, x.demandeePar, x.pour), () => deciderAnnulationFinance(u, x, false))}>Refuser l'annulation</button>
+                    <button type="button" className="btn" disabled={ferme(x)} onClick={() => absence.manque() || agir(u, (y) => peutApprouverAnnulation(y, x.demandeePar, x.pour), () => x.cible === "dons" ? deciderAnnulationFinance(u, x, true, don(x)!.codePublic) : deciderAnnulationFinance(u, x, true))}>Approuver l'annulation</button>
+                    <button type="button" className="btn s" onClick={() => absence.manque() || agir(u, (y) => peutApprouverAnnulation(y, x.demandeePar, x.pour), () => deciderAnnulationFinance(u, x, false))}>Refuser l'annulation</button>
                   </div>
                 )}
               </div>

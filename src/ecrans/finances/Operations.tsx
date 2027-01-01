@@ -142,7 +142,7 @@ function Recette({ f, fini }: { f: Finances; fini: () => void }) {
     <div className="card">
       <h2>Nouvelle recette</h2>
       <p className="note">Les cotisations arrivent ici à l'encaissement. Un don s'enregistre dans Dons, avec son reçu. Ce formulaire sert aux autres recettes.</p>
-      {!rubriques.length && <div className="al warn">Aucune rubrique de recette. Le comptable les crée dans Caisses, sous « Rubriques ».</div>}
+      {!rubriques.length && <div className="al warn">Aucune rubrique de recette. Le comptable les crée dans <Lien a="/finances/caisses">Caisses</Lien>, sous « Rubriques ».</div>}
       <div className="g2 large">
         <label className="f">Rubrique<select aria-label="Rubrique de la recette" value={rubrique} onChange={(e) => setRubrique(e.target.value)}>{rubriques.map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}</select></label>
         <label className="f">Compte<select aria-label="Compte de la recette" value={compte} onChange={(e) => setCompte(e.target.value as CompteId)}><OptionsDeCompte comptes={comptesActifs(f)} /></select></label>

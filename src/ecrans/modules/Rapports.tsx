@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAbsence } from "../../composants/Absence";
 import { telecharger } from "../../composants/partage";
 import { marqueDe, type Controle } from "../../domaine/controle";
 import { aujourdhui } from "../../domaine/mois";
@@ -63,9 +64,11 @@ export function RapportsTransmis({ rapports, receptions, controles, projet = "" 
   rapports: Rapport[]; receptions: Reception[]; controles: Controle[]; projet?: string;
 }) {
   const { utilisateur: u } = useMagasin();
+  const absence = useAbsence();
   return (
     <div className="card">
       <h3>Rapports transmis</h3>
+      {rapports.some((r) => !receptions.some((x) => x.id === r.id)) && absence.champ}
       {!rapports.length && <p>Aucun rapport transmis.</p>}
       {[...rapports].sort((a, b) => b.le - a.le).map((r) => {
         const recu = receptions.find((x) => x.id === r.id);
@@ -75,7 +78,7 @@ export function RapportsTransmis({ rapports, receptions, controles, projet = "" 
             <div className="mt"><b>{r.periode}</b><span className={`tag ${recu ? "ok" : "warn"}`}>{recu ? `Reçu le ${leJour(recu.le)}` : "Attend le Directeur"}</span></div>
             <span className="note">Transmis par {r.parNom}, le {leJour(r.le)}.{recu && ` Reçu par ${recu.parNom}.`}{marque && ` Trésorier : ${marque.verifie ? "vérifié" : marque.observation}.`}</span>
             <VoirRapport r={r} projet={projet} />
-            {!recu && (u.role === "superadmin" || direction(u)) && <button type="button" className="btn s" aria-label={`Accuser réception : ${r.periode}`} onClick={() => agir(u, direction, () => recevoirRapport(u, r, auNom(u).role === "directeur" ? "directeur" : "absence"))}>Accuser réception</button>}
+            {!recu && (u.role === "superadmin" || direction(u)) && <button type="button" className="btn s" aria-label={`Accuser réception : ${r.periode}`} onClick={() => absence.manque() || agir(u, direction, () => recevoirRapport(u, r, auNom(u).role === "directeur" ? "directeur" : "absence"))}>Accuser réception</button>}
           </div>
         );
       })}

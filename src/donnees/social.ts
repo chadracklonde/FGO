@@ -1,4 +1,4 @@
-import { arrayUnion, doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { arrayUnion, doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import type { Utilisateur } from "../domaine/roles";
 import { NATURES, numeroDeBeneficiaire, numeroDeDossier, type Accompagnement, type ActiviteSociale, type Aide, type AssociationFeminine, type Beneficiaire, type DossierSensible, type Formation, type StatistiquesSociales } from "../domaine/social";
 import { prochainNumero } from "./appareil";
@@ -37,13 +37,22 @@ export function enregistrerAssociationFeminine(u: Utilisateur, a: SaisieAssociat
     lot.set(doc(db, "associations_feminines", id), { ...a, ...signe(u) }));
 }
 
-/** L'aide ne nomme personne. Sauf don en nature, le comptable demande ensuite la dépense, au même identifiant. */
-export function enregistrerAide(u: Utilisateur, a: Omit<Aide, "id" | "remiseLe" | "par" | "parNom" | "le">): string {
+/** L'aide ne nomme personne. Sauf don en nature, le comptable demande ensuite la dépense, au même identifiant. `piece` : son justificatif, s'il existe déjà. */
+export function enregistrerAide(u: Utilisateur, a: Omit<Aide, "id" | "remiseLe" | "par" | "parNom" | "le">, piece: string | null = null): string {
   const id = nouvelId();
-  void envoyerLot({ uid: u.uid, action: "aide enregistrée", objet: `aides/${id}`, resume: `${NATURES[a.nature]} pour le bénéficiaire ${numeroDeBeneficiaire(a)}`, donnees: a }, (lot) =>
-    lot.set(doc(db, "aides", id), { ...a, remiseLe: null, ...signe(u) }));
+  void envoyerLot({ uid: u.uid, action: "aide enregistrée", objet: `aides/${id}`, resume: `${NATURES[a.nature]} pour le bénéficiaire ${numeroDeBeneficiaire(a)}`, donnees: a, ...(piece ? { image: piece } : {}) }, (lot) => {
+    lot.set(doc(db, "aides", id), { ...a, remiseLe: null, ...signe(u) });
+    if (piece) lot.set(doc(db, "pieces_aides", id), { image: piece });
+  });
   return id;
 }
+
+/** Le justificatif se joint ou se remplace tant que la dépense n'est pas demandée. */
+export function joindrePieceDAide(u: Utilisateur, a: Aide, image: string): void {
+  void envoyerLot({ uid: u.uid, action: "pièce jointe à une aide", objet: `aides/${a.id}`, resume: `${NATURES[a.nature]} pour le bénéficiaire ${numeroDeBeneficiaire(a)}`, image }, (lot) =>
+    lot.set(doc(db, "pieces_aides", a.id), { image }));
+}
+export const lirePieceDAide = (id: string): Promise<string | null> => getDoc(doc(db, "pieces_aides", id)).then((s) => (s.exists() ? (s.data().image as string) : null), () => null);
 
 /** La décharge signée part avec la remise. */
 export function remettreAide(u: Utilisateur, a: Aide, date: string, decharge: string): void {

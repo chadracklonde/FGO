@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Lien } from "../../composants/Route";
 import { deviseDuCompte, type CompteId } from "../../domaine/comptes";
 import { controlerDepense, decouvert, type SaisieDepense as Saisie } from "../../domaine/depenses";
 import { soldes } from "../../domaine/livre";
 import { aujourdhui } from "../../domaine/mois";
-import { formatMontant, lireMontant } from "../../domaine/montants";
+import { equivalentCents, formatMontant, lireMontant } from "../../domaine/montants";
 import { lireDepenseRefusee } from "../../domaine/refus";
 import { peutSaisirFinances } from "../../domaine/roles";
 import { rubriquesASaisir } from "../../domaine/rubriques";
@@ -16,7 +16,8 @@ import { saisirDepense } from "../../donnees/depenses";
 import { reduireSouche } from "../../donnees/images";
 import { useMagasin } from "../../donnees/magasin";
 import { retirerSaisie } from "../../donnees/rejets";
-import { BoutonPhoto, CadreFinances, comptesActifs, equivalent, OptionsDeCompte, useTaux, type Finances } from "./commun";
+import { lirePieceDAide } from "../../donnees/social";
+import { BoutonPhoto, CadreFinances, comptesActifs, equivalent, Fractionnement, OptionsDeCompte, useTaux, type Finances } from "./commun";
 
 /** `reprise` : saisie refusée à corriger. */
 export const SaisieDepense = ({ reprise }: { reprise: string | null }) => (
@@ -37,6 +38,17 @@ function Contenu({ f, reprise }: { f: Finances; reprise: string | null }) {
   const [facture, setFacture] = useState<string | null>(refusee?.image ?? null);
   /** Aide à un bénéficiaire que la dépense paie. */
   const [aide, setAide] = useState((refusee?.donnees as { aide?: string } | undefined)?.aide ?? "");
+  /** Justificatif que la chargée genre a joint à l'aide. Une autre photo le remplace. */
+  const [pieceDAide, setPieceDAide] = useState<string | null>(null);
+  useEffect(() => {
+    setPieceDAide(null);
+    if (!aide) return;
+    let actuel = true;
+    void lirePieceDAide(aide).then((x) => { if (actuel) setPieceDAide(x); });
+    return () => { actuel = false; };
+  }, [aide]);
+  const piece = facture ?? pieceDAide;
+  const rubriques = rubriquesASaisir(f.rubriques, "depense");
   const { liste: projets } = useListe<Projet>("projets");
   const { liste: aides } = useListe<Aide>("aides");
   const aDemander = (aides ?? []).filter((a) => !a.enDon && !a.remiseLe && !f.depenses.some((d) => d.id === a.id)).sort((a, b) => a.date.localeCompare(b.date));
@@ -54,13 +66,14 @@ function Contenu({ f, reprise }: { f: Finances; reprise: string | null }) {
     const a = aDemander.find((x) => x.id === id);
     if (!a) return changer({});
     changer({
+      ...(rubriques.some((x) => x.id === "aide") ? { rubrique: "aide" } : {}),
       libelle: `Aide : ${NATURES[a.nature].toLowerCase()}${a.detail && `, ${a.detail}`}`, beneficiaire: `Bénéficiaire ${numeroDeBeneficiaire(a)}`, projetId: a.projetId ?? "",
       compte: comptes.find((c) => deviseDuCompte(c) === a.devise) ?? s.compte, montant: a.devise === "USD" ? (a.montant / 100).toFixed(2).replace(".", ",") : String(a.montant),
     });
   }
 
   function envoyer() {
-    const manque = [!s.rubrique && "la rubrique", !s.libelle.trim() && "le libellé", !montant && "le montant", !(t.taux > 0) && "le taux", !facture && "la photo du justificatif"].filter(Boolean);
+    const manque = [!s.rubrique && "la rubrique", !s.libelle.trim() && "le libellé", !montant && "le montant", !(t.taux > 0) && "le taux", !piece && "la photo du justificatif"].filter(Boolean);
     if (manque.length) return setErreur(`Il manque : ${manque.join(", ")}.`);
     const saisie: Saisie = { rubrique: s.rubrique, libelle: s.libelle, beneficiaire: s.beneficiaire, date: s.date, montant, devise, taux: t.taux, tauxConfirme: t.confirme, ...(s.projetId ? { projetId: s.projetId } : {}) };
     const motifs = controlerDepense(saisie, jour);
@@ -69,7 +82,7 @@ function Contenu({ f, reprise }: { f: Finances; reprise: string | null }) {
   }
 
   function enregistrer(saisie: Saisie) {
-    saisirDepense(u, { ...saisie, montant: montant! }, facture, aide ? { aide } : {});
+    saisirDepense(u, { ...saisie, montant: montant! }, piece, aide ? { aide } : {});
     if (refusee) retirerSaisie(refusee.id);
     setOk("Demande enregistrée. Elle ne peut pas être payée avant approbation.");
     setErreur("");
@@ -85,8 +98,9 @@ function Contenu({ f, reprise }: { f: Finances; reprise: string | null }) {
         <h2>{refusee ? "Reprendre la dépense refusée" : "Nouvelle dépense"}</h2>
         <div className="g2 large">
           <label className="f">Date<input type="date" max={jour} value={s.date} onChange={(e) => changer({ date: e.target.value })} /></label>
-          <label className="f">Rubrique<select value={s.rubrique} onChange={(e) => changer({ rubrique: e.target.value })}><option value="">Choisir</option>{rubriquesASaisir(f.rubriques, "depense").map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</select></label>
+          <label className="f">Rubrique<select value={s.rubrique} onChange={(e) => changer({ rubrique: e.target.value })}><option value="">Choisir</option>{rubriques.map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</select></label>
         </div>
+        {!rubriques.length && <div className="al warn">Aucune rubrique de dépense. Le comptable les crée dans <Lien a="/finances/caisses">Caisses</Lien>, sous « Rubriques ».</div>}
         {(aDemander.length > 0 || aide) && (
           <label className="f">Aide à un bénéficiaire<select value={aide} onChange={(e) => choisirAide(e.target.value)}><option value="">Aucune</option>{aDemander.map((a) => <option key={a.id} value={a.id}>{numeroDeBeneficiaire(a)} · {NATURES[a.nature]} · {formatMontant(a.montant, a.devise)}</option>)}</select></label>
         )}
@@ -106,13 +120,15 @@ function Contenu({ f, reprise }: { f: Finances; reprise: string | null }) {
           </div>
         </div>
         {t.confirmation}
+        {montant !== null && t.taux > 0 && <Fractionnement f={f} d={{ id: "nouvelle", rubrique: s.rubrique, libelle: s.libelle, beneficiaire: s.beneficiaire, date: s.date, cents: equivalentCents(montant, devise, t.taux) }} />}
         {montant !== null && decouvert(solde, montant) && <div className="al warn" role="status">Le montant dépasse le solde du compte.</div>}
       </div>
       <div className="col">
         <div className="card">
           <h2>Justificatif</h2>
-          <div className="vide">{facture ? <img src={facture} alt="Justificatif" /> : <span className="note">Facture ou reçu du fournisseur</span>}</div>
-          <BoutonPhoto texte={facture ? "Reprendre la photo" : "Photographier le justificatif"} choisie={(x) => { setFacture(x); setErreur(""); }} reduire={reduireSouche} />
+          <div className="vide">{piece ? <img src={piece} alt="Justificatif" /> : <span className="note">Facture ou reçu du fournisseur</span>}</div>
+          {!facture && pieceDAide && <p className="note">Pièce jointe à l'aide par le service genre et famille.</p>}
+          <BoutonPhoto texte={piece ? "Reprendre la photo" : "Photographier le justificatif"} choisie={(x) => { setFacture(x); setErreur(""); }} reduire={reduireSouche} />
         </div>
         {erreur && <div className="al bad" role="alert">{erreur}</div>}
         {ok && <div className="al ok" role="status">{ok} <Lien a="/finances/approbations">Voir les dépenses à approuver</Lien></div>}

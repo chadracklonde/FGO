@@ -1664,6 +1664,12 @@ service cloud.firestore {
         && datePassee(request.resource.data.remiseLe)
         && remisePermise() && existsAfter(chemin('decharges', id));
     }
+    // Justificatif joint par la chargée genre. Le comptable le reprend dans la demande de dépense ; il ne change plus ensuite.
+    match /pieces_aides/{id} {
+      allow read: if voitSocial() || aRole(['comptable']);
+      allow create, update: if tientSocial() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image)
+        && getAfter(chemin('aides', id)).data.enDon == false && !exists(chemin('depenses', id));
+    }
     match /decharges/{id} {
       allow read: if voitSocial();
       allow create: if tientSocial() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image) && dejaAu('aides', id);

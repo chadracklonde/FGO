@@ -95,8 +95,11 @@ test("plusieurs cartes se valident d'un coup ; une adhésion non soldée n'est p
   const autre = { ...carte, code: "d".repeat(32), membreId: "m3" }, due = { ...carte, code: "e".repeat(32), membreId: "m2" };
   const o = { membres: [membre({ ancien: true }), membre({ id: "m2", nom: "Démo" }), membre({ id: "m3", numero: "A-000003", nom: "Troisième", ancien: true })], cartes_membres: [carte, autre, due] };
   ouvrir("secretaire_general", o);
-  expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+  expect(screen.getAllByRole("checkbox")).toHaveLength(4);
   await userEvent.click(screen.getByLabelText("Tout cocher (2)"));
+  await cliquer("Valider les cartes cochées (2)");
+  expect(faux.validerCarte).not.toHaveBeenCalled();
+  await userEvent.click(screen.getAllByLabelText("Le Directeur exécutif est absent")[0]!);
   await cliquer("Valider les cartes cochées (2)");
   expect(faux.validerCarte.mock.calls.map((x) => x.slice(1))).toEqual([[carte, "A-000001", "Secrétaire général"], [autre, "A-000003", "Secrétaire général"]]);
   expect(screen.getByText("2 cartes validées par le secrétaire général.")).toBeTruthy();

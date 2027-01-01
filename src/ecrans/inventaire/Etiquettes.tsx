@@ -8,24 +8,24 @@ import { EtiquetteSeule, FeuilleDEtiquettes } from "../../impressions/Etiquettes
 import { imprimer } from "../../impressions/imprimer";
 import { lireNombre } from "../finances/commun";
 import { Puces, useMessage } from "../modules/commun";
-import { CadreInventaire, type Parc } from "./commun";
+import { CadreInventaire, useBiensCoches, type Parc } from "./commun";
 
 /** `biens` : identifiants déjà choisis, séparés par des virgules. */
 export const Etiquettes = ({ biens }: { biens: string | null }) => (
-  <CadreInventaire titre="Étiquettes" chemin="/inventaire/etiquettes">{(d) => <Ouvrir d={d} depart={biens ? biens.split(",") : []} />}</CadreInventaire>
+  <CadreInventaire titre="Étiquettes" chemin="/inventaire/etiquettes">{(d) => <Ouvrir d={d} depart={biens ? biens.split(",") : null} />}</CadreInventaire>
 );
 
-function Ouvrir({ d, depart }: { d: Parc; depart: string[] }) {
+function Ouvrir({ d, depart }: { d: Parc; depart: string[] | null }) {
   const { utilisateur: u } = useMagasin();
   const taille = useParametre("etiquettes", lireTaille);
   if (!peutTenirInventaire(u)) return <div className="al warn">Les étiquettes s'impriment depuis le compte qui tient l'inventaire.</div>;
   return taille ? <Contenu d={d} depart={depart} taille={taille} /> : <p role="status">Chargement…</p>;
 }
 
-function Contenu({ d, depart, taille }: { d: Parc; depart: string[]; taille: Taille }) {
+function Contenu({ d, depart, taille }: { d: Parc; depart: string[] | null; taille: Taille }) {
   const { association: { logo } } = useMagasin();
   const [mode, setMode] = useState<"a4" | "une">("a4");
-  const [choisis, setChoisis] = useState(depart);
+  const [choisis, setChoisis] = useBiensCoches(depart);
   const [premiere, setPremiere] = useState(1);
   const [rang, setRang] = useState(0);
   const [q, setQ] = useState("");

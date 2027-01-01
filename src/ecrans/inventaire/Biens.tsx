@@ -10,7 +10,7 @@ import { cloreInventaire, inscrireAchat, ouvrirInventaire, pointer } from "../..
 import { useMagasin } from "../../donnees/magasin";
 import { ChampsDuLieu } from "../dons/NouveauDon";
 import { Chiffres, leJour, Puces, useChamps, useMessage } from "../modules/commun";
-import { CadreInventaire, EtatDuBien, type Parc } from "./commun";
+import { CadreInventaire, EtatDuBien, useBiensCoches, type Parc } from "./commun";
 
 export const Biens = () => <CadreInventaire titre="Inventaire des biens" chemin="/inventaire">{(d) => <Contenu d={d} />}</CadreInventaire>;
 
@@ -24,7 +24,7 @@ function Contenu({ d }: { d: Parc }) {
   const [q, setQ] = useState("");
   const [form, setForm] = useState(false);
   const [suspendu, setSuspendu] = useState(false);
-  const [choisis, setChoisis] = useState<string[]>([]);
+  const [choisis, setChoisis] = useBiensCoches();
   const [nombre, setNombre] = useState(PAR_PAGE);
   const message = useMessage();
 

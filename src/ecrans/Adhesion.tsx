@@ -4,8 +4,8 @@ import { Lien } from "../composants/Route";
 import { formatNumero } from "../domaine/numeros";
 import { estMineur, FICHE_VIDE, manquesDeLaFiche, nomComplet, numeroDeFiche, premierMoisApresAdhesion, SITUATIONS, STATUTS, type Membre, type SaisieFiche } from "../domaine/membre";
 import { aujourdhui, moisDe } from "../domaine/mois";
-import { formatUsd } from "../domaine/montants";
-import { peutEditerFiches, peutEncaisser } from "../domaine/roles";
+import { formatUsd, lireMontant } from "../domaine/montants";
+import { peutEditerFiches, peutEncaisser, peutNoterReprise } from "../domaine/roles";
 import { tarifDuMois } from "../domaine/tarifs";
 import { lireAppareil } from "../donnees/appareil";
 import { reduirePhoto } from "../donnees/images";
@@ -37,7 +37,8 @@ export function Adhesion() {
 
   const mois = moisDe(f.dateAdhesion || jour);
   const categorie = d.categories.find((c) => c.id === f.categorieId);
-  const montant = categorie ? formatUsd(tarifDuMois(categorie.tarifs, mois).adhesionCents) : null;
+  const paye = lireMontant(f.adhesionPayee, "USD");
+  const montant = f.ancien ? (paye === null ? null : formatUsd(paye)) : categorie ? formatUsd(tarifDuMois(categorie.tarifs, mois).adhesionCents) : null;
   const mineur = f.type === "personne" && f.dateNaissance !== "" && estMineur(f.dateNaissance, jour);
   const appareil = lireAppareil(d.utilisateur.uid);
 
@@ -69,7 +70,7 @@ export function Adhesion() {
         <div className="card" style={{ borderColor: "#1b7a2f" }}>
           <h2>Fiche {numeroDeFiche(cree)} enregistrée</h2>
           <p>{nomComplet(cree)} · {categorie?.nom} · adhésion {formatUsd(cree.adhesionCents)}.</p>
-          <p className="note">La carte de membre sera délivrée quand l'adhésion sera entièrement payée.</p>
+          <p className="note">{cree.ancien ? "Membre déjà enregistré avant la mise en service : l'adhésion est notée comme payée, sans reçu ni recette." : "La carte de membre sera délivrée quand l'adhésion sera entièrement payée."}</p>
           <div className="row">
             {peutEncaisser(d.utilisateur, jour) && <Lien a={`/encaisser?membre=${cree.id}`} className="btn">Encaisser l'adhésion</Lien>}
             <button type="button" className="btn s" onClick={() => { setF(neuve()); setPhoto(null); setCree(null); }}>Saisir une autre fiche</button>
@@ -130,8 +131,15 @@ export function Adhesion() {
             <label className="f">Premier mois dû
               <input type="month" value={f.premierMoisDu || premierMoisApresAdhesion(f.dateAdhesion || jour)} onChange={(e) => mettre({ premierMoisDu: e.target.value })} />
             </label>
-            <div className="col" style={{ gap: 4 }}><span className="etiquette">Montant d'adhésion</span><strong style={{ fontSize: 22, color: "#1b7a2f" }} className="num">{montant ?? "Selon la catégorie"}</strong></div>
+            <div className="col" style={{ gap: 4 }}><span className="etiquette">Montant d'adhésion</span><strong style={{ fontSize: 22, color: "#1b7a2f" }} className="num">{montant ?? (f.ancien ? "À saisir" : "Selon la catégorie")}</strong></div>
           </div>
+          {peutNoterReprise(d.utilisateur) && (
+            <div className="col" style={{ gap: 6 }}>
+              <label className="ck"><input type="checkbox" checked={f.ancien} onChange={(e) => mettre({ ancien: e.target.checked, adhesionPayee: "" })} /><span>Membre déjà enregistré avant la mise en service</span></label>
+              {f.ancien && <div className="g3 fixe">{champ("adhesionPayee", "Adhésion déjà payée (USD)", "text", { inputMode: "decimal", autoComplete: "off" })}</div>}
+              <p className="note">{f.ancien ? "Ce montant est noté sur la fiche, sans reçu ni recette. L'adhésion est considérée comme payée à la date d'adhésion." : "Un nouveau membre paie l'adhésion au tarif de sa catégorie."}</p>
+            </div>
+          )}
           {!f.premierMoisDu && <p className="note">Si vous ne changez pas le premier mois dû, il suivra le mois où l'adhésion sera entièrement payée.</p>}
           <div className="col" style={{ gap: 6 }} role="group" aria-label="Situation">
             <span className="etiquette">Situation</span>

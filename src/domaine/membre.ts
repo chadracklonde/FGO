@@ -1,4 +1,5 @@
 import { ajouterMois, moisDe } from "./mois";
+import { lireMontant } from "./montants";
 import type { Periode } from "./repartition";
 import type { Mois } from "./types";
 
@@ -73,13 +74,28 @@ export interface SaisieFiche {
   premierMoisDu: string;
   declarationLue: boolean;
   dateSignature: string;
+  /** Déjà enregistré avant la mise en service : seul cas où l'adhésion peut différer du tarif. */
+  ancien: boolean;
+  /** Adhésion payée par un ancien membre, en dollars, telle qu'elle est tapée. */
+  adhesionPayee: string;
 }
 
 export const FICHE_VIDE: SaisieFiche = {
   type: "personne", nom: "", postnom: "", prenom: "", lieuNaissance: "", dateNaissance: "", sexe: "", etatCivil: "", profession: "", etudes: "",
   adresse: "", telephone: "", email: "", province: "", nationalite: "Congolaise", qualite: "", categorieId: "", statut: "actif", situations: [],
-  dateAdhesion: "", premierMoisDu: "", declarationLue: false, dateSignature: "",
+  dateAdhesion: "", premierMoisDu: "", declarationLue: false, dateSignature: "", ancien: false, adhesionPayee: "",
 };
+
+/**
+ * Montant d'adhésion porté par une nouvelle fiche, en cents. Un nouveau membre paie le tarif de sa catégorie ;
+ * un autre montant n'est accepté que pour un membre déjà enregistré avant la mise en service.
+ */
+export function adhesionALInscription(f: Pick<SaisieFiche, "ancien" | "adhesionPayee">, tarifCents: number): number {
+  if (!f.ancien) return tarifCents;
+  const cents = lireMontant(f.adhesionPayee, "USD");
+  if (cents === null) throw new Error("Montant d'adhésion illisible");
+  return cents;
+}
 
 export const premierMoisApresAdhesion = (dateSolde: string): Mois => ajouterMois(moisDe(dateSolde), 1);
 
@@ -95,6 +111,11 @@ export function manquesDeLaFiche(f: SaisieFiche, aujourdhui: string): string[] {
   if (f.dateNaissance && f.dateNaissance > aujourdhui) manque.push("une date de naissance passée");
   if (!f.categorieId) manque.push("la catégorie");
   if (!f.declarationLue) manque.push("la déclaration");
+  if (f.ancien) {
+    if (lireMontant(f.adhesionPayee, "USD") === null) manque.push("le montant d'adhésion déjà payé");
+    if (!f.dateAdhesion) manque.push("la date d'adhésion");
+    else if (f.dateAdhesion > aujourdhui) manque.push("une date d'adhésion passée");
+  }
   return manque;
 }
 

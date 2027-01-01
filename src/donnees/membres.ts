@@ -1,6 +1,6 @@
 import { deleteField, doc, getDoc } from "firebase/firestore";
 import { champsARetirer } from "../domaine/carte";
-import { changerStatut, numeroDeFiche, premierMoisApresAdhesion, type Membre, type SaisieFiche } from "../domaine/membre";
+import { adhesionALInscription, changerStatut, numeroDeFiche, premierMoisApresAdhesion, type Membre, type SaisieFiche } from "../domaine/membre";
 import type { LigneImportee } from "../domaine/import";
 import { aujourdhui, moisDe } from "../domaine/mois";
 import { tarifDuMois } from "../domaine/tarifs";
@@ -26,7 +26,8 @@ function enregistrer(uid: string, sansNumero: Omit<Membre, "id" | "numero" | "cr
 export function creerMembre(uid: string, f: SaisieFiche, categorie: Categorie, photo: string | null): Membre {
   const jour = aujourdhui();
   const debut = moisDe(f.dateAdhesion || jour);
-  const { categorieId, premierMoisDu, declarationLue, dateSignature, dateNaissance, dateAdhesion, statut, ...identite } = f;
+  const { categorieId, premierMoisDu, declarationLue, dateSignature, dateNaissance, dateAdhesion, statut, ancien, adhesionPayee, ...identite } = f;
+  const adhesionCents = adhesionALInscription(f, tarifDuMois(categorie.tarifs, debut).adhesionCents);
   return enregistrer(
     uid,
     {
@@ -34,16 +35,17 @@ export function creerMembre(uid: string, f: SaisieFiche, categorie: Categorie, p
       nom: f.nom.trim(),
       postnom: f.postnom.trim(),
       prenom: f.prenom.trim(),
-      annee: Number(jour.slice(0, 4)),
+      annee: Number((ancien ? dateAdhesion : jour).slice(0, 4)),
       dateNaissance: dateNaissance || null,
       dateAdhesion: dateAdhesion || null,
       categories: [{ categorieId, depuis: debut }],
-      adhesionCents: tarifDuMois(categorie.tarifs, debut).adhesionCents,
+      adhesionCents,
       premierMoisDu: premierMoisDu || null,
       ...changerStatut({ statut: "actif", sansCotisation: [] }, statut, debut),
       declarationLe: declarationLue ? dateSignature || jour : null,
-      ancien: false,
-      reprises: [],
+      // Ancien membre : la somme est notée sur la fiche, sans reçu ni recette.
+      ancien,
+      reprises: ancien && adhesionCents > 0 ? [{ type: "adhesion", cents: adhesionCents, date: dateAdhesion }] : [],
     },
     photo,
   );

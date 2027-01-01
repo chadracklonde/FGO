@@ -9,17 +9,20 @@ vi.mock("firebase/firestore", () => ({
   getDoc: vi.fn(),
 }));
 vi.mock("../../src/donnees/firebase", () => ({ db: {} }));
-vi.mock("../../src/donnees/appareil", () => ({ prochainNumero: vi.fn() }));
+vi.mock("../../src/donnees/appareil", () => ({ prochainNumero: () => "A-000001" }));
 vi.mock("../../src/donnees/envoi", () => ({
   nouvelId: () => "id",
   exigerConnexion: vi.fn(),
   envoyerLot: (_trace: unknown, remplir: (lot: unknown) => void) => {
-    remplir({ update: (chemin: string, champs: Record<string, unknown>) => ecritures.push({ chemin, champs }) });
+    const noter = (chemin: string, champs: Record<string, unknown>) => ecritures.push({ chemin, champs });
+    remplir({ update: noter, set: noter });
     return Promise.resolve();
   },
 }));
 
-import { modifierMembre } from "../../src/donnees/membres";
+import { FICHE_VIDE, type SaisieFiche } from "../../src/domaine/membre";
+import { CATEGORIES_DE_DEPART } from "../../src/domaine/tarifs";
+import { creerMembre, modifierMembre } from "../../src/donnees/membres";
 
 const membre = (o: Partial<Membre> = {}): Membre => ({ ...(ficheTest() as unknown as Membre), id: "m1", ...o });
 const carte = () => Object.assign({}, ...ecritures.filter((e) => e.chemin === "cartes/code1").map((e) => e.champs));
@@ -46,4 +49,19 @@ test("une autre modification ne touche pas la copie publique, une suspension la 
 test("sans carte, seule la fiche est modifiée", () => {
   modifierMembre("u1", membre(), { dateNaissance: enfant }, null);
   expect(ecritures.map((e) => e.chemin)).toEqual(["membres/m1"]);
+});
+
+const physique = CATEGORIES_DE_DEPART.find((c) => c.id === "physique")!;
+const saisie = (o: Partial<SaisieFiche> = {}): SaisieFiche => ({ ...FICHE_VIDE, nom: "Exemple", prenom: "Nadine", categorieId: "physique", declarationLue: true, dateAdhesion: "2027-01-01", ...o });
+
+test("la fiche d'un nouveau membre porte le tarif de sa catégorie, même si un autre montant est glissé dans la saisie", () => {
+  creerMembre("u1", saisie({ adhesionPayee: "1" }), physique, null);
+  expect(ecritures[0]!.champs).toMatchObject({ adhesionCents: 500, ancien: false, reprises: [] });
+  expect(ecritures[0]!.champs).not.toHaveProperty("adhesionPayee");
+});
+
+test("un membre d'avant la mise en service garde le montant qu'il a payé, noté sans reçu ni recette", () => {
+  creerMembre("u1", saisie({ ancien: true, adhesionPayee: "3", dateAdhesion: "2024-05-02" }), physique, null);
+  expect(ecritures.map((e) => e.chemin)).toEqual(["membres/id"]);
+  expect(ecritures[0]!.champs).toMatchObject({ adhesionCents: 300, ancien: true, annee: 2024, dateAdhesion: "2024-05-02", reprises: [{ type: "adhesion", cents: 300, date: "2024-05-02" }] });
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { changerStatut, civilite, estMineur, FICHE_VIDE, initiales, manquesDeLaFiche, nomComplet, premierMoisApresAdhesion, type SaisieFiche } from "../../src/domaine/membre";
+import { adhesionALInscription, changerStatut, civilite, estMineur, FICHE_VIDE, initiales, manquesDeLaFiche, nomComplet, premierMoisApresAdhesion, type SaisieFiche } from "../../src/domaine/membre";
 
 const fiche = (o: Partial<SaisieFiche> = {}): SaisieFiche => ({ ...FICHE_VIDE, nom: "Exemple", prenom: "Nadine", categorieId: "physique", declarationLue: true, ...o });
 
@@ -37,4 +37,17 @@ test("une suspension arrête les cotisations, un retour les reprend", () => {
   expect(changerStatut(s, "sorti", "2027-04").sansCotisation).toEqual([{ de: "2027-03", a: null }]);
   expect(changerStatut(s, "actif", "2027-06")).toEqual({ statut: "actif", sansCotisation: [{ de: "2027-03", a: "2027-05" }] });
   expect(changerStatut(s, "actif", "2027-03")).toEqual({ statut: "actif", sansCotisation: [] });
+});
+
+test("un nouveau membre paie l'adhésion au tarif de sa catégorie, quoi qu'on saisisse", () => {
+  expect(adhesionALInscription(fiche({ adhesionPayee: "1" }), 500)).toBe(500);
+  expect(adhesionALInscription(fiche(), 500)).toBe(500);
+});
+
+test("un autre montant n'est accepté que pour un membre déjà enregistré avant la mise en service", () => {
+  expect(adhesionALInscription(fiche({ ancien: true, adhesionPayee: "3,50" }), 500)).toBe(350);
+  expect(manquesDeLaFiche(fiche({ ancien: true, adhesionPayee: "3", dateAdhesion: "2024-05-02" }), "2027-01-01")).toEqual([]);
+  expect(manquesDeLaFiche(fiche({ ancien: true, adhesionPayee: "", dateAdhesion: "2024-05-02" }), "2027-01-01")).toEqual(["le montant d'adhésion déjà payé"]);
+  expect(manquesDeLaFiche(fiche({ ancien: true, adhesionPayee: "3", dateAdhesion: "" }), "2027-01-01")).toEqual(["la date d'adhésion"]);
+  expect(manquesDeLaFiche(fiche({ ancien: true, adhesionPayee: "3", dateAdhesion: "2027-01-02" }), "2027-01-01")).toEqual(["une date d'adhésion passée"]);
 });

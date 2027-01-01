@@ -120,3 +120,14 @@ test("la liste cherche et compte les membres", async () => {
   expect(screen.getByRole("status").textContent).toBe("1 membre affiché sur 2");
   expect(within(screen.getByRole("table")).getByRole("link", { name: "Encaisser" }).getAttribute("href")).toBe("/encaisser?membre=m2");
 });
+
+test("adhésion : seuls le super admin et le conseil en modification distinguent un membre d'avant la mise en service", async () => {
+  afficher(<Adhesion />, "secretaire");
+  expect(screen.queryByLabelText(/déjà enregistré avant la mise en service/)).toBeNull();
+  cleanup();
+  afficher(<Adhesion />, "superadmin");
+  expect(screen.queryByLabelText(/Adhésion déjà payée/)).toBeNull();
+  await userEvent.click(screen.getByLabelText(/déjà enregistré avant la mise en service/));
+  await userEvent.type(screen.getByLabelText(/Adhésion déjà payée/), "3");
+  expect(screen.getByText("3,00 $")).toBeTruthy();
+});

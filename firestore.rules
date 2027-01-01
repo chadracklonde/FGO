@@ -95,9 +95,46 @@ service cloud.firestore {
 
     // --- Membres
 
+    function ficheValide(m) {
+      return m.type in ['personne', 'groupe']
+        && m.statut in ['actif', 'suspendu', 'sorti']
+        && m.nom is string && m.nom.size() > 0 && m.nom.size() < 200
+        && m.categories is list && m.categories.size() > 0
+        && m.adhesionCents is int && m.adhesionCents >= 0
+        && m.sansCotisation is list && m.situations is list && m.reprises is list;
+    }
+    function champsModifies() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+    function numeroNouveau(type, numero, pour) {
+      let chemin = /databases/$(database)/documents/numeros/$(type + '_' + numero);
+      return !exists(chemin) && getAfter(chemin).data.pour == pour;
+    }
+
     match /membres/{id} {
       allow read: if actif();
-      allow create, update: if editeFiches();
+      allow create: if editeFiches()
+        && ficheValide(request.resource.data)
+        && request.resource.data.creePar == request.auth.uid
+        && numeroNouveau('membre', request.resource.data.numero, id)
+        // Les sommes reçues avant la mise en service engagent l'argent de la fondation.
+        && (request.resource.data.reprises.size() == 0 && request.resource.data.ancien == false
+          || aRole(['superadmin', 'ca_ecriture']));
+      allow update: if !champsModifies().hasAny(['numero', 'creePar', 'annee'])
+        && (editeFiches()
+            && request.resource.data.get('statut', 'actif') in ['actif', 'suspendu', 'sorti']
+            && (!champsModifies().hasAny(['reprises', 'ancien', 'adhesionCents']) || aRole(['superadmin', 'ca_ecriture']))
+          || aRole(['directeur']) && champsModifies().hasOnly(['sansCotisation']));
+    }
+
+    function imageLegere(image) {
+      return image is string && image.matches('^data:image/(webp|png|jpeg);base64,.*') && image.size() < 80000;
+    }
+    match /photos/{membreId} {
+      allow read: if actif();
+      allow create, update: if editeFiches()
+        && request.resource.data.keys().hasOnly(['image'])
+        && imageLegere(request.resource.data.image);
     }
 
     // --- Cotisations et reçus

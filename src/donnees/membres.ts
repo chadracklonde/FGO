@@ -1,0 +1,110 @@
+import { doc, getDoc } from "firebase/firestore";
+import { changerStatut, numeroDeFiche, premierMoisApresAdhesion, type Membre, type SaisieFiche } from "../domaine/membre";
+import type { LigneImportee } from "../domaine/import";
+import { aujourdhui, moisDe } from "../domaine/mois";
+import { tarifDuMois } from "../domaine/tarifs";
+import type { Categorie } from "../domaine/types";
+import { prochainNumero } from "./appareil";
+import { envoyerLot, exigerConnexion, nouvelId } from "./envoi";
+import { db } from "./firebase";
+
+function enregistrer(uid: string, sansNumero: Omit<Membre, "id" | "numero" | "creePar">, photo: string | null): Membre {
+  const id = nouvelId();
+  let membre!: Membre;
+  const trace = { uid, action: "fiche créée", objet: `membres/${id}`, resume: "", donnees: sansNumero };
+  void envoyerLot(trace, (lot) => {
+    const donnees = { ...sansNumero, numero: prochainNumero(lot, uid, "membre", id), creePar: uid };
+    membre = { id, ...donnees };
+    trace.resume = `Fiche ${numeroDeFiche(membre)}`;
+    lot.set(doc(db, "membres", id), donnees);
+    if (photo) lot.set(doc(db, "photos", id), { image: photo });
+  });
+  return membre;
+}
+
+export function creerMembre(uid: string, f: SaisieFiche, categorie: Categorie, photo: string | null): Membre {
+  const jour = aujourdhui();
+  const debut = moisDe(f.dateAdhesion || jour);
+  const { categorieId, premierMoisDu, declarationLue, dateSignature, dateNaissance, dateAdhesion, statut, ...identite } = f;
+  return enregistrer(
+    uid,
+    {
+      ...identite,
+      nom: f.nom.trim(),
+      postnom: f.postnom.trim(),
+      prenom: f.prenom.trim(),
+      annee: Number(jour.slice(0, 4)),
+      dateNaissance: dateNaissance || null,
+      dateAdhesion: dateAdhesion || null,
+      categories: [{ categorieId, depuis: debut }],
+      adhesionCents: tarifDuMois(categorie.tarifs, debut).adhesionCents,
+      premierMoisDu: premierMoisDu || null,
+      ...changerStatut({ statut: "actif", sansCotisation: [] }, statut, debut),
+      declarationLe: declarationLue ? dateSignature || jour : null,
+      ancien: false,
+      reprises: [],
+    },
+    photo,
+  );
+}
+
+/** Modifie seulement les champs changés ; le journal garde les anciennes valeurs. */
+export function modifierMembre(uid: string, m: Membre, champs: Partial<Omit<Membre, "id" | "numero" | "creePar">>): void {
+  const change = Object.entries(champs).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(m[k as keyof Membre]));
+  if (!change.length) return;
+  void envoyerLot(
+    {
+      uid,
+      action: "fiche modifiée",
+      objet: `membres/${m.id}`,
+      resume: `Modification de la fiche ${numeroDeFiche(m)}`,
+      donnees: Object.fromEntries(change),
+      avant: Object.fromEntries(change.map(([k]) => [k, m[k as keyof Membre] ?? null])),
+    },
+    (lot) => lot.update(doc(db, "membres", m.id), Object.fromEntries(change)),
+  );
+}
+
+/**
+ * Reprend l'ancienne liste : des fiches à compléter, sans versement ni recette.
+ * La catégorie est celle dont l'adhésion correspond au montant ; sinon la ligne est rendue.
+ */
+export function importerMembres(uid: string, lignes: LigneImportee[], categories: Categorie[]): { crees: Membre[]; sansCategorie: LigneImportee[] } {
+  exigerConnexion();
+  const crees: Membre[] = [];
+  const sansCategorie: LigneImportee[] = [];
+  for (const l of lignes) {
+    const mois = moisDe(l.dateAdhesion);
+    const c = categories.find((x) => x.active && tarifDuMois(x.tarifs, mois).adhesionCents === l.montantCents);
+    if (!c) {
+      sansCategorie.push(l);
+      continue;
+    }
+    crees.push(
+      enregistrer(
+        uid,
+        {
+          annee: Number(l.dateAdhesion.slice(0, 4)),
+          type: "personne", nom: l.nom, postnom: "", prenom: "", lieuNaissance: "", dateNaissance: null, sexe: "", etatCivil: "", profession: "", etudes: "",
+          adresse: "", telephone: "", email: "", province: "", nationalite: "", qualite: "", statut: "actif", situations: [],
+          categories: [{ categorieId: c.id, depuis: mois }],
+          adhesionCents: l.montantCents,
+          dateAdhesion: l.dateAdhesion,
+          premierMoisDu: premierMoisApresAdhesion(l.dateAdhesion),
+          sansCotisation: [],
+          declarationLe: null,
+          ancien: true,
+          reprises: [{ type: "adhesion", cents: l.montantCents, date: l.dateAdhesion }],
+        },
+        null,
+      ),
+    );
+  }
+  return { crees, sansCategorie };
+}
+
+export async function lirePhoto(membreId: string): Promise<string | null> {
+  const s = await getDoc(doc(db, "photos", membreId)).catch(() => null);
+  return s?.exists() ? (s.data().image as string) : null;
+}
+

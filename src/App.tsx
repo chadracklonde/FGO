@@ -1,11 +1,71 @@
-import { onAuthStateChanged, type User } from "firebase/auth";
+import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { useEffect, useState } from "react";
+import { Mention } from "./composants/Mention";
+import { useRoute } from "./composants/Route";
+import type { Utilisateur } from "./domaine/roles";
 import { auth } from "./donnees/firebase";
+import { FournisseurDeDonnees } from "./donnees/magasin";
+import { suivreUtilisateur } from "./donnees/utilisateurs";
+import { Accueil } from "./ecrans/Accueil";
+import { Adhesion } from "./ecrans/Adhesion";
 import { Connexion } from "./ecrans/Connexion";
+import { Encaisser } from "./ecrans/Encaisser";
+import { Membres } from "./ecrans/Membres";
+
+function Ecran() {
+  const { chemin, parametres } = useRoute();
+  if (chemin === "/membres") return <Membres />;
+  if (chemin === "/adhesion") return <Adhesion />;
+  if (chemin === "/encaisser") return <Encaisser key={parametres.get("membre")} membreId={parametres.get("membre")} />;
+  return <Accueil />;
+}
 
 export function App() {
   const [compte, setCompte] = useState<User | null | undefined>(undefined);
-  useEffect(() => onAuthStateChanged(auth, setCompte), []);
+  const [utilisateur, setUtilisateur] = useState<Utilisateur | null>(null);
+  const [motif, setMotif] = useState("");
+  const [sansCache, setSansCache] = useState(false);
+
+  useEffect(
+    () =>
+      onAuthStateChanged(auth, (c) => {
+        setUtilisateur(null);
+        setCompte(c);
+      }),
+    [],
+  );
+
+  const uid = compte?.uid;
+  useEffect(() => {
+    if (!uid) return;
+    setMotif("");
+    return suivreUtilisateur(
+      uid,
+      (u) => {
+        setSansCache(false);
+        if (u?.actif) return setUtilisateur(u);
+        setMotif(u ? "Ce compte est désactivé. Voyez le super admin." : "Ce compte n'a pas encore de rôle. Voyez le super admin.");
+        void signOut(auth);
+      },
+      () => setSansCache(true),
+    );
+  }, [uid]);
+
   if (compte === undefined) return null;
-  return compte ? <p>{compte.email}</p> : <Connexion />;
+  if (!compte) return <Connexion motif={motif} />;
+  if (!utilisateur)
+    return (
+      <div className="r">
+        <main className="contenu">
+          <p role="status">Ouverture de votre compte…</p>
+          {sansCache && !navigator.onLine && <div className="al warn">La première ouverture sur un appareil demande internet.</div>}
+        </main>
+        <Mention />
+      </div>
+    );
+  return (
+    <FournisseurDeDonnees key={utilisateur.uid} utilisateur={utilisateur}>
+      <Ecran />
+    </FournisseurDeDonnees>
+  );
 }

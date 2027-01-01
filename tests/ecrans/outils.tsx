@@ -1,0 +1,32 @@
+import { render } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { ASSOCIATION_DE_DEPART } from "../../src/domaine/association";
+import { copiePublique } from "../../src/domaine/carte";
+import { etatDuMembre } from "../../src/domaine/cotisant";
+import type { Membre } from "../../src/domaine/membre";
+import { aujourdhui, moisDe } from "../../src/domaine/mois";
+import type { Role } from "../../src/domaine/roles";
+import { CATEGORIES_DE_DEPART } from "../../src/domaine/tarifs";
+import { Contexte, type Magasin } from "../../src/donnees/magasin";
+import { ficheTest } from "../regles/fiche";
+
+export const membre = (o: Partial<Membre> = {}): Membre => ({
+  ...(ficheTest() as unknown as Membre), id: "m1", nom: "Exemple", postnom: "Kilo", prenom: "Nadine", dateNaissance: "1998-02-14",
+  categories: [{ categorieId: "physique", depuis: "2026-01" }], adhesionCents: 500, premierMoisDu: null, ancien: false, reprises: [], ...o,
+});
+
+export function afficher(ecran: ReactNode, role: Role, o: Partial<Magasin> = {}) {
+  const membres = o.membres ?? [membre()];
+  const versements = o.versements ?? [];
+  const tarifs = Object.fromEntries(CATEGORIES_DE_DEPART.map((c) => [c.id, c.tarifs]));
+  const etat: Magasin["etat"] = (m, plus = []) => etatDuMembre(m, [...versements, ...plus], new Set(), tarifs, moisDe(aujourdhui()));
+  const magasin: Magasin = {
+    membres, versements, categories: CATEGORIES_DE_DEPART, annulations: [], approbations: [], carnets: [], verifications: [], cartes_membres: [], validations_cartes: [],
+    utilisateur: { uid: "u1", nom: "Compte Démo", email: "demo@exemple.org", role, actif: true, remplacantJusquau: null },
+    association: ASSOCIATION_DE_DEPART, complet: true, charge: true, enLigne: true, saisies: [], derniereSynchro: null, serie: "A", annules: new Set(),
+    etat, categorieDe: (m) => CATEGORIES_DE_DEPART.find((c) => c.id === m.categories[0]!.categorieId), carteActive: () => undefined,
+    copieDe: (m, photo) => copiePublique({ membre: m, association: ASSOCIATION_DE_DEPART, categorie: "", dateAdhesion: null, historique: [], resteCents: 0, photo, aujourdhui: aujourdhui() }),
+    ...o,
+  };
+  return render(<Contexte value={magasin}>{ecran}</Contexte>);
+}

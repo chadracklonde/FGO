@@ -61,3 +61,72 @@ a.btn.s,a.btn.s:hover{color:#083a4c}
 .connexion .acces{display:flex;align-items:center;justify-content:center;padding:32px}
 .connexion .acces .col{width:420px}
 }
+/* Structure : téléphone d'abord, menu latéral à partir de 900 px */
+.cadre{display:flex;flex:1;align-items:stretch}
+.page{flex:1;min-width:0;display:flex;flex-direction:column}
+.contenu{padding:14px;display:flex;flex-direction:column;gap:14px;flex:1}
+.side{display:none}
+.side .enseigne{display:flex;gap:10px;align-items:center;padding:4px 6px 14px;font-family:Figtree,sans-serif;line-height:1.2}
+.side .enseigne span{background:#fff;border-radius:8px;padding:5px;display:flex}
+.side .enseigne img{width:34px;height:41px;object-fit:contain}
+.side button{font:inherit;font-size:15px;text-align:left;color:#fff;background:none;border:0;border-radius:7px;padding:9px 12px;cursor:pointer}
+.side button:hover{background:#0e5069}
+.top h1{font-size:18px}
+.top img{width:28px;height:34px;object-fit:contain}
+.top .quitter{min-height:36px;padding:4px 8px;border:0}
+.top h1+.quitter{margin-left:auto}
+.bnav{position:sticky;bottom:0;z-index:2}
+.dl.gros{font-size:18px}
+.etiquette{font-size:14px;font-weight:600;color:#36525c}
+.fichier{position:relative;overflow:hidden}
+.fichier input{position:absolute;inset:0;opacity:0;cursor:pointer}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+fieldset:disabled{opacity:.75}
+.grille{display:flex;flex-direction:column;gap:16px}
+.g3.fixe{display:flex;flex-direction:column;gap:12px}
+.filtres{display:flex;flex-direction:column;gap:12px}
+.table-membres{display:none}
+.mois{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.mois>div{border:1px solid #b9ccc8;border-radius:7px;padding:6px 4px;text-align:center;background:#fff}
+.mois small{display:block;font-size:12.5px;font-variant-numeric:tabular-nums}
+.mois .paye{background:#ddf1e0;color:#135c22}
+.mois .solde{background:#083a4c;color:#fff}
+.mois .reste{background:#fdeec2;color:#6b4700}
+.mois .avenir{color:#46616b;border-style:dashed}
+.cadre-photo{width:96px;height:120px;border:1px dashed #7d9894;border-radius:8px;display:flex;align-items:center;justify-content:center;background:#f4f8f7;overflow:hidden}
+.cadre-photo img{width:100%;height:100%;object-fit:cover}
+.signature-vide{border:1px dashed #7d9894;border-radius:8px;padding:12px;min-height:80px}
+.souche{width:100%;max-width:340px;border:1px solid #888}
+@media(min-width:900px){
+.side{display:flex}
+.mobile,.bnav,.liste-membres{display:none}
+.top{padding:14px 28px}
+.top h1{font-size:24px}
+.contenu{padding:22px 28px;gap:18px}
+.g3.fixe{display:grid}
+.g2.large{display:grid}
+.filtres{display:grid;grid-template-columns:2fr 1fr 1fr 1fr}
+.table-membres{display:table}
+.grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.mois{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:899px){.g2.large{display:flex;flex-direction:column}}
+.tag.module{font-size:14px;padding:6px 10px}
+.recu{max-width:300px;width:100%;margin:0 auto;border:1px solid #93aaa6;padding:14px;font-size:14px;display:flex;flex-direction:column;gap:3px;background:#fff}
+.recu>img{width:40px;height:48px;object-fit:contain}
+.recu>img,.recu>svg,.recu>.sigle{align-self:center}
+.recu>svg{margin-top:8px}
+.recu>strong,.recu .centre{text-align:center}
+.impression{display:none}
+@media print{
+body{background:#fff}
+.sig{display:none}
+.impression{display:block;font-family:'Source Sans 3',system-ui,sans-serif;color:#000}
+.impression .recu{border:0;padding:0;margin:0;max-width:72mm}
+}
+@media(min-width:900px){
+.encaissement{grid-template-areas:"saisie calcul" "suite calcul";grid-template-rows:auto 1fr}
+.zone-saisie{grid-area:saisie}.zone-calcul{grid-area:calcul}.zone-suite{grid-area:suite}
+}
+fieldset.card{border:1px solid #d3dfdc;padding:16px}
+fieldset.card>h2{float:none}

@@ -41,3 +41,7 @@ Les règles réservent la création des comptes au super admin. Le premier se cr
 3. Se connecter dans l'application. À la première connexion en ligne du super admin, les cinq catégories de départ et l'identité de la fondation (à compléter) sont créées.
 
 Tant que l'écran Utilisateurs n'est pas construit, les autres comptes se créent de la même façon. Valeurs de `role` : `superadmin`, `ca_ecriture`, `ca_lecture`, `secretaire`, `comptable`, `directeur`, `secretaire_general`. Pour un remplaçant du comptable, `remplacantJusquau` reçoit une date `AAAA-MM-JJ`.
+
+Tant que l'écran Paramètres n'est pas construit, l'adresse, le téléphone et l'e-mail de la fondation se saisissent dans la console : collection `parametres`, document `association`, champs `adresse`, `telephone` et `email`. Ils apparaissent sur la carte de membre.
+
+Avant d'imprimer la première carte ou le premier reçu, renseigner `VITE_URL_PUBLIQUE` : les codes QR imprimés gardent cette adresse.

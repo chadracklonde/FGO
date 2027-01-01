@@ -1,0 +1,122 @@
+import { cleanup, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ajouterMois, aujourdhui, moisDe } from "../../src/domaine/mois";
+import { Accueil } from "../../src/ecrans/Accueil";
+import { Adhesion } from "../../src/ecrans/Adhesion";
+import { Encaisser } from "../../src/ecrans/Encaisser";
+import { Membres } from "../../src/ecrans/Membres";
+import { Carte } from "../../src/impressions/Carte";
+import { ASSOCIATION_DE_DEPART } from "../../src/domaine/association";
+import { afficher, membre } from "./outils";
+
+const { encaisser, passerAuCarnet, creerMembre } = vi.hoisted(() => ({ encaisser: vi.fn(), passerAuCarnet: vi.fn(), creerMembre: vi.fn() }));
+vi.mock("../../src/donnees/appareil", () => ({ lireAppareil: () => ({ serie: "A", recu: 0, membre: 0 }), enregistrerAppareil: vi.fn(), prochainNumero: vi.fn() }));
+vi.mock("../../src/donnees/versements", () => ({ encaisser }));
+vi.mock("../../src/donnees/souches", () => ({ passerAuCarnet, ajouterSouche: vi.fn() }));
+vi.mock("../../src/donnees/membres", () => ({ creerMembre, lirePhoto: vi.fn() }));
+
+beforeEach(() => {
+  window.scrollTo = vi.fn();
+  encaisser.mockReset().mockReturnValue({ recuId: "r1", numero: "A-000001", codePublic: "c".repeat(32), versements: [] });
+  passerAuCarnet.mockReset();
+  creerMembre.mockReset();
+});
+afterEach(cleanup);
+
+const ancien = (premierMoisDu = ajouterMois(moisDe(aujourdhui()), -3)) => membre({ ancien: true, premierMoisDu });
+const cliquer = (nom: string | RegExp) => userEvent.click(screen.getByRole("button", { name: nom }));
+async function saisir(somme: string, taux = "2800") {
+  await userEvent.type(screen.getByLabelText("Somme reçue"), somme);
+  await userEvent.type(screen.getByLabelText(/Taux du jour/), taux);
+}
+
+test("chaque écran porte la mention, et la carte ne la porte pas", () => {
+  for (const ecran of [<Accueil />, <Membres />, <Adhesion />, <Encaisser membreId="m1" />]) {
+    const { container } = afficher(ecran, "superadmin");
+    expect(container.querySelector("footer")?.textContent).toBe("Made with love in DRC by Chadrack Londe");
+    cleanup();
+  }
+  const { container } = afficher(<Carte membre={membre()} association={ASSOCIATION_DE_DEPART} categorie="Membre physique" code="abc" delivreeLe="2026-12-31" photo={null} />, "superadmin");
+  expect(container.textContent).not.toContain("Chadrack");
+  expect(container.textContent).toContain("N° A-000001");
+});
+
+test("les actions suivent le rôle", () => {
+  afficher(<Accueil />, "ca_lecture");
+  expect(screen.queryByRole("link", { name: "Nouvelle adhésion" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Encaisser une cotisation" })).toBeNull();
+  cleanup();
+  afficher(<Encaisser membreId="m1" />, "secretaire");
+  expect(screen.getByText("Votre rôle ne permet pas d'encaisser.")).toBeTruthy();
+});
+
+test("un appareil jamais synchronisé n'encaisse pas", () => {
+  afficher(<Encaisser membreId="m1" />, "comptable", { complet: false });
+  expect(screen.queryByLabelText("Somme reçue")).toBeNull();
+});
+
+test("le taux doit être confirmé avant d'enregistrer", async () => {
+  afficher(<Encaisser membreId="m1" />, "comptable", { membres: [ancien()] });
+  await saisir("5");
+  await cliquer("Enregistrer le versement");
+  expect(screen.getByRole("alert").textContent).toBe("Cochez « Je confirme ce taux ».");
+  await userEvent.click(screen.getByLabelText(/Je confirme ce taux/));
+  await cliquer("Enregistrer le versement");
+  expect(screen.getByText("Voulez-vous un reçu électronique ?")).toBeTruthy();
+  expect(encaisser).not.toHaveBeenCalled();
+});
+
+test("le reçu électronique enregistre une seule fois, puis peut passer au carnet", async () => {
+  afficher(<Encaisser membreId="m1" />, "comptable", { membres: [ancien()] });
+  await saisir("5");
+  await userEvent.click(screen.getByLabelText(/Je confirme ce taux/));
+  await cliquer("Enregistrer le versement");
+  await cliquer("Oui, reçu électronique");
+  expect(screen.getByText("Reçu n° A-000001")).toBeTruthy();
+  await cliquer(/Impression impossible/);
+  await userEvent.type(screen.getByLabelText("Numéro du reçu du carnet"), "12");
+  await cliquer("Enregistrer sans photo");
+  expect(encaisser).toHaveBeenCalledTimes(1);
+  expect(encaisser.mock.calls[0]![2]).toMatchObject({ nature: "cotisation", montant: 500, devise: "USD", recu: "electronique" });
+  expect(passerAuCarnet.mock.calls[0]!.slice(1)).toEqual([expect.objectContaining({ recuId: "r1" }), "12", null]);
+});
+
+test("le reçu du carnet n'enregistre rien avant la validation et refuse un doublon", async () => {
+  afficher(<Encaisser membreId="m1" />, "comptable", { membres: [ancien()], carnets: [{ recuId: "x", numeroCarnet: "0012", par: "u1", photo: true }] });
+  await saisir("5");
+  await userEvent.click(screen.getByLabelText(/Je confirme ce taux/));
+  await cliquer("Enregistrer le versement");
+  await cliquer("Non, reçu du carnet");
+  expect(encaisser).not.toHaveBeenCalled();
+  await userEvent.type(screen.getByLabelText("Numéro du reçu du carnet"), "12");
+  await cliquer("Enregistrer sans photo");
+  expect(encaisser).not.toHaveBeenCalled();
+  await userEvent.type(screen.getByLabelText("Numéro du reçu du carnet"), "3");
+  await cliquer("Enregistrer sans photo");
+  expect(encaisser.mock.calls[0]![2]).toMatchObject({ recu: "manuel", numeroCarnet: "123" });
+});
+
+test("l'adhésion se paie avant les cotisations", async () => {
+  afficher(<Encaisser membreId="m1" />, "comptable");
+  await cliquer("Cotisation");
+  expect(screen.getByText(/n'est pas encore payée/)).toBeTruthy();
+  expect(screen.queryByLabelText("Somme reçue")).toBeNull();
+});
+
+test("la fiche incomplète est refusée, un mineur est signalé", async () => {
+  afficher(<Adhesion />, "secretaire");
+  await cliquer("Enregistrer la fiche");
+  expect(screen.getByRole("alert").textContent).toContain("la catégorie");
+  expect(creerMembre).not.toHaveBeenCalled();
+  await userEvent.type(screen.getByLabelText("Date de naissance"), ajouterMois(moisDe(aujourdhui()), -120) + "-01");
+  expect(screen.getByText(/Personne mineure/)).toBeTruthy();
+});
+
+test("la liste cherche et compte les membres", async () => {
+  afficher(<Membres />, "comptable", { membres: [membre(), membre({ id: "m2", nom: "Démo", numero: "A-000002" })] });
+  expect(screen.getByRole("status").textContent).toBe("2 membres affichés sur 2");
+  await userEvent.type(screen.getByLabelText("Rechercher"), "demo");
+  expect(screen.getByRole("status").textContent).toBe("1 membre affiché sur 2");
+  expect(within(screen.getByRole("table")).getByRole("link", { name: "Encaisser" }).getAttribute("href")).toBe("/encaisser?membre=m2");
+});

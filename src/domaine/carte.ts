@@ -1,17 +1,27 @@
 import type { Association } from "./association";
+import type { EtatDuMembre } from "./cotisant";
 import { estMineur, nomComplet, type Membre } from "./membre";
+import type { Mois } from "./types";
+
+/** État d'un mois de cotisation, sans montant. */
+export interface MoisPublic {
+  mois: Mois;
+  etat: "paye" | "partiel" | "du";
+}
 
 /** Ce que voit la personne qui scanne une carte. La situation n'y figure jamais. */
 export interface CartePublique {
-  numero: string;
+  numero?: string;
   nom?: string;
   photo?: string;
   dateAdhesion?: string;
   categorie?: string;
-  historique?: { date: string; cents: number }[];
+  historique?: MoisPublic[];
   resteCents?: number;
-  /** Jour du calcul du reste, qui n'est pas mis à jour entre deux versements. */
+  /** Jour du calcul de l'historique et du reste, qui ne changent pas entre deux versements. */
   resteAu?: string;
+  /** Absente, ou fausse si la mention « Carte valable » est masquée. */
+  mention?: false;
   active: boolean;
 }
 
@@ -39,7 +49,7 @@ export function copiePublique(d: {
   association: Association;
   categorie: string;
   dateAdhesion: string | null;
-  historique: { date: string; cents: number }[];
+  historique: MoisPublic[];
   resteCents: number;
   photo: string | null;
   aujourdhui: string;
@@ -47,22 +57,29 @@ export function copiePublique(d: {
   const { membre: m, association: { publique: p } } = d;
   const protege = estProtege(m, d.aujourdhui);
   return {
-    numero: m.numero,
+    ...(p.numero && { numero: m.numero }),
     ...(p.nom && { nom: nomComplet(m) }),
     ...(p.photo && !protege && d.photo && { photo: d.photo }),
     ...(p.date && d.dateAdhesion && { dateAdhesion: d.dateAdhesion }),
     ...(p.categorie && { categorie: d.categorie }),
     ...(p.historique && !protege && { historique: d.historique }),
-    ...(p.reste && !protege && { resteCents: d.resteCents, resteAu: d.aujourdhui }),
+    ...(p.reste && !protege && { resteCents: d.resteCents }),
+    ...((p.reste || p.historique) && !protege && { resteAu: d.aujourdhui }),
+    ...(!p.valable && { mention: false as const }),
     active: m.statut === "actif",
   };
 }
+
+/** Mois de l'année en cours, payés d'avance compris. */
+export const historiquePublic = (e: Pick<EtatDuMembre, "mois">, moisCourant: Mois): MoisPublic[] =>
+  e.mois.filter((m) => m.mois.slice(0, 4) === moisCourant.slice(0, 4)).map(({ mois, etat }) => ({ mois, etat }));
 
 /** Partie de la copie publique que chaque versement met à jour. */
 export function partVivante(c: CartePublique): Pick<CartePublique, "historique" | "resteCents" | "resteAu"> {
   return {
     ...(c.historique && { historique: c.historique }),
-    ...(c.resteCents !== undefined && { resteCents: c.resteCents, resteAu: c.resteAu }),
+    ...(c.resteCents !== undefined && { resteCents: c.resteCents }),
+    ...(c.resteAu && { resteAu: c.resteAu }),
   };
 }
 

@@ -14,7 +14,9 @@ export interface Association {
   /** Petit reste en francs qui compte comme payé. */
   seuilResteCdf: number;
   /** Ce que la page publique d'une carte montre. */
-  publique: { nom: boolean; photo: boolean; date: boolean; historique: boolean; categorie: boolean; reste: boolean };
+  publique: { nom: boolean; photo: boolean; date: boolean; historique: boolean; categorie: boolean; reste: boolean; numero: boolean; valable: boolean };
+  /** Vrai tant que les copies publiques des cartes n'ont pas toutes suivi le dernier réglage. */
+  copiesARefaire?: boolean;
 }
 
 export const ASSOCIATION_DE_DEPART: Association = {
@@ -28,8 +30,20 @@ export const ASSOCIATION_DE_DEPART: Association = {
   miseEnService: "",
   signataires: [],
   seuilResteCdf: 500,
-  publique: { nom: true, photo: true, date: true, historique: true, categorie: true, reste: true },
+  publique: { nom: true, photo: true, date: true, historique: true, categorie: true, reste: true, numero: true, valable: true },
 };
+
+/** Complète des paramètres enregistrés avant l'ajout d'une option. */
+export const lireAssociation = (d: Record<string, unknown>): Association => {
+  const a = d as unknown as Partial<Association>;
+  return { ...ASSOCIATION_DE_DEPART, ...a, publique: { ...ASSOCIATION_DE_DEPART.publique, ...a.publique } };
+};
+
+/** Texte imprimé au-dessus de la signature d'une carte. */
+export const titreDuSignataire = (fonction: string | undefined): string =>
+  !fonction || /^(le )?directeur ex[ée]cutif$/i.test(fonction.trim()) ? "Le Directeur Exécutif" : fonction;
+
+export const fonctionComplete = (s: { fonction: string; interim: boolean }): string => s.fonction + (s.interim ? " a.i." : "");
 
 /** Date de mise en service, ou vide si elle manque ou si elle est mal saisie dans la console. */
 export function dateDeMiseEnService(a: Pick<Association, "miseEnService">): string {

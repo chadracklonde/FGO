@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { aujourdhui } from "../domaine/mois";
-import { peutEditerFiches, peutEncaisser, peutVoirCartes, peutVoirSouches } from "../domaine/roles";
+import { peutEditerFiches, peutEncaisser, peutImprimerSignee, peutVoirCartes, peutVoirParametres, peutVoirSouches, type Utilisateur } from "../domaine/roles";
 import { seDeconnecter } from "../donnees/compte";
 import { useMagasin } from "../donnees/magasin";
 import { Logo } from "./Logo";
@@ -11,9 +11,25 @@ import { Lien } from "./Route";
 const FAMILLE = ["/cotisations", "/versements", "/souches", "/cartes"];
 
 /** Écrans groupés sous une entrée du menu : leurs onglets s'affichent partout. */
-const GROUPES: { nom: string; onglets: [chemin: string, texte: string][] }[] = [
+const GROUPES: { nom: string; onglets: [chemin: string, texte: string, ouvert?: (u: Utilisateur) => boolean][] }[] = [
+  {
+    nom: "Paramètres",
+    onglets: [
+      ["/parametres", "Identité", peutVoirParametres],
+      ["/parametres/categories", "Catégories", peutVoirParametres],
+      ["/parametres/devises", "Devises", peutVoirParametres],
+      ["/parametres/signature", "Signature", peutImprimerSignee],
+      ["/parametres/page-publique", "Page publique", peutVoirParametres],
+    ],
+  },
   { nom: "Mon compte", onglets: [["/refusees", "Saisies refusées"], ["/compte", "Mon compte"]] },
 ];
+
+const ongletsDe = (chemin: string, u: Utilisateur) =>
+  GROUPES.find((g) => g.onglets.some(([a]) => a === chemin))?.onglets.filter(([, , ouvert]) => !ouvert || ouvert(u)) ?? [];
+
+/** Premier écran des paramètres ouvert à cette personne. */
+export const entreeDesParametres = (u: Utilisateur): string | undefined => ongletsDe("/parametres", u)[0]?.[0];
 
 function useMenu() {
   const { utilisateur: u } = useMagasin();
@@ -26,6 +42,7 @@ function useMenu() {
     { a: "/versements", court: "Versements", long: "Versements", visible: true, trace: null },
     { a: "/souches", court: "Souches", long: "Souches", visible: peutVoirSouches(u), trace: null },
     { a: "/cartes", court: "Cartes", long: "Cartes de membre", visible: peutVoirCartes(u), trace: null },
+    { a: entreeDesParametres(u) ?? "", court: "Paramètres", long: "Paramètres", visible: !!entreeDesParametres(u), trace: null },
     { a: "/compte", court: "Compte", long: "Mon compte", visible: true, trace: null },
   ].filter((x) => x.visible);
 }
@@ -39,10 +56,10 @@ export function PastilleSynchro() {
 
 export function Coquille({ titre, chemin, synchro = true, children }: { titre: string; chemin: string; synchro?: boolean; children: ReactNode }) {
   const menu = useMenu();
-  const { saisies } = useMagasin();
+  const { saisies, utilisateur } = useMagasin();
   const famille = FAMILLE.includes(chemin);
   const groupe = GROUPES.find((g) => g.onglets.some(([a]) => a === chemin));
-  const onglets = groupe?.onglets ?? [];
+  const onglets = ongletsDe(chemin, utilisateur);
   const actif = (a: string) => a === chemin || onglets.some(([o]) => o === a);
 
   async function quitter() {
@@ -71,7 +88,7 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
           </header>
           <main className="contenu">
             {famille && <nav className="onglets" aria-label="Cotisations et cartes">{menu.filter((x) => FAMILLE.includes(x.a)).map((x) => <Lien key={x.a} a={x.a} courant={x.a === chemin} className={x.a === chemin ? "on" : ""}>{x.court}</Lien>)}</nav>}
-            {groupe && <nav className="onglets fixes" aria-label={groupe.nom}>{onglets.map(([a, t]) => <Lien key={a} a={a} courant={a === chemin} className={a === chemin ? "on" : ""}>{t}</Lien>)}</nav>}
+            {groupe && onglets.length > 1 && <nav className="onglets fixes" aria-label={groupe.nom}>{onglets.map(([a, t]) => <Lien key={a} a={a} courant={a === chemin} className={a === chemin ? "on" : ""}>{t}</Lien>)}</nav>}
             {children}
           </main>
         </div>

@@ -52,6 +52,10 @@ export const peutVoirCartes = (u: Utilisateur): boolean => dirige(u) || parmi(u,
 /** Les images de la signature et du sceau ne sortent que pour ces deux rôles. */
 export const peutImprimerSignee = (u: Utilisateur): boolean => parmi(u, "superadmin", "directeur");
 
+/** Le super admin règle les paramètres ; le conseil d'administration en modification les lit. */
+export const peutRegler = (u: Utilisateur): boolean => parmi(u, "superadmin");
+export const peutVoirParametres = (u: Utilisateur): boolean => parmi(u, "superadmin", "ca_ecriture");
+
 export const peutPreparerCarte = (u: Utilisateur, date: string): boolean =>
   peutEncaisser(u, date) || peutEditerFiches(u) || peutValiderCarte(u);
 
@@ -70,6 +74,8 @@ export const ECRANS_DES_MODULES: Record<string, string> = {
   Membres: "/membres",
   "Cotisations et reçus": "/cotisations",
   "Cartes et QR": "/cartes",
+  Paramètres: "/parametres",
+  "Paramètres (lecture)": "/parametres",
 };
 
 export const modulesDuRole = (u: Utilisateur): string[] => ["Membres", "Cotisations et reçus", ...MODULES[u.role]];

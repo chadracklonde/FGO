@@ -16,6 +16,6 @@ export function CodeQr({ texte, taille, titre }: { texte: string; taille: number
   );
 }
 
-const SITE = (import.meta.env.VITE_URL_PUBLIQUE as string | undefined) || location.origin;
+export const SITE = (import.meta.env.VITE_URL_PUBLIQUE as string | undefined) || location.origin;
 export const lienRecu = (code: string) => `${SITE}/r/${code}`;
 export const lienCarte = (code: string) => `${SITE}/c/${code}`;

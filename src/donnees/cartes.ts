@@ -1,9 +1,9 @@
-import { doc, getDoc, serverTimestamp, setDoc, type WriteBatch } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, type WriteBatch } from "firebase/firestore";
 import type { CarteMembre, CartePublique } from "../domaine/carte";
 import type { Membre } from "../domaine/membre";
 import { aujourdhui } from "../domaine/mois";
 import type { Utilisateur } from "../domaine/roles";
-import { codeAleatoire, envoyerLot, exigerConnexion } from "./envoi";
+import { codeAleatoire, ecrireEnLigne, envoyerLot } from "./envoi";
 import { db } from "./firebase";
 
 function poserCarte(lot: WriteBatch, u: Utilisateur, membreId: string, copie: CartePublique): CarteMembre {
@@ -33,7 +33,8 @@ export function remplacerCarte(u: Utilisateur, perdue: CarteMembre, m: Membre, c
     { uid: u.uid, action: "carte perdue, remplacée", objet: `membres/${m.id}`, resume: `Remplacement de la carte ${m.numero}` },
     (lot) => {
       lot.update(doc(db, "cartes_membres", perdue.code), { active: false });
-      lot.update(doc(db, "cartes", perdue.code), { active: false });
+      // La copie publique d'une carte perdue ne garde aucune information sur le membre.
+      lot.set(doc(db, "cartes", perdue.code), { active: false });
       poserCarte(lot, u, m.id, copie);
     },
   );
@@ -47,17 +48,33 @@ export function noterImpression(u: Utilisateur, c: CarteMembre, numero: string, 
   );
 }
 
-/** Images de la signature et du sceau : lisibles par le super admin et le Directeur exécutif seulement. */
-export async function lireSignatures(): Promise<{ signature: string | null; sceau: string | null }> {
-  const lire = async (id: string) => {
-    const s = await getDoc(doc(db, "signatures", id)).catch(() => null);
-    return s?.exists() ? (s.data().image as string) : null;
-  };
-  const [signature, sceau] = await Promise.all([lire("signature"), lire("sceau")]);
-  return { signature, sceau };
+/** Image de signature ou de sceau, avec la personne qui signe. */
+export interface ImageSignee {
+  image: string;
+  signataire?: string;
+  fonction?: string;
+  parNom?: string;
+  le?: number;
+}
+export type TypeDImage = "signature" | "sceau";
+
+/** Lisible par le super admin et le Directeur exécutif seulement. Rend null si l'image manque. */
+export async function lireSignataire(id: TypeDImage): Promise<ImageSignee | null> {
+  const s = await getDoc(doc(db, "signatures", id));
+  if (!s.exists()) return null;
+  const { le, ...d } = s.data();
+  return { ...(d as ImageSignee), le: le?.toMillis?.() };
 }
 
-export async function enregistrerSignature(id: "signature" | "sceau", image: string): Promise<void> {
-  exigerConnexion();
-  await setDoc(doc(db, "signatures", id), { image });
+/** Pour l'impression : une image absente, ou hors de cet appareil, vaut null. */
+export async function lireSignatures(): Promise<{ signature: string | null; sceau: string | null; fonction?: string }> {
+  const [signature, sceau] = await Promise.all((["signature", "sceau"] as const).map((id) => lireSignataire(id).catch(() => null)));
+  return { signature: signature?.image ?? null, sceau: sceau?.image ?? null, fonction: signature?.fonction };
 }
+
+export const enregistrerSignature = (u: Utilisateur, id: TypeDImage, image: string, s: { nom: string; fonction: string }): Promise<void> =>
+  ecrireEnLigne({ uid: u.uid, action: `${id} enregistré${id === "signature" ? "e" : ""}`, objet: `signatures/${id}`, detail: `${s.nom}, ${s.fonction}` }, (lot) =>
+    lot.set(doc(db, "signatures", id), { image, signataire: s.nom, fonction: s.fonction, par: u.uid, parNom: u.nom, le: serverTimestamp() }));
+
+export const retirerSignature = (uid: string, id: TypeDImage): Promise<void> =>
+  ecrireEnLigne({ uid, action: `${id} retiré${id === "signature" ? "e" : ""}`, objet: `signatures/${id}` }, (lot) => lot.delete(doc(db, "signatures", id)));

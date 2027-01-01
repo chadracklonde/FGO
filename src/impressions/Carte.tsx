@@ -2,7 +2,7 @@ import "@fontsource-variable/archivo/standard.css";
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { CodeQr, lienCarte } from "../composants/CodeQr";
 import { Logo } from "../composants/Logo";
-import type { Association } from "../domaine/association";
+import { titreDuSignataire, type Association } from "../domaine/association";
 import type { Membre } from "../domaine/membre";
 import { formatDate } from "../domaine/mois";
 import "./carte.css";
@@ -60,6 +60,8 @@ interface CarteDelivree extends Porteur {
   /** Images appliquées seulement après la validation de la carte. */
   signature?: string | null;
   sceau?: string | null;
+  /** Fonction de la personne dont la signature est apposée. */
+  fonction?: string;
 }
 
 /** Un aperçu n'a ni code QR, ni signature, ni sceau, et disparaît à l'impression. */
@@ -107,7 +109,7 @@ export function Carte(carte: DonneesCarte) {
             <div className="tx lab" style={{ left: 40, top: 418 }}>Délivrée à {a.lieu}, le <b>{formatDate(delivree.delivreeLe)}</b></div>
           </>
         )}
-        <div className="tx lab" style={{ left: 566, top: 418, width: 250, textAlign: "center" }}>Le Directeur Exécutif</div>
+        <div className="tx lab" style={{ left: 566, top: 418, width: 250, textAlign: "center" }}>{titreDuSignataire(delivree?.fonction)}</div>
         <div style={{ left: 586, top: 456, width: 210, borderBottom: "1.5px dashed #9bb0b7" }} />
         {delivree?.sceau && <img src={delivree.sceau} alt="" style={{ left: 520, top: 376, height: 90 }} />}
         {delivree?.signature && <img src={delivree.signature} alt="" style={{ left: 606, top: 420, width: 170, height: 46, objectFit: "contain" }} />}

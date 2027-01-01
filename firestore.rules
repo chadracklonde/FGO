@@ -372,9 +372,10 @@ service cloud.firestore {
       allow get: if true;
       allow create, update: if prepareCartes()
         && code.matches('^[0-9a-f]{32}$')
-        && request.resource.data.keys().hasOnly(['numero', 'nom', 'photo', 'dateAdhesion', 'categorie', 'historique', 'resteCents', 'resteAu', 'active'])
+        && request.resource.data.keys().hasOnly(['numero', 'nom', 'photo', 'dateAdhesion', 'categorie', 'historique', 'resteCents', 'resteAu', 'active', 'mention'])
         && request.resource.data.active is bool
-        && request.resource.data.numero == membreDeLaCarte(code).numero
+        && request.resource.data.get('mention', false) == false
+        && (!('numero' in request.resource.data) || request.resource.data.numero == membreDeLaCarte(code).numero)
         && (!('photo' in request.resource.data) || imageLegere(request.resource.data.photo))
         && (!request.resource.data.keys().hasAny(['photo', 'historique', 'resteCents', 'resteAu']) || !protege(membreDeLaCarte(code)))
         && (!request.resource.data.active || getAfter(chemin('cartes_membres', code)).data.active == true);
@@ -418,8 +419,10 @@ service cloud.firestore {
       allow get: if aRole(['superadmin', 'directeur']);
       allow create, update: if aRole(['superadmin', 'directeur'])
         && id in ['signature', 'sceau']
-        && request.resource.data.keys().hasOnly(['image'])
+        && request.resource.data.keys().hasOnly(['image', 'signataire', 'fonction', 'par', 'parNom', 'le'])
+        && request.resource.data.get('par', request.auth.uid) == request.auth.uid
         && imageLegere(request.resource.data.image);
+      allow delete: if aRole(['superadmin', 'directeur']);
     }
   }
 }

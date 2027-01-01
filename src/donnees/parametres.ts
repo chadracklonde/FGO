@@ -1,8 +1,9 @@
-import { doc, runTransaction, setDoc } from "firebase/firestore";
+import { doc, runTransaction, updateDoc, writeBatch } from "firebase/firestore";
 import { ASSOCIATION_DE_DEPART, type Association } from "../domaine/association";
+import type { CartePublique } from "../domaine/carte";
 import { CATEGORIES_DE_DEPART } from "../domaine/tarifs";
 import type { Categorie } from "../domaine/types";
-import { exigerConnexion } from "./envoi";
+import { ecrireEnLigne } from "./envoi";
 import { db } from "./firebase";
 
 /** Crée l'identité à compléter et les cinq catégories si la base est vide. Super admin, en ligne. */
@@ -15,13 +16,46 @@ export async function initialiserParametres(): Promise<void> {
   });
 }
 
-export async function enregistrerAssociation(a: Association): Promise<void> {
-  exigerConnexion();
-  await setDoc(doc(db, "parametres", "association"), a);
+/** Enregistre seulement les champs changés. Le journal garde les anciennes valeurs, sauf l'image du logo. */
+export async function enregistrerAssociation(uid: string, avant: Association, champs: Partial<Association>): Promise<void> {
+  const change = (Object.keys(champs) as (keyof Association)[]).filter((k) => JSON.stringify(champs[k]) !== JSON.stringify(avant[k]));
+  if (!change.length) return;
+  await ecrireEnLigne(
+    {
+      uid,
+      action: "paramètres modifiés",
+      objet: "parametres/association",
+      avant: Object.fromEntries(change.filter((k) => k !== "logo").map((k) => [k, avant[k] ?? null])),
+      detail: change.join(", "),
+    },
+    (lot) => lot.set(doc(db, "parametres", "association"), Object.fromEntries(change.map((k) => [k, champs[k]])), { merge: true }),
+  );
 }
 
 /** Une catégorie se désactive, elle ne se supprime pas. */
-export async function enregistrerCategorie({ id, ...c }: Categorie): Promise<void> {
-  exigerConnexion();
-  await setDoc(doc(db, "categories", id), c);
+export const enregistrerCategorie = (uid: string, avant: Categorie | null, { id, ...c }: Categorie): Promise<void> =>
+  ecrireEnLigne(
+    { uid, action: avant ? "catégorie modifiée" : "catégorie créée", objet: `categories/${id}`, detail: c.nom, ...(avant && { avant: { nom: avant.nom, active: avant.active, tarifs: avant.tarifs } }) },
+    (lot) => lot.set(doc(db, "categories", id), c),
+  );
+
+/** Les règles d'accès lisent au plus vingt documents par lot : cinq cartes à la fois. */
+const CARTES_PAR_LOT = 5;
+
+/**
+ * Enregistre ce que la page publique montre, puis réécrit la copie de chaque carte.
+ * Une coupure laisse `copiesARefaire` : il suffit d'enregistrer à nouveau.
+ */
+export async function enregistrerPublique(uid: string, publique: Association["publique"], copies: { code: string; copie: CartePublique }[], avant: Association): Promise<void> {
+  const association = doc(db, "parametres", "association");
+  await ecrireEnLigne(
+    { uid, action: "page publique réglée", objet: "parametres/association", avant: { publique: avant.publique }, detail: `Masqué : ${Object.entries(publique).filter(([, v]) => !v).map(([k]) => k).join(", ") || "rien"}` },
+    (lot) => lot.set(association, { publique, copiesARefaire: true }, { merge: true }),
+  );
+  for (let i = 0; i < copies.length; i += CARTES_PAR_LOT) {
+    const lot = writeBatch(db);
+    for (const { code, copie } of copies.slice(i, i + CARTES_PAR_LOT)) lot.set(doc(db, "cartes", code), copie);
+    await lot.commit();
+  }
+  await updateDoc(association, { copiesARefaire: false });
 }

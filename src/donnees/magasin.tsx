@@ -1,8 +1,8 @@
 import { collection, doc, onSnapshot, type DocumentData } from "firebase/firestore";
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ASSOCIATION_DE_DEPART, type Association } from "../domaine/association";
+import { ASSOCIATION_DE_DEPART, lireAssociation, type Association } from "../domaine/association";
 import type { Decision } from "../domaine/annulations";
-import { copiePublique, type CarteMembre, type CartePublique } from "../domaine/carte";
+import { copiePublique, historiquePublic, type CarteMembre, type CartePublique } from "../domaine/carte";
 import { etatDuMembre, type EtatDuMembre } from "../domaine/cotisant";
 import type { Membre } from "../domaine/membre";
 import { aujourdhui, moisDe } from "../domaine/mois";
@@ -69,7 +69,7 @@ export interface Magasin extends Collections {
   etat: (m: Membre, enPlus?: Versement[], enMoins?: string[]) => EtatDuMembre;
   motifDe: (m: Membre, recuId: string) => string;
   categorieDe: (m: Membre) => Categorie | undefined;
-  copieDe: (m: Membre, photo: string | null, enPlus?: Versement[], enMoins?: string[]) => CartePublique;
+  copieDe: (m: Membre, photo: string | null, enPlus?: Versement[], enMoins?: string[], publique?: Association["publique"]) => CartePublique;
   carteActive: (m: Membre) => CarteMembre | undefined;
 }
 
@@ -131,7 +131,7 @@ export function FournisseurDeDonnees({ utilisateur: u, children }: { utilisateur
     });
     arrets.push(
       onSnapshot(doc(db, "parametres", "association"), { includeMetadataChanges: true }, (s) => {
-        if (s.exists()) setAssociation({ ...ASSOCIATION_DE_DEPART, ...(s.data() as Association) });
+        if (s.exists()) setAssociation(lireAssociation(s.data()));
         marquer("association", s.metadata.fromCache);
       }),
     );
@@ -182,20 +182,14 @@ export function FournisseurDeDonnees({ utilisateur: u, children }: { utilisateur
       motifDe: (m, recuId) => motifDuRecu(m, versementsDe(m, []), annules, tarifs, moisCourant, recuId, categorieDe(m)?.nom ?? ""),
       categorieDe,
       carteActive: (m) => donnees.cartes_membres.find((c) => c.membreId === m.id && c.active),
-      copieDe: (m, photo, enPlus = [], enMoins = []) => {
+      copieDe: (m, photo, enPlus = [], enMoins = [], publique = association.publique) => {
         const e = etat(m, enPlus, enMoins);
-        const ecartes = sans(enMoins);
         return copiePublique({
           membre: m,
-          association,
+          association: { ...association, publique },
           categorie: categorieDe(m)?.nom ?? "",
           dateAdhesion: m.dateAdhesion ?? e.adhesion.dateSolde,
-          historique: [
-            ...m.reprises.filter((r) => r.type === "cotisation"),
-            ...versementsDe(m, enPlus).filter((v) => v.type === "cotisation" && !ecartes.has(v.recuId)),
-          ]
-            .map(({ date, cents }) => ({ date, cents }))
-            .sort((a, b) => b.date.localeCompare(a.date)),
+          historique: historiquePublic(e, moisCourant),
           resteCents: e.adhesion.resteCents + e.resteCents,
           photo,
           aujourdhui: aujourdhui(),

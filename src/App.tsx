@@ -17,6 +17,11 @@ import { Fiche } from "./ecrans/Fiche";
 import { Membres } from "./ecrans/Membres";
 import { MotDePasseOublie } from "./ecrans/MotDePasseOublie";
 import { Refusees } from "./ecrans/Refusees";
+import { Categories } from "./ecrans/parametres/Categories";
+import { Devises } from "./ecrans/parametres/Devises";
+import { Identite } from "./ecrans/parametres/Identite";
+import { PagePublique } from "./ecrans/parametres/PagePublique";
+import { Signature } from "./ecrans/parametres/Signature";
 import { Souches } from "./ecrans/Souches";
 import { Versements } from "./ecrans/Versements";
 
@@ -32,6 +37,11 @@ function Ecran() {
   if (chemin === "/souches") return <Souches />;
   if (chemin === "/refusees") return <Refusees />;
   if (chemin === "/compte") return <Compte />;
+  if (chemin === "/parametres") return <Identite />;
+  if (chemin === "/parametres/categories") return <Categories />;
+  if (chemin === "/parametres/devises") return <Devises />;
+  if (chemin === "/parametres/signature") return <Signature />;
+  if (chemin === "/parametres/page-publique") return <PagePublique />;
   return <Accueil />;
 }
 

@@ -74,7 +74,7 @@ function Detail({ l: { c, m, etat }, message, suivre }: { l: Ligne; message: str
   const ref = useRef<HTMLDivElement>(null);
   const [photo, setPhoto] = useState<string | null | undefined>(undefined);
   const [photoAbsente, setPhotoAbsente] = useState(false);
-  const [tirage, setTirage] = useState<{ signature?: string; sceau?: string } | null>(null);
+  const [tirage, setTirage] = useState<{ signature?: string; sceau?: string; fonction?: string } | null>(null);
   const [confirme, setConfirme] = useState(false);
   const [erreur, setErreur] = useState("");
   const soldee = d.etat(m).adhesion.soldee;
@@ -107,8 +107,8 @@ function Detail({ l: { c, m, etat }, message, suivre }: { l: Ligne; message: str
 
   async function imprimerSignee() {
     setErreur("");
-    const { signature, sceau } = await lireSignatures();
-    if (signature && sceau) setTirage({ signature, sceau });
+    const { signature, sceau, fonction } = await lireSignatures();
+    if (signature && sceau) setTirage({ signature, sceau, fonction });
     else setErreur("Les images de la signature et du sceau ne sont pas enregistrées, ou pas sur cet appareil. Imprimez sans, ou réessayez avec internet.");
   }
   const sans = (texte: string, cls = "btn s") => <button type="button" className={cls} disabled={!pret} onClick={() => { setErreur(""); setTirage({}); }}>{texte}</button>;
@@ -117,7 +117,7 @@ function Detail({ l: { c, m, etat }, message, suivre }: { l: Ligne; message: str
     <div className="card">
       <div className="row" style={{ justifyContent: "space-between" }}><h2>{nomComplet(m)}</h2><span className={`tag ${ETATS[etat][1]}`}>{ETATS[etat][0]}</span></div>
       <span className="note">Recto et verso · 85,6 × 54 mm</span>
-      <div ref={ref} className="carte-detail"><Carte membre={m} association={d.association} categorie={d.categorieDe(m)?.nom ?? ""} code={c.code} delivreeLe={c.delivreeLe} photo={photo ?? null} signature={tirage?.signature} sceau={tirage?.sceau} /></div>
+      <div ref={ref} className="carte-detail"><Carte membre={m} association={d.association} categorie={d.categorieDe(m)?.nom ?? ""} code={c.code} delivreeLe={c.delivreeLe} photo={photo ?? null} signature={tirage?.signature} sceau={tirage?.sceau} fonction={tirage?.fonction} /></div>
       {photoAbsente && <div className="al warn">La photo de ce membre n'est pas sur cet appareil. Connectez-vous à internet pour la voir, valider et imprimer.</div>}
       {validation?.le !== undefined && <p className="note">Validée {signataire({ le: validation.le, absenceDirecteur: !!validation.absenceDirecteur })}.</p>}
       {!soldee && <div className="al bad">L'adhésion n'est plus soldée. Cette carte ne peut être ni validée ni imprimée.</div>}

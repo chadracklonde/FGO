@@ -1,5 +1,5 @@
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
+import { deleteDoc, deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, test } from "vitest";
 import { accepte, en, ficheTest, lotDeVersement, ouvrir, refuse, semer } from "./outils";
 
@@ -85,6 +85,12 @@ test("la signature et le sceau : super admin et directeur seulement", async () =
   for (const uid of ["admin", "directeur"]) await accepte(getDoc(doc(en(env, uid), "signatures/signature")));
   for (const uid of ["sg", "comptable", "secretaire", "ca", "lecteur", null]) await refuse(getDoc(doc(en(env, uid), "signatures/signature")));
   await refuse(setDoc(doc(en(env, "secretaire"), "signatures/sceau"), { image }));
+  const complet = { image, signataire: "Essai", fonction: "Directeur exécutif", par: "directeur", parNom: "Démo", le: serverTimestamp() };
+  await accepte(setDoc(doc(en(env, "directeur"), "signatures/sceau"), complet));
+  await refuse(setDoc(doc(en(env, "directeur"), "signatures/sceau"), { ...complet, par: "admin" }));
+  await refuse(setDoc(doc(en(env, "directeur"), "signatures/autre"), complet));
+  for (const uid of ["sg", "ca", "secretaire"]) await refuse(deleteDoc(doc(en(env, uid), "signatures/sceau")));
+  await accepte(deleteDoc(doc(en(env, "directeur"), "signatures/sceau")));
 });
 
 test("le plus gros encaissement passe en une opération : deux parts, carnet, photo, carte et journal", async () => {
@@ -93,7 +99,7 @@ test("le plus gros encaissement passe en une opération : deux parts, carnet, ph
   const b = lotDeVersement(db, "comptable", { versement: { type: "adhesion", montant: 200, cents: 200, recu: "manuel", numeroCarnet: "12" }, surplus: { montant: 600, cents: 600 } });
   b.set(doc(db, "carnets/v1"), { numeroCarnet: "12", par: "comptable", photo: true, le: serverTimestamp() });
   b.set(doc(db, "justificatifs/v1"), { image });
-  b.update(doc(db, "cartes", code), { historique: [{ date: "2026-12-10", cents: 800 }], resteCents: 0, resteAu: "2026-12-10" });
+  b.update(doc(db, "cartes", code), { historique: [{ mois: "2026-12", etat: "paye" }], resteCents: 0, resteAu: "2026-12-10" });
   b.set(doc(db, "journal/j1"), { auteur: "comptable", action: "versement", objet: "versements/v1", date: serverTimestamp() });
   await accepte(b.commit());
 });
@@ -120,5 +126,27 @@ test("une carte perdue est remplacée en une opération", async () => {
   b.update(doc(db, "cartes", code), { active: false });
   b.set(doc(db, "cartes_membres", nouveau), { membreId: "m1", active: true, delivreeLe: "2027-01-01", creePar: "directeur", le: serverTimestamp() });
   b.set(doc(db, "cartes", nouveau), { numero: "A-000001", nom: "ESSAI", active: true });
+  await accepte(b.commit());
+});
+
+test("le super admin réécrit les copies publiques quand une information est masquée, par groupes de cinq", async () => {
+  const codes = ["1", "2", "3", "4", "5"].map((x) => x.repeat(32));
+  await accepte(preparer("comptable", "m1", { photo: image, historique: [], resteCents: 0, resteAu: "2027-01-01" }));
+  for (const [i, c] of codes.slice(0, 4).entries()) await accepte(preparer("comptable", i % 2 ? "mineur" : "m1", {}, c));
+  const db = en(env, "admin");
+  const b = writeBatch(db);
+  for (const c of [code, ...codes.slice(0, 4)]) b.set(doc(db, "cartes", c), { mention: false, active: true });
+  await accepte(b.commit());
+  const copie = (await getDoc(doc(en(env, null), "cartes", code))).data()!;
+  if (Object.keys(copie).sort().join() !== "active,mention") throw new Error("La copie publique garde des informations masquées");
+  await refuse(updateDoc(doc(db, "cartes", code), { mention: true }));
+});
+
+test("la copie d'une carte désactivée ne garde aucune information", async () => {
+  await accepte(preparer("comptable", "m1", { photo: image }));
+  const db = en(env, "directeur");
+  const b = writeBatch(db);
+  b.update(doc(db, "cartes_membres", code), { active: false });
+  b.set(doc(db, "cartes", code), { active: false });
   await accepte(b.commit());
 });

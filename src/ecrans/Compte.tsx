@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Coquille } from "../composants/Coquille";
+import { Coquille, entreeDesParametres } from "../composants/Coquille";
+import { Lien } from "../composants/Route";
 import { formatDate, formatInstant } from "../domaine/mois";
 import { LIBELLES } from "../domaine/roles";
 import { changerMotDePasse, seDeconnecter } from "../donnees/compte";
@@ -45,6 +46,7 @@ export function Compte() {
             <div className="dl"><span>Appareil</span><span>{serie ? `Série ${serie}` : "Sans série de numéros"}</span></div>
             <div className="dl"><span>Dernière synchronisation</span><span className="num">{derniereSynchro ? formatInstant(derniereSynchro) : "jamais"}</span></div>
           </div>
+          {entreeDesParametres(u) && <Lien a={entreeDesParametres(u)!} className="btn s">Ouvrir les paramètres</Lien>}
           <p className="note">Le rôle est attribué par le super admin. Chaque appareil est personnel.</p>
         </div>
         <div className="col">

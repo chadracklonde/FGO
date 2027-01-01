@@ -7,13 +7,13 @@ import { ficheTest } from "../regles/fiche";
 const membre = (o: Partial<Membre> = {}): Membre => ({ ...(ficheTest() as unknown as Membre), id: "m1", ...o });
 const donnees = (o: Partial<Parameters<typeof copiePublique>[0]> = {}) => ({
   membre: membre(), association: ASSOCIATION_DE_DEPART, categorie: "Membre physique", dateAdhesion: "2026-07-03",
-  historique: [{ date: "2026-08-01", cents: 500 }], resteCents: 200, photo: "data:image/webp;base64,AAAA", aujourdhui: "2027-01-01", ...o,
+  historique: [{ mois: "2027-01", etat: "partiel" as const }], resteCents: 200, photo: "data:image/webp;base64,AAAA", aujourdhui: "2027-01-01", ...o,
 });
 
 test("la copie publique d'un adulte montre tout ce qui est autorisé", () => {
   expect(copiePublique(donnees())).toEqual({
     numero: "A-000001", nom: "ESSAI Kilo Nadine", photo: "data:image/webp;base64,AAAA", dateAdhesion: "2026-07-03", categorie: "Membre physique",
-    historique: [{ date: "2026-08-01", cents: 500 }], resteCents: 200, resteAu: "2027-01-01", active: true,
+    historique: [{ mois: "2027-01", etat: "partiel" }], resteCents: 200, resteAu: "2027-01-01", active: true,
   });
 });
 
@@ -44,9 +44,9 @@ test("la situation n'apparaît jamais", () => {
 });
 
 test("une information masquée dans les paramètres est absente", () => {
-  const rien = { nom: false, photo: false, date: false, historique: false, categorie: false, reste: false };
+  const rien = { nom: false, photo: false, date: false, historique: false, categorie: false, reste: false, numero: false, valable: false };
   const c = copiePublique(donnees({ association: { ...ASSOCIATION_DE_DEPART, publique: rien } }));
-  expect(c).toEqual({ numero: "A-000001", active: true });
+  expect(c).toEqual({ mention: false, active: true });
 });
 
 test("la carte d'un membre suspendu n'est pas valable", () => {
@@ -54,7 +54,7 @@ test("la carte d'un membre suspendu n'est pas valable", () => {
 });
 
 test("seuls l'historique et le reste changent à chaque versement", () => {
-  expect(partVivante(copiePublique(donnees()))).toEqual({ historique: [{ date: "2026-08-01", cents: 500 }], resteCents: 200, resteAu: "2027-01-01" });
+  expect(partVivante(copiePublique(donnees()))).toEqual({ historique: [{ mois: "2027-01", etat: "partiel" }], resteCents: 200, resteAu: "2027-01-01" });
   expect(partVivante(copiePublique(donnees({ membre: membre({ dateNaissance: null }) })))).toEqual({});
 });
 

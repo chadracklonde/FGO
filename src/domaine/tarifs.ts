@@ -23,3 +23,11 @@ export const CATEGORIES_DE_DEPART: Categorie[] = [
   depart("conseil", "Membre du conseil d'administration", 100),
   depart("president", "Président du conseil d'administration", 200),
 ];
+
+/** Ajoute un tarif à partir d'un mois. Les mois d'avant gardent le leur. */
+export function changerTarif<C extends Pick<Categorie, "tarifs">>(c: C, t: Tarif, regle: { moisCourant: Mois; utilisee: boolean }): C {
+  const actuel = c.tarifs.length ? tarifDuMois(c.tarifs, t.depuis) : null;
+  if (actuel && actuel.adhesionCents === t.adhesionCents && actuel.cotisationCents === t.cotisationCents) return c;
+  if (regle.utilisee && t.depuis < regle.moisCourant) throw new Error("Choisissez le mois courant ou un mois à venir : un mois passé changerait ce que des membres ont déjà payé.");
+  return { ...c, tarifs: [...c.tarifs.filter((x) => x.depuis !== t.depuis), t].sort((a, b) => a.depuis.localeCompare(b.depuis)) };
+}

@@ -13,3 +13,5 @@ test-results/
 public/signature*
 public/sceau*
 *service-account*.json
+# Photos de la page de connexion : à déposer sur le poste qui construit l'application (voir docs/installation.md)
+public/photos/

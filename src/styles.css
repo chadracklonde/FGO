@@ -49,17 +49,36 @@ a.btn.s,a.btn.s:hover{color:#083a4c}
 .al.info{background:#e2eceb}
 .sigle{display:inline-flex;align-items:center;justify-content:center;font:800 15px Figtree,sans-serif;color:#1b7a2f}
 .col>*{min-width:0}
-.connexion{flex:1;display:flex;flex-direction:column;gap:16px;padding:20px 18px;background:#fff}
-.connexion .marque{display:flex;justify-content:center}
-.connexion .marque img{width:150px;max-width:100%}
-.connexion .marque .note{display:none}
+.connexion{flex:1;display:flex;flex-direction:column;background:#083a4c;color:#fff}
+.connexion p{margin:0}
+.connexion .photo img{display:block;width:100%;height:auto;aspect-ratio:9/4;object-fit:cover}
+.connexion .titre{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:4px solid #1b7a2f}
+.connexion .titre h1{color:#fff;font-size:20px;line-height:1.2}
+.connexion .plaque{background:#fff;border-radius:8px;padding:4px 6px;flex:none;display:flex}
+.connexion .plaque img{width:46px;height:54px;object-fit:contain}
+.connexion .acces{background:#fff;color:#10242c;padding:14px 18px}
+.connexion .acces .col{gap:12px;max-width:420px;margin:0 auto}
+.connexion .acces .card{padding:22px}
+.connexion .acces h2{font-size:24px}
+.connexion .acces .chip{align-self:center}
+.connexion .embleme{display:none}
+.connexion .chapo{font-size:16px;line-height:1.45;padding:18px 18px 10px}
+.connexion .pied{display:flex;flex-direction:column;gap:10px;padding:0 18px 18px;font-size:13px;color:#d6e6eb}
+.connexion .legende{font-size:14px;font-weight:600;color:#fff}
 @media(min-width:900px){
-.connexion{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:0;background:none}
-.connexion .marque{background:#fff;flex-direction:column;gap:20px;align-items:center;justify-content:center;border-right:6px solid #1b7a2f}
-.connexion .marque img{width:300px}
-.connexion .marque .note{display:block}
-.connexion .acces{display:flex;align-items:center;justify-content:center;padding:32px}
-.connexion .acces .col{width:420px}
+.connexion{display:grid;grid-template-columns:minmax(0,31fr) minmax(0,19fr);grid-template-rows:auto auto 1fr auto;min-height:620px}
+.connexion>*{grid-column:1;position:relative}
+.connexion .photo{grid-row:1/-1;border-right:8px solid #1b7a2f;overflow:hidden}
+.connexion .photo img{position:absolute;inset:0;height:100%;aspect-ratio:auto;object-position:50% 100%}
+.connexion .photo picture::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(8,58,76,.96) 0,rgba(8,58,76,.9) 22%,rgba(8,58,76,0) 40%,rgba(8,58,76,0) 85%,rgba(8,58,76,.92) 93%,rgba(8,58,76,.96) 100%)}
+.connexion .titre{grid-row:1;border:0;padding:24px 48px 10px 40px}
+.connexion .titre h1{font-size:36px;line-height:1.15}
+.connexion .plaque{display:none}
+.connexion .chapo{grid-row:2;font-size:17px;padding:0 48px 0 40px}
+.connexion .pied{grid-row:4;gap:2px;padding:0 48px 10px 40px}
+.connexion .acces{grid-column:2;grid-row:1/-1;display:flex;align-items:center;justify-content:center;padding:24px 32px}
+.connexion .acces .col{width:100%;max-width:380px;gap:16px}
+.connexion .embleme{display:block;width:104px;height:120px;object-fit:contain;align-self:center}
 }
 /* Structure : téléphone d'abord, menu latéral à partir de 900 px */
 .cadre{display:flex;flex:1;align-items:stretch}

@@ -10,7 +10,8 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 
 | N° | Écran | État |
 |---|---|---|
-| 1 | Connexion | validé, construit |
+| 1 | Connexion | remplacé par 1 ter C |
+| 1 ter C | Connexion avec la photo de Kindu | validé, construit |
 | 2 | Mot de passe oublié | validé, construit |
 | 3 | Accueil et menu (selon le rôle, état de la synchronisation) | validé, construit |
 | 4 | Saisies refusées | validé, construit |

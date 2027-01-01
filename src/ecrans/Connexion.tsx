@@ -18,6 +18,8 @@ export function Connexion({ motif }: { motif?: string }) {
   const [voir, setVoir] = useState(false);
   const [erreur, setErreur] = useState("");
   const [attente, setAttente] = useState(false);
+  // Les photos ne sont pas dans le dépôt : sans elles, la page garde son fond bleu.
+  const [photo, setPhoto] = useState(true);
 
   async function connecter(e: FormEvent) {
     e.preventDefault();
@@ -37,14 +39,23 @@ export function Connexion({ motif }: { motif?: string }) {
   return (
     <div className="r">
       <main className="connexion">
-        <div className="marque">
-          <Logo variante="complet" alt="Fondation Georges Okanda" />
-          <p className="note">Fondation Georges Okanda asbl · Kindu</p>
+        <div className="photo">
+          {photo && (
+            <picture>
+              <source media="(max-width:899.98px)" srcSet="/photos/connexion-telephone.webp" />
+              <img src="/photos/connexion-ordinateur.webp" alt="Des femmes assises lèvent des enveloppes au siège de la fondation" onError={() => setPhoto(false)} />
+            </picture>
+          )}
+        </div>
+        <div className="titre">
+          <span className="plaque"><Logo variante="complet" alt="Fondation Georges Okanda" /></span>
+          <h1>Le logiciel de gestion de la fondation</h1>
         </div>
         <div className="acces">
           <div className="col">
+            <Logo variante="complet" alt="Fondation Georges Okanda" className="embleme" />
             <form className="card" style={{ padding: 22 }} onSubmit={connecter} noValidate>
-              <h1>Connexion</h1>
+              <h2>Connexion</h2>
               {motif && <div className="al warn">{motif}</div>}
               <label className="f">
                 Adresse de la fondation
@@ -64,6 +75,11 @@ export function Connexion({ motif }: { motif?: string }) {
             </form>
             <div className="al info">La première connexion sur un appareil demande internet. Ensuite, la saisie fonctionne hors ligne.</div>
           </div>
+        </div>
+        <p className="chapo">Les adhésions, les cotisations, les reçus et les cartes de membre sont réunis au même endroit.</p>
+        <div className="pied">
+          {photo && <p className="legende">Kindu, siège de la fondation : les enveloppes reçues, levées.</p>}
+          <p>Accès réservé aux personnes autorisées par la fondation.</p>
         </div>
       </main>
       <Mention />

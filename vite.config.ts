@@ -8,7 +8,7 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["logo.png", "symbole.png", "symbole-blanc.png"],
-      workbox: { globPatterns: ["**/*.{js,css,html,woff2}"], maximumFileSizeToCacheInBytes: 4_000_000 },
+      workbox: { globPatterns: ["**/*.{js,css,html,woff2}", "photos/*.webp"], maximumFileSizeToCacheInBytes: 4_000_000 },
       manifest: {
         name: "Fondation Georges Okanda",
         short_name: "FGO",

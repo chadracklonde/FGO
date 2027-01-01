@@ -179,6 +179,7 @@ Sur les écrans 60 et 62, le Directeur exécutif valide ou renvoie chaque activi
 |---|---|---|
 | 53 | Liste des biens | maquetté, à valider |
 | 54 | Fiche d'un bien et sortie | maquetté, à valider |
+| 73 | Étiquettes d'inventaire (feuille A4 ou imprimante d'étiquettes) | maquetté, à valider |
 
 ### Communication
 

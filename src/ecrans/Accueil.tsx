@@ -1,53 +1,70 @@
-import { Coquille } from "../composants/Coquille";
+import { useState } from "react";
+import { Badge, Coquille, useBadges } from "../composants/Coquille";
 import { Lien } from "../composants/Route";
-import { carteAProposer } from "../domaine/carte";
 import { statutDeCotisation } from "../domaine/cotisant";
 import { aujourdhui, formatInstant, moisDe } from "../domaine/mois";
-import { etatDemande } from "../domaine/operations";
-import { modulesDuRole, peutApprouverAnnulation, peutEditerFiches, peutEncaisser, peutValiderCarte, peutVoirMembres } from "../domaine/roles";
-import { useListe } from "../donnees/administration";
+import { modulesDuRole, peutEditerFiches, peutEncaisser, peutVoirMembres } from "../domaine/roles";
+import { texteDuBadge, totalDesTaches } from "../domaine/taches";
 import { useMagasin } from "../donnees/magasin";
+import { useTaches } from "../donnees/taches";
 
-function useTaches(): { nom: string; n: number }[] {
-  const d = useMagasin();
-  const u = d.utilisateur;
-  // Dons, recettes, dépenses et mouvements : leur annulation s'approuve dans Finances.
-  const approuve = peutValiderCarte(u);
-  const { liste: demandes = [] } = useListe<NonNullable<Parameters<typeof etatDemande>[0]> & { id: string; demandeePar: string; pour?: string }>(approuve ? "demandes_finances" : null);
-  const { liste: decisions = [] } = useListe<NonNullable<Parameters<typeof etatDemande>[1]> & { id: string }>(approuve ? "decisions_finances" : null);
-  const enFinances = demandes.filter((x) => etatDemande(x, decisions.find((y) => y.id === x.id)) === "demande" && peutApprouverAnnulation(u, x.demandeePar, x.pour)).length;
-  const refusees = new Map(d.refus_annulations.map((r) => [r.recuId, r.rang]));
-  const taches: { nom: string; n: number }[] = [];
-  const verifies = new Set(d.verifications.map((v) => v.recuId));
-  const ecarts = new Set(d.ecarts.map((e) => e.recuId));
-  const carnets = d.carnets.filter((c) => !d.annules.has(c.recuId));
-  const mois = moisDe(aujourdhui());
-  const etats = d.membres.map((m) => ({ m, e: d.etat(m) }));
+const AVIS_MONTRES = 10;
+/** Un guillemet ne reste jamais seul en début ou en fin de ligne. */
+const lier = (texte: string) => texte.replaceAll("« ", "«\u00a0").replaceAll(" »", "\u00a0»");
 
-  if (peutEncaisser(u, aujourdhui())) {
-    const remplace = u.role === "secretaire";
-    taches.push({ nom: remplace ? "Mes souches à photographier" : "Souches à photographier", n: carnets.filter((c) => !c.photo && (!remplace || c.par === u.uid)).length });
-    taches.push({ nom: "Écarts de souche signalés", n: carnets.filter((c) => ecarts.has(c.recuId) && (!remplace || c.par === u.uid)).length });
-  }
-  if (peutValiderCarte(u)) {
-    const valides = new Set(d.validations_cartes.map((v) => v.code));
-    taches.push({ nom: "Reçus à vérifier", n: carnets.filter((c) => c.photo && (u.role === "superadmin" || c.par !== u.uid) && !verifies.has(c.recuId) && !ecarts.has(c.recuId)).length });
-    taches.push({ nom: "Cartes à valider", n: d.cartes_membres.filter((c) => c.active && !valides.has(c.code)).length });
-    taches.push({ nom: "Annulations à approuver", n: enFinances + d.annulations.filter((a) => !d.annules.has(a.recuId) && refusees.get(a.recuId) !== a.rang && peutApprouverAnnulation(u, a.demandeePar, a.pour)).length });
-  }
-  if (peutEditerFiches(u)) {
-    taches.push({ nom: "Fiches incomplètes", n: d.membres.filter((m) => m.type === "personne" && m.statut === "actif" && (!m.dateNaissance || !m.prenom || !m.declarationLe)).length });
-    taches.push({ nom: "Cartes à préparer", n: etats.filter(({ m, e }) => m.statut === "actif" && carteAProposer(m.id, e.adhesion.soldee, d.cartes_membres)).length });
-  }
-  if (peutVoirMembres(u)) taches.push({ nom: "Membres en retard", n: etats.filter(({ m, e }) => statutDeCotisation(m, e, mois).cle === "retard").length });
-  return taches;
+/** Actions qui attendent la personne. Toucher une ligne ouvre l'élément. */
+function AFaire() {
+  const { pret, incomplet, taches } = useTaches();
+  return (
+    <section className="card" style={{ gap: 4 }} aria-labelledby="a-faire">
+      <div className="row" style={{ justifyContent: "space-between" }}><h3 id="a-faire">À faire</h3><Badge n={totalDesTaches(taches)} /></div>
+      {taches.map((t) => (
+        <Lien key={t.id} a={t.a} className="tache">
+          <span><strong>{lier(t.titre)}</strong>{t.sous && <span className="note">{t.sous}</span>}</span>
+          {t.n > 1 && <span className="badge">{texteDuBadge(t.n)}</span>}
+          <span className="chev" aria-hidden="true">›</span>
+        </Lien>
+      ))}
+      {!pret ? <p className="note" role="status">Chargement…</p> : !taches.length && <p className="note">Rien n'attend votre action.</p>}
+      {incomplet && <div className="al warn">Une partie des données n'a pas pu être lue : il peut manquer des lignes. Vérifiez la connexion, puis rouvrez l'application.</div>}
+    </section>
+  );
+}
+
+/** Ce qui s'est passé sans rien demander. Un avis part avec « Lu », ou après 30 jours. */
+function PourInformation() {
+  const { avis, lire } = useTaches();
+  const [tout, setTout] = useState(false);
+  const montres = tout ? avis : avis.slice(0, AVIS_MONTRES);
+  return (
+    <section className="card" style={{ gap: 4 }} aria-labelledby="pour-information">
+      <h3 id="pour-information">Pour information</h3>
+      {montres.map((x) => (
+        <div className="info" key={x.id}>
+          <span>{x.a ? <Lien a={x.a}>{lier(x.texte)}</Lien> : lier(x.texte)}<br /><span className="note num">{formatInstant(x.le)}</span></span>
+          <button type="button" className="chip" aria-label={`Lu : ${x.texte}`} onClick={() => lire([x.id])}>Lu</button>
+        </div>
+      ))}
+      {!avis.length && <p className="note">Aucun avis.</p>}
+      {avis.length > 1 && (
+        <div className="row" style={{ gap: 8 }}>
+          {avis.length > montres.length && <button type="button" className="chip" onClick={() => setTout(true)}>Voir les {avis.length - montres.length} autres</button>}
+          <button type="button" className="chip" onClick={() => lire(avis.map((x) => x.id))}>Tout marquer comme lu</button>
+        </div>
+      )}
+    </section>
+  );
 }
 
 export function Accueil() {
-  const { utilisateur: u, enLigne, saisies, derniereSynchro, serie } = useMagasin();
+  const { utilisateur: u, enLigne, saisies, derniereSynchro, serie, membres, etat } = useMagasin();
   const attente = saisies.filter((s) => s.etat === "attente");
   const refusees = saisies.filter((s) => s.etat === "refusee");
-  const taches = useTaches();
+  const badge = useBadges();
+  const mois = moisDe(aujourdhui());
+  const retards = peutVoirMembres(u) ? membres.filter((m) => statutDeCotisation(m, etat(m), mois).cle === "retard").length : 0;
+  // La tuile des cotisations réunit les retards, les versements et les souches.
+  const duModule = (ecran: string) => (ecran === "/cotisations" ? ["/cotisations", "/versements", "/souches"].reduce((t, a) => t + badge(a), 0) : badge(ecran));
   const pluriel = attente.length > 1;
 
   return (
@@ -76,17 +93,16 @@ export function Accueil() {
         {u.role === "charge_projets" && <Lien a="/projets" className="btn">Projets</Lien>}
         {u.role === "chargee_genre" && <Lien a="/beneficiaires" className="btn">Bénéficiaires</Lien>}
       </div>
-      <div className="g2 large">
-        {taches.length > 0 && (
+      <div className="g2 large accueil">
+        <AFaire />
+        <div className="col">
+          <PourInformation />
           <div className="card">
-            <h3>À faire</h3>
-            <div>{taches.map((t) => <div className="dl" key={t.nom}><span>{t.nom}</span><span className="num">{t.n}</span></div>)}</div>
-          </div>
-        )}
-        <div className="card">
-          <h3>Modules de votre rôle</h3>
-          <div className="row" style={{ gap: 8 }}>
-            {modulesDuRole(u).map((m) => <Lien key={m.nom} a={m.ecran} className="tag module ok">{m.nom}</Lien>)}
+            <h3>Modules de votre rôle</h3>
+            {peutVoirMembres(u) && <div className="dl"><span>Membres en retard</span><span className="num"><Lien a="/cotisations" titre={`Membres en retard : ${retards}`}>{retards}</Lien></span></div>}
+            <div className="row" style={{ gap: 8 }}>
+              {modulesDuRole(u).map((m) => <Lien key={m.nom} a={m.ecran} className="tag module ok">{m.nom}<Badge n={duModule(m.ecran)} /></Lien>)}
+            </div>
           </div>
         </div>
       </div>

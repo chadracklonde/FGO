@@ -403,3 +403,28 @@ table.depenses tr{break-inside:avoid}
 .apercu-etiquettes.une>*{--mm:calc(100cqw/var(--l))}
 .apercu-etiquettes.une{max-width:400px;margin:0}
 @media print{.feuille-etiquettes,.etiquette-seule{break-after:page;break-inside:avoid}.feuille-etiquettes:last-child,.etiquette-seule:last-child{break-after:auto}}
+
+/* Accueil : à faire, pour information, badges du menu */
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:21px;height:21px;padding:0 6px;border-radius:11px;background:#b3261e;color:#fff;font-size:12.5px;font-weight:700;line-height:1;flex:none;font-variant-numeric:tabular-nums}
+.bnav a{position:relative}
+.bnav .badge{position:absolute;top:4px;left:calc(50% + 6px)}
+.onglets .badge{margin-left:6px}
+.tag.module{display:inline-flex;gap:8px;align-items:center;min-height:36px}
+.accueil{align-items:start}
+@media(max-width:899px){.accueil{align-items:stretch}}
+.tache{display:flex;gap:10px;align-items:center;min-height:52px;padding:11px 2px;border-bottom:1px solid #e6eeec;color:#10242c;text-decoration:none}
+.tache:hover{background:#f1f7f3;color:#10242c}
+.tache>span:first-child{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.tache .chev{color:#46616b;font-size:20px;line-height:1}
+.info{display:flex;gap:10px;align-items:flex-start;border-bottom:1px solid #e6eeec;padding:9px 0}
+.info>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.info a{color:#10242c}
+
+/* Bouton d'assistance : le pied de page garde la place, pour ne rien cacher */
+.aide{position:fixed;right:14px;bottom:14px;z-index:5;display:flex;align-items:center;justify-content:center;gap:8px;width:54px;height:54px;border-radius:27px;border:2px solid #fff;background:#1b7a2f;color:#fff;font-weight:700;font-size:15px;text-decoration:none;box-shadow:0 3px 10px rgba(6,34,45,.35)}
+.aide:hover{color:#fff;background:#135c22}
+.aide.avecbarre{bottom:70px}
+.aide .lib{display:none}
+.r:has(>.aide) .sig{padding-bottom:82px}
+@media(min-width:900px){.aide,.aide.avecbarre{width:auto;padding:0 18px;right:22px;bottom:18px}.aide .lib{display:inline}}
+@media print{.aide{display:none}}

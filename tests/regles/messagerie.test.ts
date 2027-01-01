@@ -5,6 +5,7 @@ import { accepte, en, ouvrir, refuse, semer } from "./outils";
 
 vi.mock("../../src/donnees/firebase", async () => (await import("./application")).fauxFirebase);
 import type { Conversation } from "../../src/domaine/messagerie";
+import { marquerAvisLus } from "../../src/donnees/taches";
 import { definirMotif } from "../../src/donnees/assistance";
 import { actualiserAnnuaire, creerGroupe, creerSujet, envoyerMessage, marquerLu, modifierGroupe, ouvrirDuo, repondre } from "../../src/donnees/messagerie";
 import { APPAREILS, comme, oublier, refusees } from "./application";
@@ -82,6 +83,12 @@ test("les lectures sont privées", async () => {
   expect(Object.keys((await getDoc(doc(en(env, "sg"), "lectures/sg"))).data()!.vus)).toEqual(["sg_directeur"]);
   await refuse(getDoc(doc(en(env, "admin"), "lectures/sg")));
   await refuse(setDoc(doc(en(env, "admin"), "lectures/sg"), { vus: {} }));
+  // Les avis lus se rangent au même endroit, sans effacer les messages lus ; les plus vieux s'en vont.
+  await marquerAvisLus("sg", ["a1"], {});
+  await marquerAvisLus("sg", ["a2"], { a1: 1 });
+  const d = (await getDoc(doc(en(env, "sg"), "lectures/sg"))).data()!;
+  expect([Object.keys(d.vus), Object.keys(d.avis)]).toEqual([["sg_directeur"], ["a2"]]);
+  await refuse(setDoc(doc(en(env, "sg"), "lectures/sg"), { autre: 1 }));
 });
 
 test("l'annuaire se met à jour sans que le super administrateur écrive un motif, même avec beaucoup de comptes", async () => {

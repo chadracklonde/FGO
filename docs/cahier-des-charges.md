@@ -1,6 +1,6 @@
 # Hub FGO : cahier des charges
 
-Version 2.8, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
+Version 2.9, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
 
 Cette version reprend tout le document sur la base des orientations du Président du conseil d'administration. En cas de contradiction avec ce qui était décidé ou construit, les orientations du Président l'emportent ; la section 13 donne la liste des points remplacés. Les décisions prises ensuite sur les comptes d'administration sont à la section 8.
 
@@ -215,7 +215,7 @@ Aucune dépense n'est payée avant son approbation par l'autorité compétente. 
 - Il consulte les recettes, les dépenses, les pièces, les caisses, la paie, les budgets, les rapports et les états annuels. Il ne saisit, n'approuve et ne paie rien.
 - Il marque une opération, un budget, un rapport ou un rapprochement « vérifié », ou note une observation. Le Président voit ces marques.
 - Une observation ne bloque pas le paiement. Une marque ne s'efface pas : une nouvelle la remplace et l'historique reste.
-- L'application lui signale les dépenses qui semblent fractionnées : plusieurs dépenses sous le seuil, pour le même bénéficiaire, en sept jours, dont le total dépasse le seuil. Les dépenses en francs comptent pour leur équivalent en dollars.
+- L'application lui signale les dépenses qui semblent fractionnées : plusieurs dépenses sous le seuil, pour le même bénéficiaire, en sept jours, dont le total dépasse le seuil. Les dépenses en francs comptent pour leur équivalent en dollars. Le même avertissement s'affiche à la saisie et à l'approbation, sans bloquer.
 
 #### Budget annuel
 
@@ -333,8 +333,9 @@ Le chargé des projets tient ce module.
 La chargée genre, famille, enfant et associations féminines tient ce module. Le Directeur exécutif y a accès.
 
 - Bénéficiaires : identité, situation, besoins, association, notes de suivi.
-- Aides remises : date, nature (argent, vivres, frais scolaires, soins, autre), valeur, projet, photo de la décharge signée. Une aide en argent ou achetée devient une demande de dépense, approuvée avant la remise.
+- Aides remises : date, nature (argent, vivres, frais scolaires, soins, autre), valeur, projet, photo de la décharge signée. Une aide en argent ou achetée devient une demande de dépense, approuvée avant la remise. La chargée genre peut joindre le justificatif de l'aide dès sa saisie : le comptable le reprend avec la demande de dépense.
 - Associations féminines : nom, nombre de membres, activité, référente, activités d'accompagnement.
+- Numéros distincts : « BEN- » pour les bénéficiaires, « DOS- » pour les dossiers sensibles. Les fiches déjà créées gardent leurs chiffres et s'affichent avec ce début.
 - Protection de l'enfant et familles : dossiers sensibles (voir ci-dessous).
 - Formations et actions de sensibilisation : thème, date, lieu, nombre de femmes et d'hommes.
 - Validation : le Directeur exécutif valide les accompagnements, les formations et les actions de sensibilisation, ou les renvoie avec un motif. Il ne lit à cette occasion que ce que son profil lit déjà. Le secrétaire général n'a pas accès à ce module et ne le remplace pas ici. Une activité renvoyée ne compte pas dans les chiffres tant qu'elle n'est pas corrigée.
@@ -363,7 +364,7 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 - Le Président délègue des prérogatives au secrétaire général par un acte enregistré : prérogatives (approbation des dépenses, des budgets, des décisions), dates de début et de fin, motif.
 - Le Président peut fixer un plafond par dépense ; rien ne l'y oblige. La délégation s'arrête à sa date de fin, ou quand le Président la retire.
 - Sans délégation en cours, le secrétaire général n'exerce aucune prérogative du Président. Une décision prise par délégation le dit.
-- Le remplacement du Directeur exécutif absent est une règle distincte et ne demande pas de délégation.
+- Le remplacement du Directeur exécutif absent est une règle distincte et ne demande pas de délégation. Avant chaque décision prise à sa place, le secrétaire général coche « Le Directeur exécutif est absent » ; sans cette déclaration, l'écran ne laisse pas continuer.
 
 ### Courrier
 
@@ -419,10 +420,15 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 - Tous les profils y ont accès. Chacun ne lit que ses propres conversations, le super administrateur et l'administrateur technique aussi.
 - Images et sonnerie : à réexaminer plus tard.
 
-### Notifications dans l'application (à valider)
+### Notifications dans l'application
 
-- À la connexion, une zone « À faire » liste les actions qui attendent la personne, selon son rôle ; toucher une ligne ouvre l'élément. Le menu porte un badge avec le nombre en attente, qui baisse quand l'action est faite et disparaît à zéro.
-- Des avis « Pour information » (dépense approuvée, activité renvoyée avec son motif) sont affichés à part et ne comptent pas dans les badges (écrans 75 à 78).
+- À la connexion, la zone « À faire » de l'accueil liste les actions qui attendent la personne, selon son rôle. Toucher une ligne ouvre l'élément. Au-delà de cinq lignes du même genre, une seule ligne les réunit et ouvre la liste.
+- Le menu porte un badge avec le nombre en attente. Il baisse quand l'action est faite, par la personne ou par une autre, et disparaît à zéro. Sur téléphone, l'entrée Accueil de la barre du bas porte le total et l'entrée Cotisations réunit les versements, les souches et les cartes.
+- Ce qui attend une action y figure une seule fois : approbations, avis, paiements après accord, annulations, sorties de biens, comptes spéciaux, virements, reversements, budget, activités, aides à demander ou à remettre, cartes, souches et reçus manuels, fiches incomplètes, opérations à vérifier.
+- Quand le secrétaire général traite une demande à la place du Directeur exécutif, le badge disparaît aussi chez lui et un avis le lui dit. Un acte fait par délégation donne de même un avis au Président.
+- Les avis « Pour information » (demande approuvée ou rejetée avec son motif, activité renvoyée, observation du Trésorier général) ne demandent rien et ne comptent dans aucun badge. Un avis disparaît avec « Lu », ou après 30 jours, sans historique : la décision reste dans son écran et au journal. Une dépense approuvée figure seulement dans « À faire » du comptable.
+- Les messages et sujets non lus ont leur badge sur la messagerie, hors de la zone « À faire ».
+- L'administrateur technique et les membres du conseil n'ont ni tâche ni avis (écrans 75 à 78).
 
 ### Notifications par e-mail (avec la messagerie et le forum)
 
@@ -431,10 +437,12 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 - L'e-mail part quand l'appareil de l'auteur est connecté. Il ne reprend pas le contenu du message ni de montant.
 - Envoi par un relais Google Apps Script depuis un compte de la fondation, sans frais. Un compte Google ordinaire écrit à 100 destinataires par jour, un compte Google Workspace à 1 500 ([quotas](https://developers.google.com/apps-script/guides/services/quotas)). À essayer avant de s'y engager.
 
-### Bouton d'assistance (à valider)
+### Bouton d'assistance
 
 - Un bouton flottant, en bas à droite de tous les écrans et de la page de connexion, ouvre WhatsApp (lien wa.me) vers le numéro d'assistance avec un message préparé : profil et page en cours, ou seulement la page avant connexion. Aucun nom ni donnée sensible, aucun formulaire, aucun frais.
-- Le numéro se règle dans les paramètres (Identité) ; sans numéro, le bouton n'apparaît pas. Il ne cache ni les boutons, ni le pied de page, ni la barre du bas, et ne s'imprime pas (écrans 79 à 81).
+- Le super administrateur ou l'administrateur technique règle le numéro dans les paramètres (Identité), avec l'indicatif du pays. Sans numéro, le bouton n'apparaît pas.
+- Ce numéro se lit sans connexion, puisque la page de connexion l'utilise. Les autres paramètres restent réservés aux comptes actifs.
+- Le bouton n'est pas sur les pages publiques de vérification. Il ne cache ni les boutons, ni le pied de page, ni la barre du bas, et ne s'imprime pas (écrans 79 à 81).
 
 ## 7. Cartes de membre et QR code
 
@@ -447,6 +455,8 @@ La fiche est créée dès le premier versement. La carte est délivrée quand l'
 - Ajouts validés avec la maquette : numéro de membre et QR code.
 
 La carte porte un QR code qui ouvre une page publique : nom, photo, date d'adhésion, historique des cotisations, numéro de carte, catégorie, mention « Carte valable » et reste à payer.
+
+Toute page publique ouverte par un code QR (carte de membre, carte de service, reçu, reçu de don) porte un bouton « Aller à l'accueil du site de la fondation », vers https://fgeorgesokanda.org, même si le document est inconnu, annulé ou désactivé, ou si la vérification est impossible.
 
 Propositions :
 
@@ -633,6 +643,9 @@ Si l'association dispose plus tard d'un budget, les photos pourront passer dans 
 | achats | Dépenses payées qui peuvent entrer à l'inventaire, lues par le secrétaire administratif | numéro, libellé, date, valeur |
 | biens, sorties, avis_sorties, decisions_sorties | Inventaire et circuit de sortie | numéro, bien, acquisition, valeur, emplacement, détenteur, état ; motif, avis, décision |
 | inventaires, pointages | Inventaire annuel | année, clôture ; bien vu ou non |
+| pieces_aides | Justificatifs joints aux aides | aide, image réduite |
+| parametres/aide | Numéro du bouton d'assistance, lisible sans connexion | numéro |
+| lectures | Ce que chaque personne a lu, pour elle seule | messages et sujets lus, avis marqués « Lu » |
 | envois | Messages aux membres | modèle, texte, moyen d'envoi, personnes dont l'envoi est confirmé |
 | suppressions | Preuve d'une suppression par le super administrateur | objet, motif, ligne du journal |
 | journal | Trace des actions, que personne ne modifie ni n'efface | auteur, action, objet, date, motif |

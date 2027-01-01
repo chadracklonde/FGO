@@ -90,7 +90,9 @@ service cloud.firestore {
     // --- Paramètres, séries de numéros et journal
 
     match /parametres/{id} {
-      allow read: if actif();
+      // Le numéro d'assistance se lit aussi sur la page de connexion.
+      allow get: if id == 'aide' || actif();
+      allow list: if actif();
       // Le seuil d'approbation appartient au Président ; les autres réglages, à l'administration technique.
       allow create, update: if (id == 'seuils'
           ? ecrit(['superadmin', 'president']) && request.resource.data.keys().hasOnly(['usd'])
@@ -99,6 +101,8 @@ service cloud.firestore {
           : id == 'etiquettes' ? ecrit(['superadmin', 'admin_technique', 'secretaire']) && request.resource.data.keys().hasOnly(['largeur', 'hauteur'])
             && request.resource.data.largeur is number && request.resource.data.largeur >= 30 && request.resource.data.largeur <= 100
             && request.resource.data.hauteur is number && request.resource.data.hauteur >= 20 && request.resource.data.hauteur <= 80
+          : id == 'aide' ? regle() && request.resource.data.keys().hasOnly(['whatsapp']) && request.resource.data.whatsapp is string
+            && request.resource.data.whatsapp.matches('^([+][1-9][0-9]{8,14})?$')
           : id == 'remise' ? administre() && trace() : regle())
         && (!('miseEnService' in request.resource.data) || request.resource.data.miseEnService == '' || dateValide(request.resource.data.miseEnService));
     }
@@ -2073,7 +2077,7 @@ service cloud.firestore {
 
     match /lectures/{uid} {
       allow get: if actif() && uid == request.auth.uid;
-      allow create, update: if actif() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['vus']);
+      allow create, update: if actif() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['vus', 'avis']);
     }
   }
 }

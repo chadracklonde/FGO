@@ -1,5 +1,6 @@
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { useState, type FormEvent } from "react";
+import { BoutonAide } from "../composants/Aide";
 import { Logo } from "../composants/Logo";
 import { Mention } from "../composants/Mention";
 import { Lien } from "../composants/Route";
@@ -83,6 +84,7 @@ export function Connexion({ motif }: { motif?: string }) {
         </div>
       </main>
       <Mention />
+      <BoutonAide page="Connexion" />
     </div>
   );
 }

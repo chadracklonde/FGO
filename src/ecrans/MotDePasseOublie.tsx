@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { BoutonAide } from "../composants/Aide";
 import { Logo } from "../composants/Logo";
 import { Mention } from "../composants/Mention";
 import { Lien } from "../composants/Route";
@@ -43,6 +44,7 @@ export function MotDePasseOublie() {
         </form>
       </main>
       <Mention />
+      <BoutonAide page="Mot de passe oublié" />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { accepte, en, ouvrir, refuse, semer } from "./outils";
 vi.mock("../../src/donnees/firebase", async () => (await import("./application")).fauxFirebase);
 import { COLLECTIONS_DES_ORIENTATIONS, COLLECTIONS_DU_LOT_2 } from "../../src/domaine/administration";
 import { peutVoirAgents, peutVoirDons, peutVoirFinances, peutVoirInventaire, peutVoirPaie } from "../../src/domaine/roles";
+import { ecouteDe, SOURCES } from "../../src/donnees/taches";
 import { mesConversations, sourceSuivie, SUIVI_AGENTS, SUIVI_DONS, SUIVI_FICHES, SUIVI_FINANCES, SUIVI_INVENTAIRE } from "../../src/donnees/suivi";
 import { APPAREILS, comme, oublier } from "./application";
 
@@ -35,6 +36,14 @@ test("chaque écoute des finances et des agents est permise aux rôles qui voien
         await (permis ? accepte : refuse)(getDocs(sourceSuivie(c, portee))).catch((e: unknown) => { throw new Error(`${uid}, ${c}`, { cause: e }); });
       }
     }
+});
+
+test("chaque profil peut lire toutes les listes de son accueil", async () => {
+  const qui = { directeur: "directeur", secretaire_general: "sg", president: "president", tresorier: "tresorier", comptable: "comptable", secretaire: "secretaire", charge_projets: "projets", chargee_genre: "genre", superadmin: "admin", admin_technique: "technique", ca_lecture: "ca" } as const;
+  for (const [role, uid] of Object.entries(qui) as [keyof typeof qui, string][]) {
+    comme(env, uid);
+    for (const nom of SOURCES[role]) await accepte(getDocs(ecouteDe(role, nom))).catch((e: unknown) => { throw new Error(`${role}, ${nom}`, { cause: e }); });
+  }
 });
 
 test("la messagerie s'ouvre à toute personne active, même sans aucune donnée", async () => {

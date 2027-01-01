@@ -18,13 +18,13 @@ Les écrans des lots 1 et 2 suivent les orientations du Président depuis le 1er
 | 3 | Accueil et menu (selon le rôle, état de la synchronisation) | validé, construit |
 | 4 | Saisies refusées | validé, construit |
 | 5 | Mon compte | validé, construit |
-| 75 | Accueil « À faire » et badges du menu : Directeur exécutif | maquetté, à valider |
-| 76 | Accueil « À faire » et badges du menu : Comptable | maquetté, à valider |
-| 77 | Accueil « À faire » et badges du menu : Président | maquetté, à valider |
-| 78 | Accueil « À faire » et avis : Trésorier général, Secrétaire général, Chargé des projets | maquetté, à valider |
-| 79 | Bouton d'assistance WhatsApp : page de connexion | maquetté, à valider |
-| 80 | Bouton d'assistance WhatsApp : dans l'application, au-dessus de la barre du bas | maquetté, à valider |
-| 81 | Réglage du numéro d'assistance dans les paramètres (Identité) | maquetté, à valider |
+| 75 | Accueil « À faire » et badges du menu : Directeur exécutif | validé, construit |
+| 76 | Accueil « À faire » et badges du menu : Comptable | validé, construit |
+| 77 | Accueil « À faire » et badges du menu : Président | validé, construit |
+| 78 | Accueil « À faire » et avis : Trésorier général, Secrétaire général, Chargé des projets | validé, construit |
+| 79 | Bouton d'assistance WhatsApp : page de connexion | validé, construit |
+| 80 | Bouton d'assistance WhatsApp : dans l'application, au-dessus de la barre du bas | validé, construit |
+| 81 | Réglage du numéro d'assistance dans les paramètres (Identité) | validé, construit |
 
 ### Paramètres et utilisateurs
 

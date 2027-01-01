@@ -1,5 +1,6 @@
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { useEffect, useState } from "react";
+import { FournisseurDAide } from "./composants/Aide";
 import { Mention } from "./composants/Mention";
 import { useRoute } from "./composants/Route";
 import { codeDuLien } from "./domaine/publique";
@@ -9,6 +10,7 @@ import { ouvrirSession } from "./donnees/assistance";
 import { auth } from "./donnees/firebase";
 import { FournisseurDeDonnees, useMagasin } from "./donnees/magasin";
 import { envoyerSignaux } from "./donnees/signaux";
+import { FournisseurDeTaches } from "./donnees/taches";
 import { suivreUtilisateur } from "./donnees/utilisateurs";
 import { Accueil } from "./ecrans/Accueil";
 import { Adhesion } from "./ecrans/Adhesion";
@@ -166,7 +168,7 @@ export function App() {
   if (service !== null) return <VerificationService key={service} code={service} />;
   const lien = codeDuLien(chemin);
   if (lien) return lien.type === "carte" ? <VerificationCarte key={lien.code} code={lien.code} /> : <VerificationRecu key={lien.code} code={lien.code} />;
-  return <Prive />;
+  return <FournisseurDAide><Prive /></FournisseurDAide>;
 }
 
 function Prive() {
@@ -220,7 +222,7 @@ function Prive() {
   return (
     <FournisseurDeDonnees key={utilisateur.uid} utilisateur={utilisateur}>
       <Signaux />
-      <Ecran />
+      <FournisseurDeTaches><Ecran /></FournisseurDeTaches>
     </FournisseurDeDonnees>
   );
 }

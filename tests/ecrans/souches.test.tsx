@@ -2,6 +2,7 @@ import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Role } from "../../src/domaine/roles";
+import { completer, lesTaches } from "../../src/domaine/taches";
 import type { Versement } from "../../src/domaine/versement";
 import { Accueil } from "../../src/ecrans/Accueil";
 import { Souches } from "../../src/ecrans/Souches";
@@ -95,9 +96,7 @@ test("un écart renvoie au versement, où l'annulation se demande", async () => 
 
 test("l'accueil signale l'écart au comptable et ne le laisse pas à vérifier", () => {
   const o = { versements: [v("10", "autre")], carnets: [{ recuId: "10", numeroCarnet: "10", par: "autre", photo: true }], ecarts: [{ recuId: "10", le: 0, absenceDirecteur: false }] };
-  afficher(<Accueil />, "comptable", o);
-  expect(screen.getByText("Écarts de souche signalés").nextSibling?.textContent).toBe("1");
-  cleanup();
-  afficher(<Accueil />, "directeur", o);
-  expect(screen.getByText("Reçus à vérifier").nextSibling?.textContent).toBe("0");
+  const accueil = (role: Role) => lesTaches({ utilisateur: { uid: "u1", nom: "", email: "", role, actif: true, remplacantJusquau: null }, jour: "2026-12-10", seuils: { usd: 30000 }, sources: completer({}), fiches: { membres: [], annulations: [], approbations: [], refus_annulations: [], annules: new Set(), verifications: [], cartes_membres: [], validations_cartes: [], adhesionSoldee: () => false, ...o } });
+  expect(accueil("comptable").map((t) => [t.titre, t.n])).toEqual([["Écarts de souche signalés", 1]]);
+  expect(accueil("directeur")).toEqual([]);
 });

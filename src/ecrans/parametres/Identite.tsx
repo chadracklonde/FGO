@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { useAction } from "../../composants/action";
+import { useNumeroDAide } from "../../composants/Aide";
 import { SITE } from "../../composants/CodeQr";
 import { Logo } from "../../composants/Logo";
+import { numeroDAide } from "../../domaine/aide";
 import { fonctionComplete, type Association } from "../../domaine/association";
 import { formatDate } from "../../domaine/mois";
 import { peutRegler } from "../../domaine/roles";
 import { reduireImage } from "../../donnees/images";
 import { useMagasin } from "../../donnees/magasin";
 import { enregistrerAssociation } from "../../donnees/parametres";
+import { enregistrerParametre } from "../../donnees/reglages";
 import { Cadre } from "./Cadre";
 
 export const Identite = () => <Cadre titre="Identité et signataires" chemin="/parametres">{() => <Formulaire />}</Cadre>;
@@ -18,6 +21,9 @@ function Formulaire() {
   const { association, utilisateur: u } = useMagasin();
   // Seuls les champs touchés sont gardés ici : le reste suit ce qui arrive du serveur.
   const [f, setF] = useState<Partial<Association>>({});
+  // Le numéro d'assistance s'enregistre à part : la page de connexion le lit aussi.
+  const aide = useNumeroDAide();
+  const [numero, setNumero] = useState<string | null>(null);
   const [nouveau, setNouveau] = useState({ nom: "", fonction: "" });
   const { lancer, attente, avis, refuser, effacer } = useAction();
   const a = { ...association, ...f };
@@ -40,7 +46,14 @@ function Formulaire() {
   async function enregistrer() {
     if (!a.nom.trim()) return refuser("Saisissez le nom de la fondation.");
     if (nouveau.nom.trim() || nouveau.fonction.trim()) return refuser("Ajoutez le signataire saisi, ou effacez-le, avant d'enregistrer.");
-    if (await lancer(() => enregistrerAssociation(u.uid, association, f), "Paramètres enregistrés. La modification est notée dans le journal.")) setF({});
+    const whatsapp = numeroDAide(numero ?? aide);
+    if (whatsapp === null) return refuser("Écrivez le numéro avec l'indicatif du pays, en commençant par +.");
+    const change = whatsapp !== aide;
+    const reussite = !change || Object.keys(f).length ? "Paramètres enregistrés. La modification est notée dans le journal." : whatsapp ? "Numéro enregistré." : "Numéro effacé : le bouton « Aide » n'est plus affiché.";
+    if (await lancer(async () => {
+      await enregistrerAssociation(u.uid, association, f);
+      if (change) await enregistrerParametre(u.uid, "aide", { whatsapp: aide }, { whatsapp });
+    }, reussite)) { setF({}); setNumero(null); }
   }
 
   return (
@@ -85,6 +98,11 @@ function Formulaire() {
               </>
             )}
             <p className="note">« a.i. » signale un intérim. Les images de signature et de sceau se règlent dans l'onglet Signature.</p>
+          </div>
+          <div className="card">
+            <h2>Assistance</h2>
+            <label className="f">Numéro d'assistance (WhatsApp)<input type="tel" value={numero ?? aide} placeholder="Avec l'indicatif du pays, par exemple +243…" onChange={(e) => { setNumero(e.target.value); effacer(); }} /></label>
+            <p className="note">Un bouton « Aide » apparaît sur tous les écrans et sur la page de connexion. Ce numéro est visible par toute personne qui ouvre cette page. Sans numéro, il n'y a pas de bouton.</p>
           </div>
           {avis}
           {ecrit && <button type="button" className="btn" disabled={attente} onClick={() => void enregistrer()}>Enregistrer les paramètres</button>}

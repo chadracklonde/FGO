@@ -2,7 +2,10 @@ import type { ReactNode } from "react";
 import { aujourdhui } from "../domaine/mois";
 import { ouvreSignature, partieDuTableau, peutEditerFiches, peutEncaisser, peutRegler, peutSaisirFinances, peutSupprimer, peutTenirDons, peutTenirInventaire, peutVoirActes, peutVoirAgents, peutVoirBeneficiaires, peutVoirCartes, peutVoirChiffresSociaux, peutVoirComptes, peutVoirConseil, peutVoirControle, peutVoirCourrier, peutVoirDevises, peutVoirDons, peutVoirEnvois, peutVoirInventaire, peutVoirDossiersSensibles, peutVoirFinances, peutVoirMembres, peutVoirPaie, peutVoirProjets, peutVoirSouches, type Utilisateur } from "../domaine/roles";
 import { seDeconnecter } from "../donnees/compte";
+import { totalDesTaches, badges, texteDuBadge } from "../domaine/taches";
 import { useMagasin } from "../donnees/magasin";
+import { useTaches } from "../donnees/taches";
+import { BoutonAide } from "./Aide";
 import { BandeAssistance } from "./Assistance";
 import { Logo } from "./Logo";
 import { Mention } from "./Mention";
@@ -151,6 +154,16 @@ function useMenu() {
   ].filter((x) => x.visible);
 }
 
+/** Nombre d'éléments en attente. Rien à zéro. */
+export const Badge = ({ n }: { n: number }) => (n > 0 ? <span className="badge" aria-label={`${n} en attente`}>{texteDuBadge(n)}</span> : null);
+
+/** Nombre à montrer pour un écran du menu. `bas` : la barre du téléphone réunit les cotisations et porte le total sur l'accueil. */
+export function useBadges(): (a: string, bas?: boolean) => number {
+  const { taches, nonLus } = useTaches();
+  const n = badges(taches);
+  return (a, bas = false) => (a === "/messages" ? nonLus : bas && a === "/" ? totalDesTaches(taches) : bas && a === FAMILLE[0] ? FAMILLE.reduce((t, x) => t + (n[x] ?? 0), 0) : n[a] ?? 0);
+}
+
 export function PastilleSynchro() {
   const { enLigne, saisies } = useMagasin();
   const n = saisies.filter((s) => s.etat === "attente").length;
@@ -161,6 +174,7 @@ export function PastilleSynchro() {
 export function Coquille({ titre, chemin, synchro = true, children }: { titre: string; chemin: string; synchro?: boolean; children: ReactNode }) {
   const menu = useMenu();
   const { saisies, utilisateur } = useMagasin();
+  const badge = useBadges();
   const famille = FAMILLE.includes(chemin);
   const groupe = GROUPES.find((g) => g.onglets.some(([a]) => a === chemin));
   const onglets = ongletsDe(chemin, utilisateur);
@@ -180,7 +194,7 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
             <span><Logo /></span>
             <strong>Hub FGO<small>Plateforme cloud de gestion de la Fondation Georges Okanda</small></strong>
           </div>
-          {menu.map((x) => <Lien key={x.a} a={x.a} courant={x.a === chemin} className={actif(x.a) ? "cur" : ""}>{x.long}</Lien>)}
+          {menu.map((x) => <Lien key={x.a} a={x.a} courant={x.a === chemin} className={actif(x.a) ? "cur" : ""}>{x.long}<Badge n={badge(x.a)} /></Lien>)}
           <button type="button" onClick={quitter}>Se déconnecter</button>
         </nav>
         <div className="page">
@@ -191,7 +205,7 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
             <span className="mobile quitter"><Lien a="/compte" className="chip" courant={chemin === "/compte"}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" role="img" aria-label="Mon compte"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-5 4-7 8-7s8 2 8 7" /></svg></Lien></span>
           </header>
           <main className="contenu">
-            {famille && <nav className="onglets" aria-label="Cotisations et cartes">{menu.filter((x) => FAMILLE.includes(x.a)).map((x) => <Lien key={x.a} a={x.a} courant={x.a === chemin} className={x.a === chemin ? "on" : ""}>{x.court}</Lien>)}</nav>}
+            {famille && <nav className="onglets" aria-label="Cotisations et cartes">{menu.filter((x) => FAMILLE.includes(x.a)).map((x) => <Lien key={x.a} a={x.a} courant={x.a === chemin} className={x.a === chemin ? "on" : ""}>{x.court}<Badge n={badge(x.a)} /></Lien>)}</nav>}
             {groupe && onglets.length > 1 && <nav className="onglets fixes" aria-label={groupe.nom}>{onglets.map(([a, t]) => <Lien key={a} a={a} courant={a === chemin} className={a === chemin ? "on" : ""}>{t}</Lien>)}</nav>}
             <BandeAssistance />
             {children}
@@ -204,9 +218,11 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
           <Lien key={x.a} a={x.a} courant={x.a === chemin} className={actif(x.a) || (famille && x.a === FAMILLE[0]) ? "cur" : ""}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">{x.trace}</svg>
             {x.a === FAMILLE[0] ? "Cotisations" : x.court}
+            <Badge n={badge(x.a, true)} />
           </Lien>
         ))}
       </nav>
+      <BoutonAide page={titre} role={utilisateur.role} barre />
     </div>
   );
 }

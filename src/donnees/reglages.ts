@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { ecrireEnLigne } from "./envoi";
 import { db } from "./firebase";
 
-export type Reglage = "etats" | "retenues" | "agents" | "seuils" | "etiquettes";
+export type Reglage = "etats" | "retenues" | "agents" | "seuils" | "etiquettes" | "aide";
 
 /** Suit un réglage de `parametres`. Un document absent donne les valeurs de départ ; null tant que rien n'est arrivé. */
 export function useParametre<T>(id: Reglage, lire: (d: Record<string, unknown>) => T, actif = true): T | null {

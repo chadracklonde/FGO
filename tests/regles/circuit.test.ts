@@ -1,5 +1,5 @@
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { collection, deleteDoc, doc, getDocs, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { accepte, en, ouvrir, refuse, semer } from "./outils";
 
@@ -70,6 +70,17 @@ test("le Directeur peut transmettre une petite dépense : il ne la décide plus"
   for (const uid of ["directeur", "sg"]) { trancher(comme(env, uid), objetDepense(d)); await non(); }
   trancher(comme(env, "president"), objetDepense(d), false); await ok();
   payer(d); await non();
+});
+
+test("le numéro d'assistance se lit sans compte ; lui seul, et l'administration le règle", async () => {
+  const rien = { whatsapp: "" }, numero = { whatsapp: "+243900000000" };
+  for (const uid of ["admin", "technique"]) await accepte(enregistrerParametre(comme(env, uid).uid, "aide", rien, numero));
+  expect((await getDoc(doc(en(env, null), "parametres/aide"))).data()).toMatchObject(numero);
+  await refuse(getDoc(doc(en(env, null), "parametres/seuils")));
+  await refuse(getDocs(collection(en(env, null), "parametres")));
+  for (const uid of ["directeur", "president", "secretaire"]) await refuse(enregistrerParametre(comme(env, uid).uid, "aide", numero, rien));
+  for (const faux of [{ whatsapp: "0900000000" }, { whatsapp: 1 }, { ...numero, nom: "x" }]) await refuse(enregistrerParametre(comme(env, "technique").uid, "aide", numero, faux));
+  await accepte(enregistrerParametre(comme(env, "technique").uid, "aide", numero, rien));
 });
 
 test("le seuil se règle par le Président ou le super administrateur, et s'applique aussitôt", async () => {

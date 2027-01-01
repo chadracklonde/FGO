@@ -43,14 +43,14 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 |---|---|---|
 | 19 | Encaisser | validé |
 | 20 | État des cotisations et retards | validé |
-| 21 | Historique des versements et annulation | maquetté, à valider |
+| 21 | Historique des versements et annulation | validé |
 | 22 | Souches à photographier et à vérifier | validé |
 
 ### Cartes de membre
 
 | N° | Écran | État |
 |---|---|---|
-| 23 | Cartes à valider et à imprimer | maquetté, à valider |
+| 23 | Cartes à valider et à imprimer | validé |
 | 24 | Aperçu et impression d'une carte | à maquetter |
 
 ### Pages publiques (code QR)

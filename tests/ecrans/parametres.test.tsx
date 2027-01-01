@@ -38,14 +38,14 @@ test("les paramètres : réservés aux administrateurs ; le Président voit les 
 
 test("le Président règle le seuil ; l'administrateur technique le lit seulement", async () => {
   afficher(<Devises />, "admin_technique");
-  expect((await screen.findByLabelText<HTMLInputElement>("En dollars")).disabled).toBe(true);
+  expect((await screen.findByLabelText<HTMLInputElement>("Seuil en dollars")).disabled).toBe(true);
   cleanup();
   afficher(<Devises />, "president");
-  const usd = screen.getByLabelText("En dollars");
+  const usd = screen.getByLabelText("Seuil en dollars");
   await userEvent.clear(usd);
   await userEvent.type(usd, "500");
   await userEvent.click(screen.getByRole("button", { name: "Enregistrer le seuil" }));
-  expect(faux.enregistrerParametre.mock.calls[0]!.slice(1)).toEqual(["seuils", { usd: 30000, cdf: 700000 }, { usd: 50000, cdf: 700000 }]);
+  expect(faux.enregistrerParametre.mock.calls[0]!.slice(1)).toEqual(["seuils", { usd: 30000 }, { usd: 50000 }]);
 });
 
 test("le directeur et le secrétaire général enregistrent leur propre signature ; le secrétaire général ne change pas le sceau", async () => {

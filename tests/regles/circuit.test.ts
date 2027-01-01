@@ -22,8 +22,8 @@ const non = async () => expect(await refusees()).toHaveLength(1);
 
 const image = "data:image/webp;base64,AAAA";
 const jour = aujourdhui();
-const demander = async (montant: number, devise: "USD" | "CDF" = "USD", uid = "comptable") => {
-  const d = saisirDepense(comme(env, uid), { rubrique: "loyer", libelle: "Loyer", beneficiaire: "Bailleur fictif", montant, devise, taux: 2800, tauxConfirme: true, date: "2026-12-01" }, image);
+const demander = async (montant: number, devise: "USD" | "CDF" = "USD", uid = "comptable", taux = 2800) => {
+  const d = saisirDepense(comme(env, uid), { rubrique: "loyer", libelle: "Loyer", beneficiaire: "Bailleur fictif", montant, devise, taux, tauxConfirme: true, date: "2026-12-01" }, image);
   await ok();
   return d;
 };
@@ -33,14 +33,14 @@ const deleguer = async (o: Partial<SaisieDelegation> = {}, uid = "president") =>
   return (await getDocs(collection(en(env, "president"), "delegations"))).docs.map((d) => ({ id: d.id, ...d.data() }) as Delegation).sort((a, b) => Number(b.le) - Number(a.le))[0]!;
 };
 
-test("au seuil exact, le Directeur exécutif approuve ; un cent ou un franc de plus va au Président", async () => {
-  for (const [montant, devise] of [[30000, "USD"], [700000, "CDF"]] as const) {
+test("au seuil exact, le Directeur exécutif approuve ; au-dessus, en dollars ou en francs au taux saisi, c'est le Président", async () => {
+  for (const [montant, devise] of [[30000, "USD"], [840000, "CDF"]] as const) {
     const d = await demander(montant, devise);
     trancher(comme(env, "president"), objetDepense(d)); await non();
     trancher(comme(env, "directeur"), objetDepense(d)); await ok();
     payer(d); await ok();
   }
-  for (const [montant, devise] of [[30001, "USD"], [700001, "CDF"]] as const) {
+  for (const [montant, devise] of [[30001, "USD"], [840100, "CDF"]] as const) {
     const d = await demander(montant, devise);
     for (const uid of ["directeur", "sg", "president"]) { trancher(comme(env, uid), objetDepense(d)); await non(); }
     payer(d); await non();
@@ -54,6 +54,16 @@ test("au seuil exact, le Directeur exécutif approuve ; un cent ou un franc de p
   }
 });
 
+test("le taux de la demande décide du circuit, et un équivalent faux est refusé", async () => {
+  const d = await demander(700000, "CDF", "comptable", 2300);
+  trancher(comme(env, "directeur"), objetDepense(d)); await non();
+  const e = await demander(700000, "CDF");
+  trancher(comme(env, "directeur"), objetDepense(e)); await ok();
+  await env.withSecurityRulesDisabled(async (c) => { await updateDoc(doc(c.firestore(), `depenses/${e.id}`), { numero: "x" }); });
+  const { id: _, creeLe: __, ...champs } = (await getDocs(collection(en(env, "president"), "depenses"))).docs.map((x) => ({ id: x.id, ...x.data() }) as Record<string, unknown>).find((x) => x.id === d.id)!;
+  await refuse(setDoc(doc(en(env, "comptable"), "depenses/fausse"), { ...champs, cents: 100, creeLe: serverTimestamp() }));
+});
+
 test("le Directeur peut transmettre une petite dépense : il ne la décide plus", async () => {
   const d = await demander(5000);
   aviser(comme(env, "directeur"), objetDepense(d)); await ok();
@@ -63,11 +73,11 @@ test("le Directeur peut transmettre une petite dépense : il ne la décide plus"
 });
 
 test("le seuil se règle par le Président ou le super administrateur, et s'applique aussitôt", async () => {
-  const seuils = { usd: 30000, cdf: 700000 };
-  for (const uid of ["directeur", "technique", "tresorier", "comptable"]) await refuse(enregistrerParametre(comme(env, uid).uid, "seuils", seuils, { usd: 99999999, cdf: 1 }));
-  await refuse(enregistrerParametre(comme(env, "president").uid, "seuils", seuils, { usd: 0, cdf: 700000 }));
+  const seuils = { usd: 30000 };
+  for (const uid of ["directeur", "technique", "tresorier", "comptable"]) await refuse(enregistrerParametre(comme(env, uid).uid, "seuils", seuils, { usd: 99999999 }));
+  await refuse(enregistrerParametre(comme(env, "president").uid, "seuils", seuils, { usd: 0 }));
   await accepte(enregistrerParametre(comme(env, "admin").uid, "seuils", seuils, seuils));
-  await accepte(enregistrerParametre(comme(env, "president").uid, "seuils", seuils, { usd: 10000, cdf: 200000 }));
+  await accepte(enregistrerParametre(comme(env, "president").uid, "seuils", seuils, { usd: 10000 }));
   const d = await demander(20000);
   trancher(comme(env, "directeur"), objetDepense(d)); await non();
 });

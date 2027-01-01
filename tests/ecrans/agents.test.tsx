@@ -46,7 +46,7 @@ const salaire = (montant: number) => ({ depuis: "2026-02", salaire: { montant, d
 const ligne = (a: Agent, elements: ElementDePaie[]) => ({ matricule: a.matricule, nom: "EXEMPLE Patrick", fonction: a.fonction, elements, net: netDe(elements) });
 const liste = (o: Partial<Paie> = {}): Paie => {
   const lignes = o.lignes ?? { a1: ligne(agent(), [{ nature: "salaire", libelle: "Salaire", montant: 25000, devise: "USD" }]) };
-  return { id: `${mois}_1`, mois, rang: 1, lignes, totaux: totauxDePaie(lignes), prepareePar: "u9", prepareeParNom: "Comptable Démo", ...o };
+  return { id: `${mois}_1`, mois, rang: 1, lignes, totaux: totauxDePaie(lignes), taux: null, cents: totauxDePaie(lignes).USD, prepareePar: "u9", prepareeParNom: "Comptable Démo", ...o };
 };
 const carte = (o: Partial<CarteDeService> = {}): CarteDeService & { id: string } => ({ id: "c".repeat(32), code: "c".repeat(32), agentId: "a1", numero: "S-001", etat: "active", delivreeLe: jour, expireLe: "2099-01-01", copie: copieService(agent(), "S-001", "data:image/png;base64,AA", jour, "2099-01-01"), ...o });
 const validation = { id: "c".repeat(32), code: "c".repeat(32), par: "u1", nom: "Compte Démo", fonction: "Directeur exécutif", absenceDirecteur: false, le: 1 } as never;
@@ -120,10 +120,23 @@ test("la paie se prépare, s'ajuste à la main et part à l'approbation", async 
   await userEvent.type(screen.getByLabelText("CNSS"), "12,50");
   await clic("Garder");
   await clic("Envoyer la liste à approuver");
+  expect(f.envoyerPaie.mock.calls[0]![4]).toBeNull();
   const lignes = f.envoyerPaie.mock.calls[0]![3];
   expect(f.envoyerPaie.mock.calls[0]!.slice(1, 3)).toEqual([mois, 1]);
   expect(lignes.a1.net).toEqual({ USD: 22250, CDF: 0 });
   expect(lignes.a1.elements.slice(1)).toEqual([{ nature: "retenue", libelle: "IRPP", montant: 1500, devise: "USD" }, { nature: "retenue", libelle: "CNSS", montant: 1250, devise: "USD" }]);
+});
+
+test("une liste avec des francs demande le taux du jour, qui décide du circuit", async () => {
+  f.agents = agents({ agents: [agent()], remunerations: [{ id: "a1", conditions: [{ ...salaire(25000), primes: [{ libelle: "Transport", montant: 280000, devise: "CDF" }] }] }] });
+  afficher(<PaieDuMois />, "comptable");
+  await clic("Envoyer la liste à approuver");
+  expect(f.envoyerPaie).not.toHaveBeenCalled();
+  await userEvent.type(screen.getByLabelText(/^Taux du jour/), "2800");
+  await userEvent.click(screen.getByLabelText(/Je confirme ce taux/));
+  expect(screen.getByText(/350,00/)).toBeTruthy();
+  await clic("Envoyer la liste à approuver");
+  expect(f.envoyerPaie.mock.calls[0]![4]).toBe(2800);
 });
 
 test("les retenues proposées ne s'appliquent que si la personne les reprend ; sans barème du mois, pas d'IRPP", async () => {

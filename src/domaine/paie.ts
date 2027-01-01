@@ -47,6 +47,9 @@ export interface Paie extends AuNomDe {
   rang: number;
   lignes: Record<string, LigneDePaie>;
   totaux: Record<Devise, number>;
+  /** Taux du jour, si la liste contient des francs, et total équivalent en cents de dollar. */
+  taux: number | null;
+  cents: number;
   prepareePar: string;
   prepareeParNom: string;
   creeLe?: number;
@@ -137,7 +140,7 @@ export function controlerPaie(p: Pick<Paie, "lignes" | "totaux">): string[] {
 export const concerneLeDirecteur = (p: Pick<Paie, "lignes">, liens: { id: string; agentId: string }[], comptes: { uid: string; role: string | null; actif: boolean }[]): boolean =>
   liens.some((l) => l.agentId in p.lignes && comptes.some((c) => c.uid === l.id && c.actif && c.role === "directeur"));
 
-export const sommesDePaie = (p: Pick<Paie, "totaux">) => DEVISES.map((devise) => ({ montant: p.totaux[devise], devise }));
+export const sommesDePaie = (totaux: Record<Devise, number>) => DEVISES.map((devise) => ({ montant: totaux[devise], devise }));
 
 export type EtatPaie = "a_approuver" | "au_president" | "approuvee" | "payee" | "refusee" | "annulee";
 

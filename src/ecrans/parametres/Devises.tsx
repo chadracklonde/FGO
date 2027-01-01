@@ -63,20 +63,21 @@ function Reglages() {
   );
 }
 
-/** Jusqu'à ces sommes, le Directeur exécutif approuve. */
+/** Jusqu'à cette somme, le Directeur exécutif approuve. */
 function Approbation() {
   const s = useParametre("seuils", lireSeuils);
-  return s && <FormulaireDuSeuil key={`${s.usd}_${s.cdf}`} s={s} />;
+  return s && <FormulaireDuSeuil key={s.usd} s={s} />;
 }
 
 function FormulaireDuSeuil({ s }: { s: Seuils }) {
   const { utilisateur: u } = useMagasin();
   const ecrit = peutReglerSeuil(u);
   const [usd, setUsd] = useState((s.usd / 100).toFixed(2).replace(".", ","));
-  const [cdf, setCdf] = useState(String(s.cdf));
+  const taux = dernierTaux(useMagasin().versements);
+  const lue = lireMontant(usd, "USD");
   const { lancer, attente, avis, refuser, effacer } = useAction();
   function enregistrer() {
-    const lu = { usd: lireMontant(usd, "USD"), cdf: lireMontant(cdf, "CDF") };
+    const lu = { usd: lue };
     const motifs = controlerSeuils(lu);
     if (motifs.length) return refuser(motifs.join(" "));
     void lancer(() => enregistrerParametre(u.uid, "seuils", s, lu), "Seuil d'approbation enregistré.");
@@ -84,13 +85,10 @@ function FormulaireDuSeuil({ s }: { s: Seuils }) {
   return (
     <div className="card">
       <h2>Seuil d'approbation des dépenses</h2>
-      <div className="g2 large">
-        <label className="f">En dollars<input inputMode="decimal" disabled={!ecrit} value={usd} onChange={(e) => { setUsd(e.target.value); effacer(); }} /></label>
-        <label className="f">En francs<input inputMode="numeric" disabled={!ecrit} value={cdf} onChange={(e) => { setCdf(e.target.value); effacer(); }} /></label>
-      </div>
+      <label className="f">Seuil en dollars<input inputMode="decimal" disabled={!ecrit} value={usd} onChange={(e) => { setUsd(e.target.value); effacer(); }} /></label>
       {avis}
       {ecrit && <button type="button" className="btn" disabled={attente} onClick={enregistrer}>Enregistrer le seuil</button>}
-      <p className="note">Jusqu'à cette somme comprise, le Directeur exécutif approuve. Au-dessus, il donne son avis et le Président approuve. Seul le Président change ce seuil.</p>
+      <p className="note">Jusqu'à cette somme comprise, ou son équivalent en francs au taux du jour{lue && taux ? ` (${nombre(Math.floor((lue * taux) / 100))} CDF au taux de ${nombre(taux)})` : ""}, le Directeur exécutif approuve. Au-dessus, il donne son avis et le Président approuve. Seul le Président change ce seuil.</p>
     </div>
   );
 }

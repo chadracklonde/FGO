@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { NotesAssistance } from "../../composants/Assistance";
-import { ActionsDuCircuit, EtapesDuCircuit, SuiteDuCircuit, texteDesSeuils, useSeuils } from "../../composants/Circuit";
+import { ActionsDuCircuit, Equivalence, EtapesDuCircuit, SuiteDuCircuit, texteDesSeuils, useSeuils } from "../../composants/Circuit";
 import { Liste } from "../../composants/Liste";
 import { Lien } from "../../composants/Route";
-import { auDessus } from "../../domaine/circuit";
+import { auDessus, totalEnCents } from "../../domaine/circuit";
 import { nomComplet } from "../../domaine/membre";
 import type { Personne } from "../../domaine/messagerie";
 import { ajouterMois, aujourdhui, formatDate, moisDe, nomLong, suiteDeMois } from "../../domaine/mois";
@@ -51,7 +51,7 @@ function Contenu({ a, f, r }: { a: Agents; f: Finances; r: ReglagesRetenues }) {
     <>
       <div className="card"><label className="f">Mois<select value={mois} onChange={(e) => setMois(e.target.value)}>{suiteDeMois(ajouterMois(courant, -12), courant).reverse().map((m) => <option key={m} value={m}>{nomLong(m)}</option>)}</select></label></div>
       {listes.map((p) => <ListeFaite key={p.id} a={a} f={f} p={p} />)}
-      {aPreparer ? <Preparation key={`${mois}_${rang}_${Object.keys(proposees).join()}`} a={a} r={r} mois={mois} rang={rang} proposees={proposees} restes={restes} />
+      {aPreparer ? <Preparation key={`${mois}_${rang}_${Object.keys(proposees).join()}`} a={a} f={f} r={r} mois={mois} rang={rang} proposees={proposees} restes={restes} />
         : !listes.length && <div className="card"><h2>Paie de {nomLong(mois).toLowerCase()}</h2><p>{peutGererPaie(u) ? "Aucun agent en poste n'a de rémunération pour ce mois. Saisissez-la sur sa fiche." : "La liste de ce mois n'est pas encore préparée."}</p></div>}
       <div className="card">
         <h3>Avances en cours</h3>
@@ -84,17 +84,21 @@ const Entete = ({ mois, rang, etat, cls, totaux }: { mois: Mois; rang: number; e
 );
 
 /** Liste en préparation : elle reste sur cet écran jusqu'à son envoi. */
-function Preparation({ a, r, mois, rang, proposees, restes }: { a: Agents; r: ReglagesRetenues; mois: Mois; rang: number; proposees: Record<string, LigneDePaie>; restes: Map<string, number> }) {
+function Preparation({ a, f, r, mois, rang, proposees, restes }: { a: Agents; f: Finances; r: ReglagesRetenues; mois: Mois; rang: number; proposees: Record<string, LigneDePaie>; restes: Map<string, number> }) {
   const { utilisateur: u } = useMagasin();
   const [lignes, setLignes] = useState(proposees);
   const [choix, setChoix] = useState<string | null>(null);
   const [erreur, setErreur] = useState("");
   const totaux = totauxDePaie(lignes);
+  const t = useTaux(f);
+  const taux = totaux.CDF > 0 ? t.taux : null;
+  const cents = totalEnCents(sommesDePaie(totaux), taux);
 
   function envoyer() {
     const motifs = controlerPaie({ lignes, totaux });
     if (motifs.length) return setErreur(motifs.join(" "));
-    agir(u, peutGererPaie, () => envoyerPaie(u, mois, rang, lignes));
+    if (cents === null || (taux !== null && !t.confirme)) return setErreur("Saisissez et confirmez le taux du jour.");
+    agir(u, peutGererPaie, () => envoyerPaie(u, mois, rang, lignes, taux));
   }
 
   return (
@@ -106,6 +110,7 @@ function Preparation({ a, r, mois, rang, proposees, restes }: { a: Agents; r: Re
           garder={(elements) => { setLignes({ ...lignes, [choix]: { ...lignes[choix]!, elements, net: netDe(elements) } }); setChoix(null); setErreur(""); }} />
       )}
       <div className="card">
+        {totaux.CDF > 0 && <>{t.champ}{t.confirmation}<p className="note num">Total équivalent : {cents === null ? "—" : formatMontant(cents, "USD")}. Il décide de qui approuve.</p></>}
         {erreur && <div className="al bad" role="alert">{erreur}</div>}
         <div className="row"><button type="button" className="btn" onClick={envoyer}>Envoyer la liste à approuver</button></div>
         <p className="note">Une fois envoyée, la liste ne se modifie plus. En cas d'erreur, l'approbateur la refuse et vous en préparez une autre.</p>
@@ -198,7 +203,7 @@ function ListeFaite({ a, f, p }: { a: Agents; f: Finances; p: Paie }) {
   const decision = a.approbations_paies.find((x) => x.id === p.id) ?? a.refus_paies.find((x) => x.id === p.id);
   const etat = etatPaie(p, { avis, decision, ecritures: new Set(f.ecritures.map((e) => e.id)), annulees: new Set(f.annulees.keys()) });
   const surLaListe = (x: Utilisateur) => a.agents_comptes.some((c) => c.id === x.uid && c.agentId in p.lignes);
-  const haut = auDessus(sommesDePaie(p), seuils) || concerneLeDirecteur(p, a.agents_comptes, (annuaire ?? []).map((x) => ({ ...x, uid: x.id })));
+  const haut = auDessus(p.cents, seuils) || concerneLeDirecteur(p, a.agents_comptes, (annuaire ?? []).map((x) => ({ ...x, uid: x.id })));
   const ouverte = etat === "a_approuver" || etat === "au_president";
 
   return (
@@ -208,10 +213,11 @@ function ListeFaite({ a, f, p }: { a: Agents; f: Finances; p: Paie }) {
       <div className="card">
         <p className="note">Préparée par {p.prepareeParNom}.</p>
         <NotesAssistance objet={`paies/${p.id}`} dans={a.assistances} />
+        <Equivalence d={p} ecritures={f.ecritures} />
         <EtapesDuCircuit haut={haut} avis={avis} decision={decision} derniere={{ nom: "Paiement par le comptable", fait: etat === "payee" }} />
         <SuiteDuCircuit avis={avis} decision={decision} />
         {ouverte && (
-          <ActionsDuCircuit objet={{ genre: "paies", id: p.id, nom: nomDeListe(p), auteur: p.prepareePar }} haut={haut} avis={avis} decision={decision} auteurs={[p.prepareePar, p.pour]} delegations={f.delegations} cents={0} concerne={surLaListe}
+          <ActionsDuCircuit objet={{ genre: "paies", id: p.id, nom: nomDeListe(p), auteur: p.prepareePar }} haut={haut} avis={avis} decision={decision} auteurs={[p.prepareePar, p.pour]} delegations={f.delegations} cents={p.cents} concerne={surLaListe}
             verifier={() => { const motifs = controlerPaie(p); return motifs.length ? [`Cette liste ne peut pas être approuvée. ${motifs.join(" ")}`] : []; }} />
         )}
         {etat === "approuvee" && peutGererPaie(u) && <Paiement f={f} p={p} />}

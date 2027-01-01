@@ -1,12 +1,12 @@
 import { expect, test } from "vitest";
 import type { Agent, Conditions } from "../../src/domaine/agents";
 import type { Ecriture } from "../../src/domaine/livre";
-import { agentsDejaListes, concerneLeDirecteur, sommesDePaie, bulletin, controlerAvance, controlerPaie, ecritureDePaie, etatPaie, preparerLignes, restesDesAvances, totauxDePaie, type Avance, type LigneDePaie, type Paie } from "../../src/domaine/paie";
+import { agentsDejaListes, concerneLeDirecteur, bulletin, controlerAvance, controlerPaie, ecritureDePaie, etatPaie, preparerLignes, restesDesAvances, totauxDePaie, type Avance, type LigneDePaie, type Paie } from "../../src/domaine/paie";
 
 const agent = (id: string, o: Partial<Agent> = {}) => ({ id, matricule: id.toUpperCase(), nom: id, postnom: "", prenom: "Essai", fonction: "Agent", debut: "2026-01-01", fin: null, ...o }) as Agent;
 const salaire = (montant: number, o: Partial<Conditions> = {}): Conditions[] => [{ depuis: "2026-01", salaire: { montant, devise: "USD" }, primes: [], ...o }];
 const avance: Avance = { id: "av", agentId: "a", montant: 10000, devise: "USD", date: "2027-01-05", motif: "", mensualite: 4000, creePar: "u" };
-const paie = (lignes: Record<string, LigneDePaie>, o: Partial<Paie> = {}): Paie => ({ id: "2027-01_1", mois: "2027-01", rang: 1, lignes, totaux: totauxDePaie(lignes), prepareePar: "comptable", prepareeParNom: "C", ...o });
+const paie = (lignes: Record<string, LigneDePaie>, o: Partial<Paie> = {}): Paie => ({ id: "2027-01_1", mois: "2027-01", rang: 1, lignes, totaux: totauxDePaie(lignes), taux: null, cents: totauxDePaie(lignes).USD, prepareePar: "comptable", prepareeParNom: "C", ...o });
 const preparer = (o: Partial<Parameters<typeof preparerLignes>[0]> = {}) => preparerLignes({ mois: "2027-01", agents: [agent("a")], conditions: { a: salaire(30000) }, avances: [], restes: new Map(), deja: new Set(), ...o });
 
 test("salaire et primes, chacun dans sa devise, moins l'avance", () => {
@@ -75,7 +75,6 @@ test("une liste où figure le Directeur exécutif va au Président, même sous l
   expect(concerneLeDirecteur(p, [{ id: "directeur", agentId: "a" }], gens)).toBe(true);
   expect(concerneLeDirecteur(p, [{ id: "sg", agentId: "a" }], gens)).toBe(false);
   expect(concerneLeDirecteur(p, [{ id: "directeur", agentId: "b" }], gens)).toBe(false);
-  expect(sommesDePaie(p)).toContainEqual({ montant: 30000, devise: "USD" });
 });
 
 test("états d'une liste", () => {

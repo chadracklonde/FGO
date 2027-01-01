@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NotesAssistance } from "../../composants/Assistance";
-import { ActionsDuCircuit, EtapesDuCircuit, SuiteDuCircuit, texteDesSeuils, useSeuils } from "../../composants/Circuit";
+import { ActionsDuCircuit, Equivalence, EtapesDuCircuit, SuiteDuCircuit, texteDesSeuils, useSeuils } from "../../composants/Circuit";
 import { auDessus } from "../../domaine/circuit";
 import { deviseDuCompte, nomDuCompte, type CompteId } from "../../domaine/comptes";
 import { controlerPaiement, decouvert, ETATS_DEPENSE, type Depense, type EtatDepense } from "../../domaine/depenses";
@@ -55,11 +55,12 @@ function Contenu({ f }: { f: Finances }) {
       {!attente.length && <div className="card">Aucune dépense en attente.</div>}
       <div className="trois">
         {attente.map(({ d, avis, decision, etat }) => {
-          const haut = auDessus([d], seuils);
+          const haut = auDessus(d.cents, seuils);
           return (
             <div className="card" key={d.id}>
               <Entete d={d} detail={detail(d)} />
               <span className={`tag ${CLASSES[etat]}`} style={{ alignSelf: "flex-start" }}>{ETATS_DEPENSE[etat]}</span>
+              {d.devise === "CDF" && <Equivalence d={d} ecritures={f.ecritures} />}
               <EtapesDuCircuit haut={haut} avis={avis} decision={decision} derniere={{ nom: "Paiement par le comptable", fait: false }} />
               <SuiteDuCircuit avis={avis} decision={decision} />
               <Justificatif d={d} />

@@ -2,12 +2,12 @@ import { useState, type ReactNode } from "react";
 import { useSeuils } from "../../composants/Circuit";
 import { VoirImage } from "../../composants/Image";
 import { Lien } from "../../composants/Route";
-import { titreDuCircuit } from "../../domaine/circuit";
+import { tauxEcarte, titreDuCircuit } from "../../domaine/circuit";
 import { deviseDuCompte, nomDuCompte } from "../../domaine/comptes";
 import { controlerObservation, etatDuControle, ETATS_DU_CONTROLE, fractionnements, recettesParJour, type CibleDeControle, type EtatDuControle } from "../../domaine/controle";
 import { ETATS_DEPENSE, type Depense } from "../../domaine/depenses";
 import { formatDate, nomLong } from "../../domaine/mois";
-import { formatMontant } from "../../domaine/montants";
+import { formatCdf, formatMontant } from "../../domaine/montants";
 import type { Paie } from "../../domaine/paie";
 import type { DemandeDeFinancement, Projet } from "../../domaine/projets";
 import type { Rapport } from "../../domaine/rapports";
@@ -47,12 +47,18 @@ function useOperations(f: Finances): Operation[] {
   const { liste: rapports } = useListe<Rapport>("rapports");
   const { liste: projets } = useListe<Projet>("projets");
   const projet = (id: string | null) => projets?.find((p) => p.id === id)?.nom ?? "";
+  const { versements } = useMagasin();
+  const auTaux = (d: { taux: number | null; cents: number; creeLe?: number | null }) => {
+    if (!d.taux) return "";
+    const avant = tauxEcarte(d, [...versements, ...f.ecritures]);
+    return ` · équivalent ${formatMontant(d.cents, "USD")} au taux de ${formatCdf(d.taux)}${avant ? `, qui s'écarte de plus de 10 % du taux précédent (${formatCdf(avant)})` : ""}`;
+  };
   const simple = (cible: CibleDeControle, objet: string) => [{ cible, objet }];
   const jourDe = (le: number | undefined) => (le ? leJour(le).split("/").reverse().join("-") : "");
   return [
     ...depensesEtats(f).filter((x) => x.etat !== "annulee").map(({ d, decision, etat }): Operation => ({
       cle: `depenses/${d.id}`, nature: "depenses", nom: d.libelle, somme: formatMontant(d.montant, d.devise), date: d.date, cibles: simple("depenses", d.id), piece: <Justificatif d={d} />,
-      detail: [formatDate(d.date), `n° ${d.numero}`, d.rubrique !== "avance" && d.beneficiaire, decision?.approuve ? `approuvée par ${titreDuCircuit(decision)}` : ETATS_DEPENSE[etat].toLowerCase()].filter(Boolean).join(" · "),
+      detail: [formatDate(d.date), `n° ${d.numero}`, d.rubrique !== "avance" && d.beneficiaire, decision?.approuve ? `approuvée par ${titreDuCircuit(decision)}` : ETATS_DEPENSE[etat].toLowerCase()].filter(Boolean).join(" · ") + (d.devise === "CDF" ? auTaux(d) : ""),
     })),
     ...recettesParJour(f.ecritures.filter((e) => e.type === "recette" && !f.annulees.has(e.id))).map(({ cle, liste, recus }): Operation => {
       const e = liste[0]!;
@@ -69,10 +75,10 @@ function useOperations(f: Finances): Operation[] {
       cle: `mouvements/${m.id}`, nature: "mouvements", nom: `${nomDuCompte(m.de)} vers ${nomDuCompte(m.vers).toLowerCase()}`, somme: formatMontant(m.montantDe, deviseDuCompte(m.de)), detail: `${formatDate(m.date)}${m.libelle && ` · ${m.libelle}`}`, date: m.date, cibles: simple("mouvements", m.id),
     })),
     ...(paies ?? []).map((p): Operation => ({
-      cle: `paies/${p.id}`, nature: "paies", nom: `Liste de paie, ${nomLong(p.mois).toLowerCase()}`, somme: (["USD", "CDF"] as const).filter((x) => p.totaux[x]).map((x) => formatMontant(p.totaux[x], x)).join(" et "), detail: `Préparée par ${p.prepareeParNom}`, date: jourDe(p.creeLe) || `${p.mois}-28`, cibles: simple("paies", p.id), piece: <Lien a="/agents/paie" className="chip">Voir la liste</Lien>,
+      cle: `paies/${p.id}`, nature: "paies", nom: `Liste de paie, ${nomLong(p.mois).toLowerCase()}`, somme: (["USD", "CDF"] as const).filter((x) => p.totaux[x]).map((x) => formatMontant(p.totaux[x], x)).join(" et "), detail: `Préparée par ${p.prepareeParNom}${auTaux(p)}`, date: jourDe(p.creeLe) || `${p.mois}-28`, cibles: simple("paies", p.id), piece: <Lien a="/agents/paie" className="chip">Voir la liste</Lien>,
     })),
     ...(financements ?? []).map((d): Operation => ({
-      cle: `demandes_financement/${d.id}`, nature: "demandes_financement", nom: `Financement : ${projet(d.projetId)}`, somme: formatMontant(d.montant, d.devise), detail: `${leJour(d.le)} · ${d.objet} · ${d.parNom}`, date: jourDe(d.le), cibles: simple("demandes_financement", d.id),
+      cle: `demandes_financement/${d.id}`, nature: "demandes_financement", nom: `Financement : ${projet(d.projetId)}`, somme: formatMontant(d.montant, d.devise), detail: `${leJour(d.le)} · ${d.objet} · ${d.parNom}${auTaux({ ...d, creeLe: d.le })}`, date: jourDe(d.le), cibles: simple("demandes_financement", d.id),
     })),
     ...(rapports ?? []).map((r): Operation => ({
       cle: `rapports/${r.id}`, nature: "rapports", nom: r.type === "projet" ? `Rapport technique : ${projet(r.projetId)}` : "Rapport genre et protection", somme: r.periode, detail: `Transmis le ${leJour(r.le)} par ${r.parNom}`, date: jourDe(r.le), cibles: simple("rapports", r.id), piece: <VoirRapport r={r} projet={projet(r.projetId)} />,

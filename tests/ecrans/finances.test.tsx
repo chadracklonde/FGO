@@ -132,7 +132,7 @@ test("approbation : ni par le comptable, ni par la personne qui a saisi ; le rej
 });
 
 test("au-dessus du seuil : avis du Directeur, puis approbation du Président ; rien à payer entre les deux", async () => {
-  const grosse = depense({ montant: 700001, cents: 25000 });
+  const grosse = depense({ montant: 1400000, taux: 3500, cents: 40000 });
   poser(finances({ depenses: [grosse] }));
   afficher(<AApprouver />, "president");
   expect(screen.queryByRole("button", { name: /Approuver|Avis/ })).toBeNull();
@@ -148,6 +148,18 @@ test("au-dessus du seuil : avis du Directeur, puis approbation du Président ; r
   afficher(<AApprouver />, "president");
   await cliquer("Approuver");
   expect(faux.decider.mock.calls[0]!.at(-1)).toMatchObject({ qualite: "president" });
+});
+
+test("l'approbateur voit le taux, l'équivalent et l'écart de plus de 10 %", () => {
+  const d = depense({ montant: 1000000, taux: 3500, cents: 28571, creeLe: 5 });
+  poser(finances({ depenses: [d], ecritures: [ecriture({ taux: 2800, creeLe: 1 })] }));
+  afficher(<AApprouver />, "directeur");
+  expect(screen.getByText(/1 USD = 3.500 CDF/).textContent).toMatch(/285,71/);
+  expect(screen.getByText(/s'écarte de plus de 10 %/).textContent).toMatch(/2.800/);
+  cleanup();
+  poser(finances({ depenses: [d], ecritures: [ecriture({ taux: 3400, creeLe: 1 })] }));
+  afficher(<AApprouver />, "directeur");
+  expect(screen.queryByText(/s'écarte de plus de 10 %/)).toBeNull();
 });
 
 test("paiement : proposé seulement après approbation, dans la devise approuvée", async () => {

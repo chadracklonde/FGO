@@ -109,6 +109,9 @@ test("une aide annonce son circuit, et un don en nature ne crée aucune dépense
   expect(screen.getByText(/dans le seuil : approbation du Directeur exécutif/)).toBeTruthy();
   ecrire("Valeur", "301");
   expect(screen.getByText(/au-dessus du seuil : avis du Directeur exécutif, puis approbation du Président/)).toBeTruthy();
+  ecrire("Devise", "CDF");
+  expect(screen.getByText(/au taux du jour de la demande/)).toBeTruthy();
+  ecrire("Devise", "USD");
   fireEvent.click(screen.getByLabelText(/^Tirée d'un don en nature/));
   expect(screen.getByText(/elle sort du stock, sans dépense/)).toBeTruthy();
   clic("Enregistrer l'aide");

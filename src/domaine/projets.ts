@@ -54,6 +54,9 @@ export interface DemandeDeFinancement extends Signe, AuNomDe {
   projetId: string;
   montant: number;
   devise: Devise;
+  /** Taux du jour d'une demande en francs, et équivalent en cents de dollar. */
+  taux: number | null;
+  cents: number;
   objet: string;
 }
 

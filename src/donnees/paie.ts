@@ -1,10 +1,11 @@
 import { doc, serverTimestamp } from "firebase/firestore";
 import type { Agent } from "../domaine/agents";
+import { totalEnCents } from "../domaine/circuit";
 import type { CompteId } from "../domaine/comptes";
 import type { Depense } from "../domaine/depenses";
 import { nomLong } from "../domaine/mois";
 import { equivalentCents } from "../domaine/montants";
-import { ecritureDePaie, LIBELLE_AVANCE, totauxDePaie, type LigneDePaie, type Paie, type SaisieAvance } from "../domaine/paie";
+import { ecritureDePaie, LIBELLE_AVANCE, sommesDePaie, totauxDePaie, type LigneDePaie, type Paie, type SaisieAvance } from "../domaine/paie";
 import type { Utilisateur } from "../domaine/roles";
 import type { Devise, Mois } from "../domaine/types";
 import { saisirDepense } from "./depenses";
@@ -23,8 +24,9 @@ export function demanderAvance(u: Utilisateur, a: Pick<Agent, "id">, s: SaisieAv
 export const nomDeListe = (p: Pick<Paie, "mois" | "rang">) => `paie de ${nomLong(p.mois).toLowerCase()}${p.rang > 1 ? `, liste ${p.rang}` : ""}`;
 
 /** Envoie la liste à approuver. `rang` : 1, ou un de plus que la dernière liste du mois. */
-export function envoyerPaie(u: Utilisateur, mois: Mois, rang: number, lignes: Record<string, LigneDePaie>): Paie {
-  const p: Paie = { id: `${mois}_${rang}`, mois, rang, lignes, totaux: totauxDePaie(lignes), prepareePar: u.uid, prepareeParNom: auNom(u).nom };
+export function envoyerPaie(u: Utilisateur, mois: Mois, rang: number, lignes: Record<string, LigneDePaie>, taux: number | null): Paie {
+  const totaux = totauxDePaie(lignes);
+  const p: Paie = { id: `${mois}_${rang}`, mois, rang, lignes, totaux, taux, cents: totalEnCents(sommesDePaie(totaux), taux)!, prepareePar: u.uid, prepareeParNom: auNom(u).nom };
   void envoyerLot({ uid: u.uid, action: "paie préparée", objet: `paies/${p.id}`, resume: `Préparation de la ${nomDeListe(p)}` }, (lot, lien) => {
     Object.assign(p, lien);
     const { id, ...champs } = p;

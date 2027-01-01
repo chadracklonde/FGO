@@ -6,6 +6,7 @@ import type { Controle } from "../../domaine/controle";
 import type { Ecriture } from "../../domaine/livre";
 import { aujourdhui, formatDate } from "../../domaine/mois";
 import { formatMontant, formatUsd, lireMontant } from "../../domaine/montants";
+import { equivalent, lireNombre } from "../finances/commun";
 import { controlerProjet, etatActivite, ETATS_PROJET, lireBudgetProjet, resultat, totalPrevu, type Activite, type DemandeDeFinancement, type EtatProjet, type Indicateur, type Mesure, type Projet, type ValidationActivite } from "../../domaine/projets";
 import { periodesDeRapport, type Rapport, type Reception } from "../../domaine/rapports";
 import { peutTenirProjets, peutVoirControle, peutVoirProjets } from "../../domaine/roles";
@@ -281,14 +282,15 @@ function Financements({ p }: { p: Projet }) {
   const { liste: avis = [] } = useListe<Avis>("avis_financements");
   const { liste: decisions = [] } = useListe<DecisionDuCircuit>("decisions_financements");
   const { liste: delegations = [] } = useListe<Delegation>("delegations");
-  const { s, lier, vider } = useChamps({ montant: "", devise: "USD", objet: "" }, message.effacer);
+  const { s, lier, vider } = useChamps({ montant: "", devise: "USD", taux: "", objet: "" }, message.effacer);
   const siennes = demandes.filter((d) => d.projetId === p.id).sort((a, b) => b.le - a.le);
   function soumettre() {
     const devise = s.devise as Devise;
     const montant = lireMontant(s.montant, devise);
-    if (message.refuser([...(montant ? [] : ["Saisissez le montant demandé."]), ...(s.objet.trim() ? [] : ["Indiquez l'objet."])])) return;
+    const taux = devise === "CDF" ? lireNombre(s.taux) : null;
+    if (message.refuser([...(montant ? [] : ["Saisissez le montant demandé."]), ...(s.objet.trim() ? [] : ["Indiquez l'objet."]), ...(devise === "CDF" && !(taux! > 0) ? ["Saisissez le taux du jour."] : [])])) return;
     agir(u, (x) => x.role === "charge_projets", () => {
-      demanderFinancement(u, { projetId: p.id, montant: montant!, devise, objet: s.objet.trim() });
+      demanderFinancement(u, { projetId: p.id, montant: montant!, devise, taux, objet: s.objet.trim() });
       vider();
       message.ok("Demande soumise.");
     });
@@ -306,6 +308,8 @@ function Financements({ p }: { p: Projet }) {
             <label className="f">Montant demandé<input inputMode="decimal" {...lier("montant")} /></label>
             <label className="f">Devise<select {...lier("devise")}><option value="USD">Dollars</option><option value="CDF">Francs</option></select></label>
           </div>
+          {s.devise === "CDF" && <label className="f">Taux du jour (1 USD = … CDF)<input inputMode="decimal" {...lier("taux")} /></label>}
+          {s.devise === "CDF" && <p className="note num">Équivalent : {equivalent(lireMontant(s.montant, "CDF"), "CDF", lireNombre(s.taux))}</p>}
           <label className="f">Objet<input maxLength={300} {...lier("objet")} /></label>
           {message.affiche}
           <button type="button" className="btn" onClick={soumettre}>Soumettre la demande</button>

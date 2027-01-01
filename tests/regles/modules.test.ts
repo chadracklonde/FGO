@@ -76,7 +76,7 @@ test("indicateurs et résultats : le chargé des projets seulement", async () =>
 });
 
 test("une demande de financement suit le circuit des dépenses", async () => {
-  const s = { projetId: "p0", devise: "USD" as const, objet: "Minerval" };
+  const s = { projetId: "p0", devise: "USD" as const, taux: null, objet: "Minerval" };
   demanderFinancement(comme(env, "comptable"), { ...s, montant: 1000 }); await non();
   demanderFinancement(comme(env, "projets"), { ...s, montant: 30000 }); await ok();
   const objet = (d: DemandeDeFinancement) => ({ genre: "demandes_financement" as const, id: d.id, nom: d.objet, auteur: d.par });
@@ -89,6 +89,13 @@ test("une demande de financement suit le circuit des dépenses", async () => {
   aviser(comme(env, "directeur"), objet(grande)); await ok();
   trancher(comme(env, "projets"), objet(grande)); await non();
   trancher(comme(env, "president"), objet(grande)); await ok();
+  const francs = { ...s, devise: "CDF" as const };
+  demanderFinancement(comme(env, "projets"), { ...francs, montant: 840000, taux: 2800 }); await ok();
+  demanderFinancement(comme(env, "projets"), { ...francs, montant: 840001, taux: 2300 }); await ok();
+  const trouver = async (m: number) => objet((await lire<DemandeDeFinancement>("demandes_financement")).find((x) => x.montant === m)!);
+  trancher(comme(env, "directeur"), await trouver(840001)); await non();
+  trancher(comme(env, "directeur"), await trouver(840000)); await ok();
+  await refuse(setDoc(doc(en(env, "projets"), "demandes_financement/faux"), { projetId: "p0", montant: 840000, devise: "CDF", taux: 2800, cents: 100, objet: "Essai", par: "projets", parNom: "projets", le: serverTimestamp() }));
 });
 
 test("le chargé des projets suit les dépenses de ses projets, sans voir les autres", async () => {

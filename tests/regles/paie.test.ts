@@ -1,5 +1,5 @@
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { collection, doc, getDocs, updateDoc } from "firebase/firestore";
+import { collection, doc, getDocs, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { accepte, en, ouvrir, refuse, semer } from "./outils";
 
@@ -29,7 +29,7 @@ const ok = async () => expect(await refusees()).toEqual([]);
 const non = async () => expect(await refusees()).toHaveLength(1);
 
 const ligne = (net: { USD: number; CDF: number }): LigneDePaie => ({ matricule: "X", nom: "Essai", fonction: "Agent", elements: [{ nature: "salaire", libelle: "Salaire", montant: net.USD, devise: "USD" }], net });
-const preparer = (uid: string, agents: string[], rang = 1) => envoyerPaie(comme(env, uid), "2026-11", rang, Object.fromEntries(agents.map((a) => [a, ligne({ USD: 10000, CDF: 5000 })])));
+const preparer = (uid: string, agents: string[], rang = 1) => envoyerPaie(comme(env, uid), "2026-11", rang, Object.fromEntries(agents.map((a) => [a, ligne({ USD: 10000, CDF: 5000 })])), 2800);
 const approuver = (uid: string, p: Paie, oui = true) => trancher(comme(env, uid), objetPaie(p), oui);
 const payer = (uid: string, p: Paie, date = "2026-12-01") => payerPaie(comme(env, uid), p, { comptes: { USD: "caisse_usd", CDF: "caisse_cdf" }, taux: 2800, date });
 
@@ -48,12 +48,22 @@ test("dans le seuil : préparée par le comptable, approuvée par le Directeur, 
 });
 
 test("au-dessus du seuil, dollars et francs comptés ensemble : avis du Directeur, puis Président", async () => {
-  const p = envoyerPaie(comme(env, "comptable"), "2026-11", 1, { a3: ligne({ USD: 20000, CDF: 300000 }) }); await ok();
+  const p = envoyerPaie(comme(env, "comptable"), "2026-11", 1, { a3: ligne({ USD: 20000, CDF: 300000 }) }, 2800); await ok();
   for (const uid of ["directeur", "sg", "president"]) { approuver(uid, p); await non(); }
   aviser(comme(env, "directeur"), objetPaie(p)); await ok();
   payer("comptable", p); await non();
   approuver("president", p); await ok();
   payer("comptable", p); await ok();
+});
+
+test("des francs sans taux, ou un équivalent faux, sont refusés ; le taux décide du circuit", async () => {
+  const lignes = { a3: ligne({ USD: 20000, CDF: 260000 }) };
+  await refuse(setDoc(doc(en(env, "comptable"), "paies/2026-11_1"), { mois: "2026-11", rang: 1, lignes, totaux: { USD: 20000, CDF: 260000 }, taux: 2800, cents: 20000, prepareePar: "comptable", prepareeParNom: "comptable", creeLe: serverTimestamp() }));
+  await refuse(setDoc(doc(en(env, "comptable"), "paies/2026-11_1"), { mois: "2026-11", rang: 1, lignes, totaux: { USD: 20000, CDF: 260000 }, taux: null, cents: 20000, prepareePar: "comptable", prepareeParNom: "comptable", creeLe: serverTimestamp() }));
+  const p = envoyerPaie(comme(env, "comptable"), "2026-11", 1, lignes, 2800); await ok();
+  approuver("directeur", p); await ok();
+  const q = envoyerPaie(comme(env, "comptable"), "2026-11", 2, lignes, 2000); await ok();
+  approuver("directeur", q); await non();
 });
 
 test("une liste où figure le Directeur va au Président, même dans le seuil", async () => {

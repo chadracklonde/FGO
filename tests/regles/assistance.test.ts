@@ -213,8 +213,8 @@ test("annulation dans les finances : demande et décision au nom d'une personne"
 test("paie : préparée, approuvée au nom du secrétaire général, puis payée", async () => {
   const lignes = { a1: { matricule: "X", nom: "Essai", fonction: "Agent", elements: [{ nature: "salaire" as const, libelle: "Salaire", montant: 10000, devise: "USD" as const }], net: { USD: 10000, CDF: 0 } } };
   const payer = (p: Paie) => payerPaie(comme(env, "comptable"), p, { comptes: { USD: "caisse_usd", CDF: "caisse_cdf" }, taux: 2800, date: "2026-12-01" });
-  envoyerPaie(comme(env, "admin"), "2026-11", 1, lignes); await non();
-  const p = envoyerPaie(aider(env, "comptable"), "2026-11", 1, lignes); await ok();
+  envoyerPaie(comme(env, "admin"), "2026-11", 1, lignes, null); await non();
+  const p = envoyerPaie(aider(env, "comptable"), "2026-11", 1, lignes, null); await ok();
   expect(p).toMatchObject({ prepareePar: "admin", prepareeParNom: "comptable", pour: "comptable" });
   trancher(comme(env, "admin"), objetPaie(p)); await non();
   trancher(aider(env, "comptable"), objetPaie(p)); await non();

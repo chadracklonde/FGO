@@ -93,8 +93,8 @@ service cloud.firestore {
       allow read: if actif();
       // Le seuil d'approbation appartient au Président ; les autres réglages, à l'administration technique.
       allow create, update: if (id == 'seuils'
-          ? ecrit(['superadmin', 'president']) && request.resource.data.keys().hasOnly(['usd', 'cdf'])
-            && request.resource.data.usd is int && request.resource.data.usd > 0 && request.resource.data.cdf is int && request.resource.data.cdf > 0
+          ? ecrit(['superadmin', 'president']) && request.resource.data.keys().hasOnly(['usd'])
+            && request.resource.data.usd is int && request.resource.data.usd > 0
           : id == 'remise' ? administre() && trace() : regle())
         && (!('miseEnService' in request.resource.data) || request.resource.data.miseEnService == '' || dateValide(request.resource.data.miseEnService));
     }
@@ -813,11 +813,9 @@ service cloud.firestore {
 
     // --- Autorités : seuil du Directeur exécutif, délégation du Président
 
-    function seuils() {
-      return exists(chemin('parametres', 'seuils')) ? get(chemin('parametres', 'seuils')).data : {'usd': 30000, 'cdf': 700000};
-    }
-    function auDessus(montant, devise) {
-      return montant > (devise == 'USD' ? seuils().usd : seuils().cdf);
+    // En cents de dollar. Une somme en francs se compare par son équivalent, au taux saisi avec la demande.
+    function auDessus(cents) {
+      return cents > (exists(chemin('parametres', 'seuils')) ? get(chemin('parametres', 'seuils')).data.usd : 30000);
     }
     // La personne qui décide, ou au nom de qui le super administrateur agit.
     function acteur(d) {
@@ -957,6 +955,11 @@ service cloud.firestore {
       return v.montant is int && v.montant > 0 && v.cents is int && v.cents >= 0 && v.taux is number && v.taux > 0
         && (v.devise == 'USD' && v.cents == v.montant || v.devise == 'CDF' && math.abs(v.cents - v.montant * 100.0 / v.taux) <= 1);
     }
+    // Le taux accompagne toute somme en francs ; sans francs, il est vide.
+    function totalCoherent(usd, cdf, v) {
+      return v.cents is int && (cdf == 0 ? v.taux == null && v.cents == usd
+        : v.taux is number && v.taux > 0 && math.abs(v.cents - usd - cdf * 100.0 / v.taux) <= 1);
+    }
     function texteCourt(t, mini) {
       return t is string && t.size() >= mini && t.size() <= 300;
     }
@@ -1008,7 +1011,7 @@ service cloud.firestore {
     match /decisions_depenses/{id} {
       allow read: if voitFinances() || aRole(['chargee_genre', 'charge_projets']);
       allow create: if decisionValable(request.resource.data, depense(id), depense(id).saisiPar,
-          auDessus(depense(id).montant, depense(id).devise), chemin('avis_depenses', id), depense(id).cents)
+          auDessus(depense(id).cents), chemin('avis_depenses', id), depense(id).cents)
         && pasPourLui(request.resource.data, id);
     }
 
@@ -1210,7 +1213,7 @@ service cloud.firestore {
     match /paies/{id} {
       allow read: if voitPaie();
       allow create: if gerePaie()
-        && request.resource.data.keys().hasOnly(['mois', 'rang', 'lignes', 'totaux', 'prepareePar', 'prepareeParNom', 'creeLe', 'pour', 'assistance'])
+        && request.resource.data.keys().hasOnly(['mois', 'rang', 'lignes', 'totaux', 'taux', 'cents', 'prepareePar', 'prepareeParNom', 'creeLe', 'pour', 'assistance'])
         && agitAvecNom(request.resource.data, ['comptable'], request.resource.data.prepareeParNom)
         && moisValide(request.resource.data.mois)
         && request.resource.data.rang is int && request.resource.data.rang >= 1
@@ -1220,15 +1223,13 @@ service cloud.firestore {
         && request.resource.data.totaux.keys().hasOnly(['USD', 'CDF'])
         && request.resource.data.totaux.USD is int && request.resource.data.totaux.USD >= 0
         && request.resource.data.totaux.CDF is int && request.resource.data.totaux.CDF >= 0
+        && totalCoherent(request.resource.data.totaux.USD, request.resource.data.totaux.CDF, request.resource.data)
         && request.resource.data.prepareePar == request.auth.uid
         && request.resource.data.creeLe == request.time;
     }
     // Même circuit que les dépenses. Les parts en dollars et en francs comptent ensemble.
     function paie(id) {
       return get(chemin('paies', id)).data;
-    }
-    function paieAuDessus(p) {
-      return p.totaux.USD * 1.0 / seuils().usd + p.totaux.CDF * 1.0 / seuils().cdf > 1;
     }
     // Nul n'approuve une liste où il figure, le super administrateur non plus.
     function surLaListe(uid, p) {
@@ -1241,14 +1242,14 @@ service cloud.firestore {
     }
     match /approbations_paies/{id} {
       allow read: if voitPaie();
-      allow create: if decisionValable(request.resource.data, paie(id), paie(id).prepareePar, paieAuDessus(paie(id)), chemin('avis_paies', id), 0)
+      allow create: if decisionValable(request.resource.data, paie(id), paie(id).prepareePar, auDessus(paie(id).cents), chemin('avis_paies', id), paie(id).cents)
         && request.resource.data.approuve == true
         && !surLaListe(acteur(request.resource.data), paie(id)) && !surLaListe(request.auth.uid, paie(id))
         && !exists(chemin('refus_paies', id));
     }
     match /refus_paies/{id} {
       allow read: if voitPaie();
-      allow create: if decisionValable(request.resource.data, paie(id), paie(id).prepareePar, paieAuDessus(paie(id)), chemin('avis_paies', id), 0)
+      allow create: if decisionValable(request.resource.data, paie(id), paie(id).prepareePar, auDessus(paie(id).cents), chemin('avis_paies', id), paie(id).cents)
         && request.resource.data.approuve == false
         && !exists(chemin('ecritures', 'paie_' + id + '_usd')) && !exists(chemin('ecritures', 'paie_' + id + '_cdf'));
     }
@@ -1426,11 +1427,12 @@ service cloud.firestore {
     match /demandes_financement/{id} {
       allow read: if voitProjets();
       allow create: if tientProjets()
-        && request.resource.data.keys().hasOnly(['projetId', 'montant', 'devise', 'objet', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && request.resource.data.keys().hasOnly(['projetId', 'montant', 'devise', 'taux', 'cents', 'objet', 'par', 'parNom', 'le', 'pour', 'assistance'])
         && agitAvecNom(request.resource.data, ['charge_projets'], request.resource.data.parNom)
         && signeParLui(request.resource.data)
         && dejaAu('projets', request.resource.data.projetId)
         && request.resource.data.montant is int && request.resource.data.montant > 0 && request.resource.data.devise in ['USD', 'CDF']
+        && totalCoherent(request.resource.data.devise == 'USD' ? request.resource.data.montant : 0, request.resource.data.devise == 'CDF' ? request.resource.data.montant : 0, request.resource.data)
         && texteCourt(request.resource.data.objet, 1);
     }
     function financement(id) {
@@ -1442,9 +1444,8 @@ service cloud.firestore {
     }
     match /decisions_financements/{id} {
       allow read: if voitProjets();
-      // Sans équivalent en dollars, une délégation plafonnée ne couvre qu'une demande en dollars.
       allow create: if decisionValable(request.resource.data, financement(id), financement(id).par,
-        auDessus(financement(id).montant, financement(id).devise), chemin('avis_financements', id), financement(id).devise == 'USD' ? financement(id).montant : 9000000000);
+        auDessus(financement(id).cents), chemin('avis_financements', id), financement(id).cents);
     }
 
     // --- Bénéficiaires et associations féminines. La chargée genre tient ce module avec le Directeur exécutif. Le Président n'en voit que des chiffres.

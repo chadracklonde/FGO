@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSeuils } from "../../composants/Circuit";
+import { texteDesSeuils, useSeuils } from "../../composants/Circuit";
 import { aller } from "../../composants/Route";
 import { auDessus } from "../../domaine/circuit";
 import { aujourdhui } from "../../domaine/mois";
@@ -45,7 +45,8 @@ function Formulaire({ d, depart }: { d: Social; depart: string }) {
       <label className="ck"><input type="checkbox" checked={enDon} onChange={(e) => { setEnDon(e.target.checked); message.effacer(); }} />Tirée d'un don en nature déjà reçu (aucune dépense)</label>
       <div className="al info">
         {enDon ? "Aide en nature reçue en don : elle sort du stock, sans dépense."
-          : montant && auDessus([{ montant, devise }], seuils) ? "Crée une dépense au-dessus du seuil : avis du Directeur exécutif, puis approbation du Président."
+          : devise === "CDF" ? `Crée une dépense. Jusqu'à ${texteDesSeuils(seuils)}, le Directeur exécutif approuve ; au-dessus, le Président approuve après son avis. La conversion se fait au taux du jour de la demande.`
+          : montant && auDessus(montant, seuils) ? "Crée une dépense au-dessus du seuil : avis du Directeur exécutif, puis approbation du Président."
           : "Crée une dépense dans le seuil : approbation du Directeur exécutif avant la remise."}
         {!enDon && " Le comptable enregistre la demande avec la pièce. Il voit le numéro du bénéficiaire, pas son nom."}
       </div>

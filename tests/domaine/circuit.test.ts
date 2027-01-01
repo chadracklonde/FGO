@@ -1,21 +1,36 @@
 import { describe, expect, test } from "vitest";
-import { actionPermise, auDessus, controlerDelegation, delegationPour, etapeDuCircuit, etatDelegation, lireSeuils, qualiteDePresidence, SEUILS_DE_DEPART, type Delegation } from "../../src/domaine/circuit";
+import { actionPermise, auDessus, controlerDelegation, controlerSeuils, tauxEcarte, totalEnCents, delegationPour, etapeDuCircuit, etatDelegation, lireSeuils, qualiteDePresidence, SEUILS_DE_DEPART, type Delegation } from "../../src/domaine/circuit";
 import { fractionnements, marqueDe, type Controle } from "../../src/domaine/controle";
 import type { Role, Utilisateur } from "../../src/domaine/roles";
 
 const qui = (role: Role, uid = role as string): Utilisateur => ({ uid, nom: uid, email: "", role, actif: true, remplacantJusquau: null });
-const usd = (montant: number) => ({ montant, devise: "USD" as const });
+const usd = (montant: number) => ({ montant, devise: "USD" as const, cents: montant });
+const cdf = (montant: number) => ({ montant, devise: "CDF" as const });
 const g = (o: Partial<Delegation> = {}): Delegation => ({ id: "g1", pour: "secretaire_general", pourNom: "", prerogatives: ["depenses"], plafondCents: null, de: "2026-12-01", a: "2026-12-31", motif: "Voyage", par: "p", parNom: "", president: "p", le: 1, retireeLe: null, ...o });
 
 describe("seuil", () => {
-  test("300 dollars ou 700 000 francs au départ ; le seuil exact reste au directeur", () => {
-    expect(lireSeuils({})).toEqual({ usd: 30000, cdf: 700000 });
-    expect(auDessus([usd(30000)], SEUILS_DE_DEPART)).toBe(false);
-    expect(auDessus([usd(30001)], SEUILS_DE_DEPART)).toBe(true);
-    expect(auDessus([{ montant: 700001, devise: "CDF" }], SEUILS_DE_DEPART)).toBe(true);
+  test("300 dollars au départ ; le seuil exact reste au directeur", () => {
+    expect(lireSeuils({})).toEqual({ usd: 30000 });
+    expect(lireSeuils({ usd: 50000, cdf: 700000 })).toEqual({ usd: 50000 });
+    expect(controlerSeuils({ usd: 0 })).toHaveLength(1);
+    expect([30000, 30001].map((c) => auDessus(c, SEUILS_DE_DEPART))).toEqual([false, true]);
   });
-  test("les deux devises d'une même liste comptent ensemble", () => {
-    expect(auDessus([usd(20000), { montant: 300000, devise: "CDF" }], SEUILS_DE_DEPART)).toBe(true);
+  test("une somme en francs se compare au taux du jour", () => {
+    expect(auDessus(totalEnCents([cdf(840000)], 2800)!, SEUILS_DE_DEPART)).toBe(false);
+    expect(auDessus(totalEnCents([cdf(840100)], 2800)!, SEUILS_DE_DEPART)).toBe(true);
+    expect(auDessus(totalEnCents([cdf(840000)], 2300)!, SEUILS_DE_DEPART)).toBe(true);
+  });
+  test("les deux devises d'une même liste comptent ensemble ; des francs sans taux n'ont pas d'équivalent", () => {
+    expect(totalEnCents([usd(20000), cdf(300000)], 2800)).toBe(30714);
+    expect(totalEnCents([usd(20000), cdf(0)], null)).toBe(20000);
+    expect(totalEnCents([usd(20000), cdf(1)], null)).toBeNull();
+  });
+  test("le taux d'une demande se compare au dernier taux saisi avant elle", () => {
+    const op = [{ taux: 2800, creeLe: 1 }, { taux: 5000, creeLe: 9 }];
+    expect(tauxEcarte({ taux: 3500, creeLe: 5 }, op)).toBe(2800);
+    expect(tauxEcarte({ taux: 2900, creeLe: 5 }, op)).toBeNull();
+    expect(tauxEcarte({ taux: 3500, creeLe: 1 }, op)).toBeNull();
+    expect(tauxEcarte({ taux: null, creeLe: 5 }, op)).toBeNull();
   });
 });
 
@@ -74,8 +89,8 @@ describe("contrôle du trésorier", () => {
   test("trop espacées, sous le seuil ensemble, déjà au-dessus seules, ou de bénéficiaires différents : non signalé", () => {
     const rien = (...l: ReturnType<typeof d>[]) => expect(fractionnements(l, SEUILS_DE_DEPART)).toEqual([]);
     rien(d("a"), d("b", { date: "2026-12-09" }));
-    rien(d("a", { montant: 10000 }), d("b", { montant: 20000 }));
-    rien(d("a", { montant: 40000 }), d("b"));
+    rien(d("a", { cents: 10000 }), d("b", { cents: 20000 }));
+    rien(d("a", { cents: 40000 }), d("b"));
     rien(d("a"), d("b", { beneficiaire: "Garage" }));
   });
   test("la dernière marque remplace la précédente", () => {

@@ -1,22 +1,33 @@
 import type { AuNomDe } from "./assistance";
+import { ecartDeTaux, equivalentCents } from "./montants";
 import type { Utilisateur } from "./roles";
 import type { Devise } from "./types";
+import { dernierTaux } from "./versement";
 
-/** Limite au-dessus de laquelle le Président approuve, dans chaque devise : cents de dollar, francs. */
+/** Limite au-dessus de laquelle le Président approuve, en cents de dollar. Une somme en francs s'y compare au taux du jour. */
 export interface Seuils {
   usd: number;
-  cdf: number;
 }
 
-export const SEUILS_DE_DEPART: Seuils = { usd: 30000, cdf: 700000 };
-export const lireSeuils = (d: Record<string, unknown>): Seuils => ({ ...SEUILS_DE_DEPART, ...d });
+export const SEUILS_DE_DEPART: Seuils = { usd: 30000 };
+export const lireSeuils = (d: Record<string, unknown>): Seuils => ({ usd: typeof d.usd === "number" ? d.usd : SEUILS_DE_DEPART.usd });
 
-export const controlerSeuils = (s: { usd: number | null; cdf: number | null }): string[] => (s.usd && s.usd > 0 && s.cdf && s.cdf > 0 ? [] : ["Saisissez les deux sommes."]);
+export const controlerSeuils = (s: { usd: number | null }): string[] => (s.usd && s.usd > 0 ? [] : ["Saisissez une somme en dollars."]);
 
-/** Part du seuil atteinte par une ou plusieurs sommes. Plus de 1 : au-dessus. Le seuil exact reste au Directeur exécutif. */
-export const partDuSeuil = (sommes: { montant: number; devise: Devise }[], s: Seuils): number =>
-  sommes.reduce((t, x) => t + x.montant / (x.devise === "USD" ? s.usd : s.cdf), 0);
-export const auDessus = (sommes: { montant: number; devise: Devise }[], s: Seuils): boolean => partDuSeuil(sommes, s) > 1;
+/** Le seuil exact reste au Directeur exécutif. */
+export const auDessus = (cents: number, s: Seuils): boolean => cents > s.usd;
+
+/** Équivalent de plusieurs sommes, en cents de dollar. Null si des francs attendent leur taux. */
+export function totalEnCents(sommes: { montant: number; devise: Devise }[], taux: number | null): number | null {
+  if (!(taux && taux > 0) && sommes.some((x) => x.devise === "CDF" && x.montant > 0)) return null;
+  return sommes.reduce((t, x) => t + (x.devise === "USD" ? x.montant : x.montant ? equivalentCents(x.montant, "CDF", taux!) : 0), 0);
+}
+
+/** Dernier taux saisi avant la demande, si le sien s'en écarte de plus de 10 %. */
+export function tauxEcarte(d: { taux: number | null; creeLe?: number | null }, operations: { taux: number; creeLe?: number | null }[]): number | null {
+  const avant = dernierTaux(operations.filter((o) => !d.creeLe || (o.creeLe ?? 0) < d.creeLe));
+  return d.taux && ecartDeTaux(d.taux, avant) ? avant : null;
+}
 
 /** À quel titre la personne agit : pour elle-même, en l'absence du Directeur exécutif, ou par délégation du Président. */
 export type Qualite = "directeur" | "absence" | "president" | "delegation";

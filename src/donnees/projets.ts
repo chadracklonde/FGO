@@ -1,5 +1,5 @@
 import { doc, serverTimestamp } from "firebase/firestore";
-import type { Qualite } from "../domaine/circuit";
+import { totalEnCents, type Qualite } from "../domaine/circuit";
 import type { Activite, DemandeDeFinancement, Indicateur, Mesure, Projet } from "../domaine/projets";
 import type { Rapport } from "../domaine/rapports";
 import type { Utilisateur } from "../domaine/roles";
@@ -46,10 +46,10 @@ export function ajouterMesure(u: Utilisateur, i: Indicateur, m: Pick<Mesure, "da
     lot.set(doc(db, "mesures", id), { indicateurId: i.id, projetId: i.projetId, ...m, ...signe(u) }));
 }
 
-export function demanderFinancement(u: Utilisateur, d: Pick<DemandeDeFinancement, "projetId" | "montant" | "devise" | "objet">): void {
+export function demanderFinancement(u: Utilisateur, d: Pick<DemandeDeFinancement, "projetId" | "montant" | "devise" | "taux" | "objet">): void {
   const id = nouvelId();
   void envoyerLot({ uid: u.uid, action: "financement demandé", objet: `demandes_financement/${id}`, resume: d.objet, donnees: d }, (lot, lien) =>
-    lot.set(doc(db, "demandes_financement", id), { ...d, ...signe(u), ...lien }));
+    lot.set(doc(db, "demandes_financement", id), { ...d, cents: totalEnCents([d], d.taux)!, ...signe(u), ...lien }));
   signaler(u.uid, "financement", id);
 }
 

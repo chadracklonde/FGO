@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { actionPermise, controlerMotif, SEUILS_DE_DEPART, lireSeuils, titreDuCircuit, type ActionPermise, type Avis, type DecisionDuCircuit, type Delegation, type Seuils } from "../domaine/circuit";
+import { actionPermise, controlerMotif, SEUILS_DE_DEPART, lireSeuils, tauxEcarte, titreDuCircuit, type ActionPermise, type Avis, type DecisionDuCircuit, type Delegation, type Seuils } from "../domaine/circuit";
 import { aujourdhui, formatDate } from "../domaine/mois";
-import { formatMontant } from "../domaine/montants";
+import { formatCdf, formatMontant, formatUsd } from "../domaine/montants";
 import type { Utilisateur } from "../domaine/roles";
 import { agir, auNom, useAssistance } from "../donnees/assistance";
 import { decider, donnerAvis, type ObjetDuCircuit } from "../donnees/circuit";
@@ -9,7 +9,20 @@ import { useMagasin } from "../donnees/magasin";
 import { useParametre } from "../donnees/reglages";
 
 export const useSeuils = (): Seuils => useParametre("seuils", lireSeuils) ?? SEUILS_DE_DEPART;
-export const texteDesSeuils = (s: Seuils): string => `${formatMontant(s.usd, "USD")} ou ${formatMontant(s.cdf, "CDF")}`;
+export const texteDesSeuils = (s: Seuils): string => `${formatMontant(s.usd, "USD")} ou l'équivalent en francs au taux du jour`;
+
+/** Taux et équivalent d'une demande en francs. Un taux qui s'écarte du précédent se signale à qui approuve et à qui contrôle. */
+export function Equivalence({ d, ecritures = [] }: { d: { taux: number | null; cents: number; creeLe?: number | null }; ecritures?: { taux: number; creeLe?: number | null }[] }) {
+  const { versements } = useMagasin();
+  if (!d.taux) return null;
+  const avant = tauxEcarte(d, [...versements, ...ecritures]);
+  return (
+    <>
+      <p className="note num">Taux saisi : 1 USD = {formatCdf(d.taux)}. Équivalent : {formatUsd(d.cents)}.</p>
+      {avant !== null && <div className="al warn">Ce taux s'écarte de plus de 10 % du taux précédent ({formatCdf(avant)}). Il décide de qui approuve : vérifiez-le.</div>}
+    </>
+  );
+}
 
 const leJour = (instant: number) => formatDate(aujourdhui(new Date(instant)));
 

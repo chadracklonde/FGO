@@ -1,6 +1,6 @@
 # Mise en ligne
 
-Une mise en ligne d'essai a été faite le 1er janvier 2027 (base en `europe-west1`, connexion par e-mail, règles et application). Depuis le 1er janvier 2027, des personnes réelles y sont saisies pour les essais : ces données ne doivent pas être effacées, et une mise à jour ne se fait qu'après des tests réussis. Les étapes ci-dessous servent aussi aux mises à jour.
+Une mise en ligne d'essai a été faite le 1er janvier 2027 (base en `europe-west1`, connexion par e-mail, règles et application). Les essais se font avec des données simulées, qui seront supprimées avant la mise en service. Seules des données fictives doivent y entrer d'ici là. Les étapes ci-dessous servent aussi aux mises à jour.
 
 ## 1. Configuration
 

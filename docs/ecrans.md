@@ -72,10 +72,10 @@ Les écrans des lots 1 et 2 suivent les orientations du Président depuis le 1er
 |---|---|---|
 | 25 | Vérification d'une carte de membre | validé, construit |
 | 26 | Vérification d'un reçu | validé, construit |
-| 82 | Vérification détaillée d'un reçu de cotisation ou d'adhésion (anciens reçus : page courte) | maquetté, à valider |
-| 83 | Vérification détaillée d'un reçu annulé | maquetté, à valider |
-| 84 | Vérification détaillée d'un reçu de don en argent, nommé ou anonyme | maquetté, à valider |
-| 85 | Vérification détaillée d'un reçu de don en nature | maquetté, à valider |
+| 82 | Vérification détaillée d'un reçu de cotisation ou d'adhésion (anciens reçus : page courte) | validé, construit |
+| 83 | Vérification d'un reçu annulé (page courte, sans le détail) | validé, construit |
+| 84 | Vérification détaillée d'un reçu de don en argent, nommé ou anonyme | validé, construit |
+| 85 | Vérification détaillée d'un reçu de don en nature | validé, construit |
 
 ### Documents imprimés
 

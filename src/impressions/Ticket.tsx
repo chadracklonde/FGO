@@ -3,8 +3,7 @@ import { Logo } from "../composants/Logo";
 import type { Association } from "../domaine/association";
 import { formatDate, nomLong } from "../domaine/mois";
 import { formatCdf, formatMontant, formatUsd } from "../domaine/montants";
-import type { DonneesRecu } from "../domaine/recu";
-import { detailDuMois } from "./Recu";
+import { detailDuMois, type DonneesRecu } from "../domaine/recu";
 
 export type Papier = 58 | 80;
 

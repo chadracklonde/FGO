@@ -31,7 +31,7 @@ function Contenu({ d }: { d: DonneesDesDons }) {
 }
 
 function Saisie({ d, fini }: { d: DonneesDesDons; fini: (x: ReturnType<typeof enregistrerDon>) => void }) {
-  const { utilisateur: u } = useMagasin();
+  const { utilisateur: u, association } = useMagasin();
   const jour = aujourdhui();
   const message = useMessage();
   const donateurs = [...d.donateurs].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
@@ -53,7 +53,7 @@ function Saisie({ d, fini }: { d: DonneesDesDons; fini: (x: ReturnType<typeof en
   function enregistrer() {
     const saisie: SaisieDon = { ...s, donateur: qui, nature, montant, devise, taux: t.taux, tauxConfirme: t.confirme, compte: s.compte as CompteId, durable };
     if (message.refuser(controlerDon(saisie, jour))) return;
-    agir(u, peutTenirDons, () => fini(enregistrerDon(u, { ...saisie, montant: montant! }, d.donateurs.find((x) => x.id === s.donateurId) ?? null, piece)));
+    agir(u, peutTenirDons, () => fini(enregistrerDon(u, { ...saisie, montant: montant! }, d.donateurs.find((x) => x.id === s.donateurId) ?? null, piece, { association, projet: d.projets.find((x) => x.id === s.projetId)?.nom ?? "" })));
   }
 
   return (

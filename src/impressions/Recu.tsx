@@ -3,11 +3,7 @@ import { Logo } from "../composants/Logo";
 import type { Association } from "../domaine/association";
 import { formatDate, nomLong } from "../domaine/mois";
 import { formatCdf, formatMontant, formatUsd } from "../domaine/montants";
-import type { DonneesRecu } from "../domaine/recu";
-import type { PartDeMois } from "../domaine/repartition";
-
-export const detailDuMois = (p: PartDeMois) =>
-  `${formatUsd(p.verseCents)}${p.resteCents ? ` · reste ${formatUsd(p.resteCents)}` : " · soldé"}${p.tolere ? " (petit reste toléré)" : ""}`;
+import { detailDuMois, type DonneesRecu } from "../domaine/recu";
 
 export const lignesDuRecu = (r: DonneesRecu, a: Association): [string, string][] => [
   ["Reçu de", r.recuDe],

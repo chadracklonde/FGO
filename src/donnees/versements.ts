@@ -1,11 +1,13 @@
-import { doc, serverTimestamp, type WriteBatch } from "firebase/firestore";
+import { deleteField, doc, serverTimestamp, type WriteBatch } from "firebase/firestore";
 import { partVivante, type CartePublique } from "../domaine/carte";
+import type { DetailDeVersement } from "../domaine/publique";
 import type { Utilisateur } from "../domaine/roles";
 import { controlerAnnulation, preparerVersements, type Annulation, type SaisieVersement, type Versement } from "../domaine/versement";
 import { prochainNumero, reserverNumero } from "./appareil";
 import { auNom } from "./assistance";
 import { codeAleatoire, decision, envoyerLot, nouvelId } from "./envoi";
 import { db } from "./firebase";
+import { publierDetail } from "./publique";
 import { signaler } from "./signaux";
 import { poserCarnet } from "./souches";
 
@@ -32,7 +34,7 @@ function actualiserCarte(lot: WriteBatch, carte: MajCarte | null) {
  * le numéro et la copie publique du reçu. N'attend pas le serveur. La saisie a déjà été contrôlée.
  * `repris` garde l'identité d'un reçu déjà remis, quand sa saisie refusée est renvoyée.
  */
-export function encaisser(u: Utilisateur, membreId: string, s: SaisieVersement & { montant: number }, resteAdhesionCents: number, seuilResteCdf: number, souche: string | null, carte: MajCarte | null, repris?: Pick<RecuEmis, "recuId" | "codePublic"> & { numero: string | null }): RecuEmis {
+export function encaisser(u: Utilisateur, membreId: string, s: SaisieVersement & { montant: number }, resteAdhesionCents: number, seuilResteCdf: number, souche: string | null, carte: MajCarte | null, detail: DetailDeVersement | null = null, repris?: Pick<RecuEmis, "recuId" | "codePublic"> & { numero: string | null }): RecuEmis {
   const recuId = repris?.recuId ?? nouvelId();
   const codePublic = repris?.codePublic ?? codeAleatoire();
   let recu!: RecuEmis;
@@ -66,6 +68,7 @@ export function encaisser(u: Utilisateur, membreId: string, s: SaisieVersement &
     actualiserCarte(lot, carte);
     recu = { recuId, numero, codePublic, versements };
   });
+  if (detail) publierDetail(codePublic, detail);
   return recu;
 }
 
@@ -88,7 +91,7 @@ export function approuverAnnulation(u: Utilisateur, v: Versement, demande: Deman
     { uid: u.uid, action: "annulation approuvée", objet: `versements/${v.recuId}`, resume: `Approbation de l'annulation ${v.numero}`, saisiePar: demande.demandeePar },
     (lot, lien) => {
       lot.set(doc(db, "approbations", v.recuId), { ...decision(u, lien), rang: demande.rang });
-      lot.update(doc(db, "recus_publics", v.codePublic), { annule: true });
+      lot.update(doc(db, "recus_publics", v.codePublic), { annule: true, detail: deleteField() });
       actualiserCarte(lot, carte);
     },
   );

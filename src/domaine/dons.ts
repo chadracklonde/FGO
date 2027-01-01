@@ -47,6 +47,7 @@ export interface Don extends AuNomDe {
   creeLe: number;
 }
 
+export const MERCI = "La Fondation Georges Okanda atteste avoir reçu ce don et vous en remercie.";
 export const ANONYME = "Donateur anonyme";
 export const nomDuDonateur = (d: Pick<Don, "donateurNom">): string => d.donateurNom || ANONYME;
 export const numeroDeDon = (d: { numero: string; date: string }): string => `DON-${d.numero}/${d.date.slice(0, 4)}`;

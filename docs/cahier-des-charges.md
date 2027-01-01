@@ -1,6 +1,6 @@
 # Hub FGO : cahier des charges
 
-Version 2.9, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
+Version 3.0, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
 
 Cette version reprend tout le document sur la base des orientations du Président du conseil d'administration. En cas de contradiction avec ce qui était décidé ou construit, les orientations du Président l'emportent ; la section 13 donne la liste des points remplacés. Les décisions prises ensuite sur les comptes d'administration sont à la section 8.
 
@@ -485,8 +485,11 @@ Propositions :
 - La signature du Directeur exécutif enregistrée avant cette règle reste utilisée pour ses cartes, si elle est à son nom.
 - Les images ne sont jamais placées dans le dépôt GitHub.
 - Une image imprimée peut être recopiée. Le QR code permet de vérifier le document dans la base, une fois la saisie synchronisée.
-- La page de vérification d'un reçu montre seulement son numéro, sa date, son montant et s'il est annulé. Celle d'un reçu de don montre la même chose, avec la valeur estimée pour un don en nature, sans le nom du donateur.
-- À valider (écrans 82 à 85) : la page du code QR montrerait tous les détails du reçu imprimé, avec le nom du membre ou du donateur (un donateur anonyme le reste). Elle ne montrerait ni téléphone, ni adresse, ni signature, ni sceau. Les reçus émis avant ce changement garderaient la page courte. La règle ci-dessus s'applique tant que ces écrans ne sont pas validés.
+- La page de vérification d'un reçu montre le détail du reçu imprimé (écrans 82 à 85). Pour un versement : nom, numéro et catégorie du membre, numéro et date du reçu, objet, somme, mode de paiement, taux du jour, équivalent, mois payés, reste à payer, lieu et nom de la personne qui a encaissé. Pour un don : donateur, objet, somme ou valeur estimée, mode de paiement, désignation du don en nature, affectation et nom de la personne qui a enregistré ; l'état et le numéro à l'inventaire s'ajoutent pour un bien durable.
+- Cette page donne l'adresse et le téléphone de la fondation, s'ils sont renseignés dans les paramètres. Elle ne donne jamais ceux du membre ou du donateur, ni signature, ni sceau.
+- Pour un membre mineur, ou dont la date de naissance n'est pas connue, seules les initiales sont montrées. Un donateur anonyme le reste.
+- Un reçu annulé n'a que la page courte : numéro, date, montant, et la mention qu'il est annulé. Le détail est effacé de la copie publique au moment de l'annulation. Les reçus émis avant ce changement gardent aussi la page courte.
+- La page montre la situation au moment de l'émission du reçu. La base n'accepte le détail que s'il correspond au versement ou au don enregistré, et seulement de la personne qui l'a saisi, une seule fois. Elle ne sait pas recalculer la répartition par mois ni le reste à payer : ces chiffres viennent de l'application, et la répartition ne s'affiche que si son total correspond à la somme versée.
 
 ## 8. Utilisateurs et droits d'accès
 
@@ -624,7 +627,7 @@ Si l'association dispose plus tard d'un budget, les photos pourront passer dans 
 | exercices | Années | année, ouverte ou close, soldes à la clôture |
 | comptages | Argent compté dans les caisses | compte, date, somme, compté par |
 | cartes | Copie publique des cartes, lue par le QR code | code aléatoire, membre, informations autorisées, active |
-| recus_publics | Copie publique des reçus, lue par le QR code | code aléatoire, numéro, date, montant, annulé |
+| recus_publics | Copie publique des reçus, lue par le QR code | code aléatoire, numéro, date, montant, annulé, détail du reçu imprimé (effacé à l'annulation) |
 | utilisateurs | Comptes et droits | nom, rôle, actif |
 | appareils | Séries de numéros | lettre de la série, utilisateur, dernier numéro de membre, dernier numéro de reçu |
 | depenses, avis_depenses, decisions_depenses | Demandes de dépense et leur circuit | demande, avis du Directeur, décision, autorité |

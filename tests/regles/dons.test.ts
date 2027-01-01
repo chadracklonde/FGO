@@ -34,7 +34,7 @@ test("le comptable enregistre un don en argent : donateur, reçu public et recet
   donner("comptable", { donateur: "enregistre", donateurId: donateur!.id }, donateur); await ok();
   donner("comptable", { donateur: "anonyme" }); await ok();
   expect(await lire("donateurs")).toHaveLength(1);
-  // La page publique ne nomme personne.
+  // Sans publication, la copie reste courte et ne nomme personne.
   expect((await accepte(getDoc(doc(en(env, null), `recus_publics/${don.codePublic}`)))).data()).toEqual({ numero: "E-000001", date, montant: 280000, devise: "CDF", annule: false, don: "argent" });
   const voient = ["admin", "technique", "comptable", "directeur", "sg", "president", "tresorier"];
   for (const nom of ["dons", "donateurs", "pieces_dons"]) await lisent(nom, voient);

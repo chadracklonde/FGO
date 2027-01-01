@@ -1,18 +1,21 @@
 import { doc, serverTimestamp } from "firebase/firestore";
+import type { Association } from "../domaine/association";
 import { numeroDeDon, type Don, type Donateur, type SaisieDon } from "../domaine/dons";
 import type { Bien } from "../domaine/inventaire";
 import { equivalentCents } from "../domaine/montants";
+import { detailDeDon } from "../domaine/publique";
 import type { Utilisateur } from "../domaine/roles";
 import { prochainNumero } from "./appareil";
 import { auNom } from "./assistance";
 import { codeAleatoire, envoyerLot, nouvelId } from "./envoi";
 import { db } from "./firebase";
+import { publierDetail } from "./publique";
 
 /**
  * Enregistre le don, son reçu public et, selon le cas, le nouveau donateur, la recette ou le bien. La saisie a déjà été contrôlée.
  * Recette et bien portent l'identifiant du don : son annulation vaut pour eux.
  */
-export function enregistrerDon(u: Utilisateur, s: SaisieDon & { montant: number }, donateur: Donateur | null, piece: string | null): { don: Don; bien: Bien | null } {
+export function enregistrerDon(u: Utilisateur, s: SaisieDon & { montant: number }, donateur: Donateur | null, piece: string | null, publication?: { association: Association; projet: string }): { don: Don; bien: Bien | null } {
   const id = nouvelId();
   const argent = s.nature === "argent";
   const durable = !argent && s.durable;
@@ -50,6 +53,7 @@ export function enregistrerDon(u: Utilisateur, s: SaisieDon & { montant: number 
       bien = { id, ...b, creeLe: Date.now() };
     }
   });
+  if (publication) publierDetail(don.codePublic, detailDeDon(don, bien, publication.projet, publication.association));
   return { don, bien };
 }
 

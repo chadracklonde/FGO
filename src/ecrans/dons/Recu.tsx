@@ -49,7 +49,7 @@ function Contenu({ d, x }: { d: DonneesDesDons; x: Don }) {
         {enAttente && <p>Cette annulation s'approuve dans <Lien a="/finances/approbations">Finances, À approuver</Lien>.</p>}
       </div>
       <div ref={ref}><RecuDeDon don={x} detail={detail} association={association} /></div>
-      <p className="note">Le reçu porte le nom de la personne qui enregistre, sans signature ni sceau. Le code QR ouvre une page qui ne nomme pas le donateur.</p>
+      <p className="note">Le reçu porte le nom de la personne qui enregistre, sans signature ni sceau. Le code QR ouvre une page publique avec le détail du don et le nom du donateur ; un donateur anonyme le reste.</p>
     </>
   );
 }

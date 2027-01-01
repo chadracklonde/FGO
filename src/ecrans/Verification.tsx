@@ -2,10 +2,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import { PagePublique } from "../composants/PagePublique";
 import { VueCarte } from "../composants/VueCarte";
 import type { CartePublique } from "../domaine/carte";
-import { numeroDeDon } from "../domaine/dons";
+import { MERCI, numeroDeDon } from "../domaine/dons";
 import { formatDate } from "../domaine/mois";
 import { formatMontant } from "../domaine/montants";
-import type { RecuPublic } from "../domaine/publique";
+import { blocsPublics, type RecuPublic } from "../domaine/publique";
 import { lirePublic } from "../donnees/publique";
 
 // Pages ouvertes par un code QR, sans compte. Elles n'affichent que la copie publique.
@@ -47,19 +47,24 @@ export function VerificationCarte({ code }: { code: string }) {
 
 export function VerificationRecu({ code }: { code: string }) {
   const { lu, attente, panne } = useLecture<RecuPublic>("recus_publics", code);
+  const recu = lu && typeof lu !== "string" ? lu : null;
+  const blocs = recu && blocsPublics(recu);
   return (
-    <PagePublique titre="Vérification d'un reçu">
-      {attente || panne || (!lu || typeof lu === "string" ? (
+    <PagePublique titre={recu?.don ? "Vérification d'un reçu de don" : "Vérification d'un reçu"}>
+      {attente || panne || (!recu ? (
         <Verdict cls="warn" titre="Reçu introuvable">Il n'existe pas, ou la saisie n'est pas encore synchronisée. Réessayez plus tard.</Verdict>
       ) : (
         <>
-          {lu.annule ? <Verdict cls="bad" titre="Reçu annulé">Ce reçu n'a plus de valeur.</Verdict> : <Verdict cls="ok" titre="Reçu enregistré">Ce reçu figure dans la base de la fondation.</Verdict>}
-          <div className="card"><div>
-            {[["Numéro du reçu", lu.don ? numeroDeDon(lu) : lu.numero], ...(lu.don ? [["Objet", lu.don === "argent" ? "Don en argent" : "Don en nature"]] : []), ["Date", formatDate(lu.date)], [lu.don === "nature" ? "Valeur estimée" : "Montant", formatMontant(lu.montant, lu.devise)], ["Annulé", lu.annule ? "oui" : "non"]].map(([k, v]) => <div className="dl" key={k}><span>{k}</span><span className="num">{v}</span></div>)}
-          </div></div>
+          {recu.annule ? <Verdict cls="bad" titre="Reçu annulé">Ce reçu n'a plus de valeur.</Verdict> : <Verdict cls="ok" titre="Reçu enregistré">Ce reçu figure dans la base de la fondation.</Verdict>}
+          {blocs ? blocs.map((b) => <div className="card" key={b.titre}><h2>{b.titre}</h2><div>{b.lignes.map(([k, v]) => <div className="dl" key={k}><span>{k}</span><span className="num">{v}</span></div>)}</div></div>) : <div className="card"><div>
+            {[["Numéro du reçu", recu.don ? numeroDeDon(recu) : recu.numero], ...(recu.don ? [["Objet", recu.don === "argent" ? "Don en argent" : "Don en nature"]] : []), ["Date", formatDate(recu.date)], [recu.don === "nature" ? "Valeur estimée" : "Montant", formatMontant(recu.montant, recu.devise)], ["Annulé", recu.annule ? "oui" : "non"]].map(([k, v]) => <div className="dl" key={k}><span>{k}</span><span className="num">{v}</span></div>)}
+          </div></div>}
+          {blocs && recu.don && <p>{MERCI}</p>}
         </>
       ))}
-      <p className="note">Cette page ne nomme ni le membre ni le donateur, et ne donne pas le motif.</p>
+      {recu && <p className="note">{!blocs ? "Cette page ne nomme ni le membre ni le donateur, et ne donne pas le motif."
+        : recu.don ? "La page ne donne ni le téléphone ni l'adresse du donateur, et ne porte ni signature ni sceau."
+        : "La page montre la situation au moment de l'émission du reçu. Elle ne donne ni le téléphone ni l'adresse du membre, et ne porte ni signature ni sceau."}</p>}
     </PagePublique>
   );
 }

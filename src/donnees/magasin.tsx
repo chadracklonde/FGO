@@ -6,6 +6,7 @@ import { copiePublique, historiquePublic, type CarteMembre, type CartePublique, 
 import { etatDuMembre, type EtatDuMembre } from "../domaine/cotisant";
 import type { Membre } from "../domaine/membre";
 import { aujourdhui, moisDe } from "../domaine/mois";
+import { detailDeVersement, type DetailDeVersement } from "../domaine/publique";
 import { motifDuRecu, reconstruireRecu, type DonneesRecu } from "../domaine/recu";
 import { categorieDuMois } from "../domaine/repartition";
 import { peutRegler, peutVoirMembres, type Utilisateur } from "../domaine/roles";
@@ -79,6 +80,8 @@ export interface Magasin extends Collections {
   recuDe: (m: Membre, recuId: string) => DonneesRecu | null;
   categorieDe: (m: Membre) => Categorie | undefined;
   copieDe: (m: Membre, photo: string | null, enPlus?: Versement[], enMoins?: string[], publique?: Association["publique"]) => CartePublique;
+  /** Détail de la copie publique d'un reçu qui s'enregistre, avec ses versements prévus. */
+  detailDe: (m: Membre, prevus: Versement[]) => DetailDeVersement;
   carteActive: (m: Membre) => CarteMembre | undefined;
 }
 
@@ -197,6 +200,11 @@ export function FournisseurDeDonnees({ utilisateur: u, children }: { utilisateur
       motifDe: (m, recuId) => motifDuRecu(m, versementsDe(m, []), annules, tarifs, moisCourant, recuId, categorieDe(m)?.nom ?? ""),
       recuDe: (m, recuId) => reconstruireRecu(m, versementsDe(m, []), annules, tarifs, recuId, categorieDe(m)?.nom ?? ""),
       categorieDe,
+      detailDe: (m, prevus) => {
+        const categorie = categorieDe(m)?.nom ?? "";
+        const nouveaux = prevus.map((v) => ({ ...v, creeLe: Date.now() }));
+        return detailDeVersement(m, categorie, nouveaux, reconstruireRecu(m, versementsDe(m, nouveaux), annules, tarifs, nouveaux[0]!.recuId, categorie)!, association, aujourdhui());
+      },
       carteActive: (m) => donnees.cartes_membres.find((c) => c.membreId === m.id && c.active),
       copieDe: (m, photo, enPlus = [], enMoins = [], publique = association.publique) => {
         const e = etat(m, enPlus, enMoins);

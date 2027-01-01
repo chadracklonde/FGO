@@ -752,50 +752,6 @@ service cloud.firestore {
             : paieLaDepense(id, request.resource.data)));
     }
 
-    // Copie publique d'un reçu : numéro, date, montant, annulé ou non.
-    match /recus_publics/{code} {
-      function recuId(numero) {
-        return getAfter(chemin('numeros', 'recu_' + numero)).data.pour;
-      }
-      function total(id) {
-        return getAfter(chemin('versements', id)).data.montant
-          + (existsAfter(chemin('versements', id + '_cotisation')) ? getAfter(chemin('versements', id + '_cotisation')).data.montant : 0);
-      }
-      function donId(numero) {
-        return getAfter(chemin('numeros', 'don_' + numero)).data.pour;
-      }
-      function copieDUnDon(r) {
-        let d = getAfter(chemin('dons', donId(r.numero))).data;
-        return d.codePublic == code && d.par == request.auth.uid && d.creeLe == request.time
-          && d.nature == r.don && d.date == r.date && d.montant == r.montant && d.devise == r.devise;
-      }
-      // Reçu de don : mêmes données, et sa nature. Il ne nomme jamais le donateur.
-      allow create: if actif()
-        && code.matches('^[0-9a-f]{32}$')
-        && request.resource.data.keys().hasOnly(['numero', 'date', 'montant', 'devise', 'annule', 'don'])
-        && 'don' in request.resource.data && request.resource.data.annule == false
-        && copieDUnDon(request.resource.data);
-      allow update: if actif() && 'don' in resource.data
-        && champsModifies().hasOnly(['annule']) && request.resource.data.annule == true
-        && getAfter(chemin('decisions_finances', donId(resource.data.numero))).data.par == request.auth.uid
-        && getAfter(chemin('decisions_finances', donId(resource.data.numero))).data.approuve == true;
-      allow get: if true;
-      allow list: if administre();
-      allow create: if actif()
-        && code.matches('^[0-9a-f]{32}$')
-        && request.resource.data.keys().hasOnly(['numero', 'date', 'montant', 'devise', 'annule'])
-        && request.resource.data.annule == false
-        && getAfter(chemin('versements', recuId(request.resource.data.numero))).data.codePublic == code
-        && getAfter(chemin('versements', recuId(request.resource.data.numero))).data.encaissePar == request.auth.uid
-        && getAfter(chemin('versements', recuId(request.resource.data.numero))).data.date == request.resource.data.date
-        && getAfter(chemin('versements', recuId(request.resource.data.numero))).data.devise == request.resource.data.devise
-        && total(recuId(request.resource.data.numero)) == request.resource.data.montant;
-      allow update: if actif() && !('don' in resource.data)
-        && champsModifies().hasOnly(['annule'])
-        && request.resource.data.annule == true
-        && getAfter(chemin('approbations', recuId(resource.data.numero))).data.par == request.auth.uid;
-    }
-
     match /annulations/{recuId} {
       // Une demande porte un rang. Après un refus, elle peut être refaite avec le rang suivant.
       function demandeAnnulation(recuId) {
@@ -891,7 +847,7 @@ service cloud.firestore {
     }
   }
 
-  // --- Cartes de membre
+  // --- Cartes de membre, et copies publiques des reçus
 
   match /databases/{database}/documents {
     // Le nom et le titre sont ceux de la personne qui valide ou signe, ou au nom de qui la carte est validée.
@@ -922,17 +878,17 @@ service cloud.firestore {
       return ['superadmin', 'secretaire', 'directeur', 'secretaire_general'];
     }
 
+    // Sans date de naissance, la personne est protégée comme un mineur.
+    function protege(m) {
+      return m.type == 'personne' && (m.dateNaissance == null || mineur(m.dateNaissance.split('-')));
+    }
+
+    function mineur(d) {
+      return timestamp.date(int(d[0]) + 18, int(d[1]), d[1] == '02' && d[2] == '29' ? 28 : int(d[2])) > request.time + duration.value(2, 'h');
+    }
+
     // Copie publique : lisible par son code aléatoire, jamais en liste.
     match /cartes/{code} {
-      // Sans date de naissance, la personne est protégée comme un mineur.
-      function protege(m) {
-        return m.type == 'personne' && (m.dateNaissance == null || mineur(m.dateNaissance.split('-')));
-      }
-
-      function mineur(d) {
-        return timestamp.date(int(d[0]) + 18, int(d[1]), d[1] == '02' && d[2] == '29' ? 28 : int(d[2])) > request.time + duration.value(2, 'h');
-      }
-
       function membreDeLaCarte(code) {
         return get(chemin('membres', getAfter(chemin('cartes_membres', code)).data.membreId)).data;
       }
@@ -949,6 +905,90 @@ service cloud.firestore {
         && (!('photo' in request.resource.data) || imageLegere(request.resource.data.photo))
         && (!request.resource.data.keys().hasAny(['photo', 'historique', 'resteCents', 'resteAu']) || !protege(membreDeLaCarte(code)))
         && (!request.resource.data.active || getAfter(chemin('cartes_membres', code)).data.active == true);
+    }
+
+    // Copie publique d'un reçu : numéro, date, montant, annulé ou non, puis le détail du reçu imprimé.
+    match /recus_publics/{code} {
+      function recuId(numero) {
+        return getAfter(chemin('numeros', 'recu_' + numero)).data.pour;
+      }
+      function total(id) {
+        return getAfter(chemin('versements', id)).data.montant
+          + (existsAfter(chemin('versements', id + '_cotisation')) ? getAfter(chemin('versements', id + '_cotisation')).data.montant : 0);
+      }
+      function donId(numero) {
+        return getAfter(chemin('numeros', 'don_' + numero)).data.pour;
+      }
+      function copieDUnDon(r) {
+        let d = getAfter(chemin('dons', donId(r.numero))).data;
+        return d.codePublic == code && d.par == request.auth.uid && d.creeLe == request.time
+          && d.nature == r.don && d.date == r.date && d.montant == r.montant && d.devise == r.devise;
+      }
+      function recent(d, uid) {
+        return uid == request.auth.uid && request.time < d.creeLe + duration.value(1, 'd');
+      }
+      function fondation() {
+        let a = get(chemin('parametres', 'association')).data;
+        return {'lieu': a.get('lieu', 'Kindu'), 'adresse': a.get('adresse', ''), 'telephone': a.get('telephone', '')};
+      }
+      // Chaque champ est recopié des données réelles. Les règles ne savent pas recalculer la répartition par mois ni le reste à payer.
+      function detailDUnVersement(id, d) {
+        let v = get(chemin('versements', id)).data;
+        let m = get(chemin('membres', v.membreId)).data;
+        let c = m.categories;
+        return recent(v, v.encaissePar)
+          && (d.initiales == true || !protege(m))
+          && (d.rang == 0 || c[d.rang].depuis <= texteDuMois(request.time + duration.value(2, 'h')))
+          && (d.rang == c.size() - 1 || c[d.rang + 1].depuis > texteDuMois(request.time + duration.value(2, 'h')))
+          && d.mois is list && d.mois.size() <= 240 && d.resteCents is int && d.resteCents >= 0 && moisValide(d.moisCourant)
+          && d == {
+            'initiales': d.initiales, 'rang': d.rang, 'mois': d.mois, 'resteCents': d.resteCents, 'moisCourant': d.moisCourant,
+            'nom': d.initiales ? m.nom[0:1] : m.nom, 'postnom': d.initiales ? m.postnom[0:1] : m.postnom,
+            'prenom': d.initiales ? m.prenom[0:1] : m.prenom, 'sexe': d.initiales ? '' : m.sexe, 'type': m.type,
+            'membre': m.numero, 'annee': m.annee, 'categorie': get(chemin('categories', c[d.rang].categorieId)).data.nom,
+            'objet': v.type, 'caisse': v.caisse, 'taux': v.taux, 'cents': v.cents,
+            'surplusCents': exists(chemin('versements', id + '_cotisation')) ? get(chemin('versements', id + '_cotisation')).data.cents : 0,
+            'par': compte(v.get('pour', v.encaissePar)).nom, 'fondation': fondation()
+          };
+      }
+      function detailDUnDon(id, d) {
+        let x = get(chemin('dons', id)).data;
+        return recent(x, x.par) && d == {
+          'donateur': x.donateurNom, 'compte': x.compte, 'taux': x.taux, 'cents': x.cents, 'description': x.description,
+          'projet': 'projetId' in x ? get(chemin('projets', x.projetId)).data.nom : '',
+          'bien': x.durable ? get(chemin('biens', id)).data.numero : '', 'etat': x.durable ? get(chemin('biens', id)).data.etat : '',
+          'par': compte(x.get('pour', x.par)).nom, 'fondation': fondation()
+        };
+      }
+      // Le détail suit le reçu, dans un envoi à part : s'il est refusé (fiche corrigée entre-temps), le reçu garde la page courte.
+      allow update: if actif() && champsModifies().hasOnly(['detail']) && !('detail' in resource.data) && resource.data.annule == false
+        && ('don' in resource.data ? detailDUnDon(donId(resource.data.numero), request.resource.data.detail)
+          : detailDUnVersement(recuId(resource.data.numero), request.resource.data.detail));
+      // Reçu de don : mêmes données, et sa nature.
+      allow create: if actif()
+        && code.matches('^[0-9a-f]{32}$')
+        && request.resource.data.keys().hasOnly(['numero', 'date', 'montant', 'devise', 'annule', 'don'])
+        && 'don' in request.resource.data && request.resource.data.annule == false
+        && copieDUnDon(request.resource.data);
+      allow update: if actif() && 'don' in resource.data
+        && champsModifies().hasOnly(['annule', 'detail']) && !('detail' in request.resource.data) && request.resource.data.annule == true
+        && getAfter(chemin('decisions_finances', donId(resource.data.numero))).data.par == request.auth.uid
+        && getAfter(chemin('decisions_finances', donId(resource.data.numero))).data.approuve == true;
+      allow get: if true;
+      allow list: if administre();
+      allow create: if actif()
+        && code.matches('^[0-9a-f]{32}$')
+        && request.resource.data.keys().hasOnly(['numero', 'date', 'montant', 'devise', 'annule'])
+        && request.resource.data.annule == false
+        && getAfter(chemin('versements', recuId(request.resource.data.numero))).data.codePublic == code
+        && getAfter(chemin('versements', recuId(request.resource.data.numero))).data.encaissePar == request.auth.uid
+        && getAfter(chemin('versements', recuId(request.resource.data.numero))).data.date == request.resource.data.date
+        && getAfter(chemin('versements', recuId(request.resource.data.numero))).data.devise == request.resource.data.devise
+        && total(recuId(request.resource.data.numero)) == request.resource.data.montant;
+      allow update: if actif() && !('don' in resource.data)
+        && champsModifies().hasOnly(['annule', 'detail']) && !('detail' in request.resource.data)
+        && request.resource.data.annule == true
+        && getAfter(chemin('approbations', recuId(resource.data.numero))).data.par == request.auth.uid;
     }
 
     match /cartes_membres/{code} {

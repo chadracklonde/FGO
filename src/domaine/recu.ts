@@ -1,5 +1,6 @@
 import { etatDuMembre, type EtatDuMembre } from "./cotisant";
 import { civilite, nomComplet, type Membre } from "./membre";
+import { formatUsd } from "./montants";
 import { aujourdhui, finDuMois, formatDate, moisDe, nomLong } from "./mois";
 import { partDuVersement, type PartDeMois } from "./repartition";
 import type { Devise, Mois, Tarif } from "./types";
@@ -34,6 +35,10 @@ export function resumeDesMois(parts: PartDeMois[]): string {
 
 export const libelleDuMotif = (a: Pick<Apercu, "surplusCents" | "parts">, adhesion: boolean, categorie: string): string =>
   adhesion ? `Adhésion, ${categorie}${a.surplusCents > 0 ? " et cotisations" : ""}` : `Cotisation : ${resumeDesMois(a.parts)}`;
+
+/** Ce qu'un versement laisse sur un mois. */
+export const detailDuMois = (p: PartDeMois) =>
+  `${formatUsd(p.verseCents)}${p.resteCents ? ` · reste ${formatUsd(p.resteCents)}` : " · soldé"}${p.tolere ? " (petit reste toléré)" : ""}`;
 
 /** Contenu d'un reçu, figé au moment du versement. */
 export interface DonneesRecu {

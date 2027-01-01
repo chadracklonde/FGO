@@ -23,7 +23,7 @@ export async function renvoyerVersement(d: Magasin, s: Saisie, v: VersementRefus
   const libre = !(await numeroPris("recu", numero));
   const recu = encaisser(
     d.utilisateur, membreId, saisie, avant.adhesion.resteCents, d.association.seuilResteCdf, s.image ?? null,
-    carte ? { code: carte.code, copie: d.copieDe(m, null, prevus) } : null, { recuId, codePublic, numero: libre ? numero : null },
+    carte ? { code: carte.code, copie: d.copieDe(m, null, prevus) } : null, d.detailDe(m, prevus), { recuId, codePublic, numero: libre ? numero : null },
   );
   retirerSaisie(s.id);
   return recu;

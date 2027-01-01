@@ -70,7 +70,7 @@ test("un don en argent d'un nouveau donateur", () => {
   expect(screen.getByRole("alert").textContent).toContain("nom du donateur");
   ecrire("Nom ou raison sociale", "Association B");
   clic("Enregistrer le don");
-  expect(faux.enregistrerDon).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ donateur: "nouveau", nom: "Association B", montant: 10000, compte: "caisse_usd", taux: 2800 }), null, null);
+  expect(faux.enregistrerDon).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ donateur: "nouveau", nom: "Association B", montant: 10000, compte: "caisse_usd", taux: 2800 }), null, null, expect.objectContaining({ projet: "" }));
   expect(screen.getByRole("status").textContent).toContain(`DON-A-000001/${an}`);
   expect(screen.getByRole("link", { name: "Voir le reçu" })).toBeTruthy();
 });

@@ -2,7 +2,7 @@ import { CodeQr, lienRecu } from "../composants/CodeQr";
 import { Logo } from "../composants/Logo";
 import type { Association } from "../domaine/association";
 import { nomDuCompte } from "../domaine/comptes";
-import { nomDuDonateur, numeroDeDon, type Don } from "../domaine/dons";
+import { MERCI, nomDuDonateur, numeroDeDon, type Don } from "../domaine/dons";
 import { formatDate } from "../domaine/mois";
 import { formatCdf, formatMontant, formatUsd } from "../domaine/montants";
 
@@ -22,8 +22,6 @@ export const lignesDuDon = (d: Don, x: DetailDuDon, a: Association): [string, st
   ["Réservé à", x.projet ?? "Non réservé"],
   ["Fait à", a.lieu],
 ];
-
-const MERCI = "La Fondation Georges Okanda atteste avoir reçu ce don et vous en remercie.";
 
 export const texteDuRecuDeDon = (d: Don, x: DetailDuDon, a: Association): string =>
   [a.nom, `Reçu de don n° ${numeroDeDon(d)}`, ...lignesDuDon(d, x, a).map(([k, v]) => `${k} : ${v}`), MERCI, `Enregistré par : ${d.parNom}`, `Vérifier : ${lienRecu(d.codePublic)}`].join("\n");

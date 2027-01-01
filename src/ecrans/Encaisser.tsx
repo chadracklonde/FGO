@@ -9,7 +9,7 @@ import { civilite, initiales, nomComplet, numeroDeFiche, type Membre } from "../
 import { aujourdhui, finDuMois, formatDate, moisDe, nomCourt, nomLong } from "../domaine/mois";
 import { ecartDeTaux, equivalentCents, formatCdf, formatMontant, formatUsd, lireMontant } from "../domaine/montants";
 import { formatNumero } from "../domaine/numeros";
-import { apercu, libelleDuMotif, libelleDuReste, resumeDesMois, type DonneesRecu } from "../domaine/recu";
+import { detailDuMois, apercu, libelleDuMotif, libelleDuReste, resumeDesMois, type DonneesRecu } from "../domaine/recu";
 import { resteDuMois } from "../domaine/repartition";
 import { peutEncaisser, peutPreparerCarte } from "../domaine/roles";
 import { tarifDuMois } from "../domaine/tarifs";
@@ -25,7 +25,7 @@ import { ajouterSouche, passerAuCarnet } from "../donnees/souches";
 import { encaisser, type RecuEmis } from "../donnees/versements";
 import { Carte } from "../impressions/Carte";
 import { imprimer } from "../impressions/imprimer";
-import { detailDuMois, Recu, texteDuRecu } from "../impressions/Recu";
+import { Recu, texteDuRecu } from "../impressions/Recu";
 import { COULEURS } from "./Membres";
 
 type Etape = "saisie" | "question" | "electronique" | "carnet";
@@ -119,7 +119,7 @@ function Versement({ m, recommencer }: { m: Membre; recommencer: () => void }) {
   function emettre(numeroCarnet: string | null, souche: string | null): RecuEmis {
     const s = { ...saisie, montant: montant!, recu: numeroCarnet ? ("manuel" as const) : ("electronique" as const), numeroCarnet };
     const active = d.carteActive(m);
-    const recu = encaisser(u, m.id, s, avant.adhesion.resteCents, d.association.seuilResteCdf, souche, active ? { code: active.code, copie: d.copieDe(m, null, prevus) } : null);
+    const recu = encaisser(u, m.id, s, avant.adhesion.resteCents, d.association.seuilResteCdf, souche, active ? { code: active.code, copie: d.copieDe(m, null, prevus) } : null, d.detailDe(m, prevus));
     setFige({ avant, apres });
     setEmis({
       recu,

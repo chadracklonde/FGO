@@ -1,4 +1,4 @@
-import { doc, serverTimestamp } from "firebase/firestore";
+import { deleteField, doc, serverTimestamp } from "firebase/firestore";
 import { deviseDuCompte, nomDuCompte } from "../domaine/comptes";
 import { equivalentCents } from "../domaine/montants";
 import { estUnChange, tauxDuChange, type Cible, type DemandeFinance, type SaisieMouvement, type SaisieRecette } from "../domaine/operations";
@@ -47,6 +47,6 @@ export function demanderAnnulationFinance(u: Utilisateur, cible: Cible, id: stri
 export function deciderAnnulationFinance(u: Utilisateur, d: Pick<DemandeFinance, "id" | "cible" | "rang" | "demandeePar">, approuve: boolean, codePublic?: string): void {
   void envoyerLot({ uid: u.uid, action: approuve ? "annulation approuvée" : "annulation refusée", objet: `${d.cible}/${d.id}`, resume: `${approuve ? "Approbation" : "Refus"} d'une annulation`, saisiePar: d.demandeePar }, (lot, lien) => {
     lot.set(doc(db, "decisions_finances", d.id), { ...decision(u, lien), approuve, rang: d.rang });
-    if (approuve && codePublic) lot.update(doc(db, "recus_publics", codePublic), { annule: true });
+    if (approuve && codePublic) lot.update(doc(db, "recus_publics", codePublic), { annule: true, detail: deleteField() });
   });
 }

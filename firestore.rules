@@ -764,5 +764,67 @@ service cloud.firestore {
         && get(chemin('demandes_finances', id)).data.demandeePar != request.auth.uid
         && (resource == null || resource.data.approuve == false && resource.data.rang < request.resource.data.rang);
     }
+
+    // --- Agents. Le conseil d'administration n'y a pas accès : il voit le total des rémunérations dans les écritures.
+
+    function voitAgents() {
+      return aRole(['superadmin', 'comptable', 'directeur', 'secretaire_general']);
+    }
+    function gereAgents() {
+      return aRole(['superadmin', 'comptable']);
+    }
+
+    match /agents/{id} {
+      function ficheAgentValide(a) {
+        return a.keys().hasOnly(['matricule', 'nom', 'postnom', 'prenom', 'sexe', 'lieuNaissance', 'dateNaissance', 'adresse', 'telephone', 'email',
+            'fonction', 'service', 'statut', 'debut', 'fin', 'membreId', 'creePar'])
+          && texteCourt(a.nom, 1) && texteCourt(a.prenom, 1) && texteCourt(a.fonction, 1)
+          && a.statut in ['salarie', 'benevole_indemnise', 'stagiaire', 'benevole']
+          && dateValide(a.debut) && (a.fin == null || dateValide(a.fin) && a.fin >= a.debut)
+          && (a.dateNaissance == null || dateValide(a.dateNaissance));
+      }
+      allow read: if voitAgents();
+      allow create: if gereAgents()
+        && ficheAgentValide(request.resource.data)
+        && request.resource.data.creePar == request.auth.uid
+        && numeroNouveau('agent', request.resource.data.matricule, id);
+      allow update: if gereAgents()
+        && ficheAgentValide(request.resource.data)
+        && !champsModifies().hasAny(['matricule', 'creePar']);
+    }
+    match /remunerations/{agentId} {
+      allow read: if voitAgents();
+      allow create, update: if gereAgents()
+        && request.resource.data.keys().hasOnly(['conditions'])
+        && request.resource.data.conditions is list && request.resource.data.conditions.size() > 0
+        && existsAfter(chemin('agents', agentId));
+    }
+    match /photos_agents/{agentId} {
+      allow read: if voitAgents();
+      allow create, update: if gereAgents() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image);
+    }
+    match /contrats/{agentId} {
+      allow read: if voitAgents();
+      allow create, update: if gereAgents() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image);
+    }
+    match /conges/{id} {
+      allow read: if voitAgents();
+      allow create: if gereAgents()
+        && request.resource.data.keys().hasOnly(['agentId', 'de', 'a', 'motif', 'par', 'le'])
+        && dateValide(request.resource.data.de) && dateValide(request.resource.data.a) && request.resource.data.de <= request.resource.data.a
+        && texteCourt(request.resource.data.motif, 1)
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.le == request.time
+        && exists(chemin('agents', request.resource.data.agentId));
+      allow delete: if gereAgents();
+    }
+    // Quel agent se sert de quel compte : nul n'approuve seul son propre paiement.
+    match /agents_comptes/{uid} {
+      allow read: if voitAgents();
+      allow create, update: if administre()
+        && request.resource.data.keys().hasOnly(['agentId'])
+        && exists(chemin('agents', request.resource.data.agentId));
+      allow delete: if administre();
+    }
   }
 }

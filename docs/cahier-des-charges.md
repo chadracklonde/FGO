@@ -1,6 +1,6 @@
 # Hub FGO : cahier des charges
 
-Version 2.3, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
+Version 2.4, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
 
 Cette version reprend tout le document sur la base des orientations du Président du conseil d'administration. En cas de contradiction avec ce qui était décidé ou construit, les orientations du Président l'emportent ; la section 13 donne la liste des points remplacés. Les décisions prises ensuite sur les comptes d'administration sont à la section 8.
 
@@ -632,3 +632,13 @@ Elles précisent les sections précédentes et l'emportent en cas d'écart.
 | Un seul profil d'administration, qui assistait et réglait tout | Un administrateur technique pour la gestion courante, et un compte de secours |
 
 Un point s'écarte du texte du Président : il décrit le super administrateur comme un profil de gestion technique. La fondation a retenu deux profils. L'administrateur technique correspond à cette description ; le super administrateur reste un compte de secours, avec tous les droits, sous trace obligatoire.
+
+## 14. Le développeur
+
+Hub FGO est développé par Chadrack Londe, journaliste et spécialiste de la communication stratégique basé à Kindu. Il a plus de quinze ans d'expérience dans le journalisme et dirige la Radio Télé Communautaire Maniema Libertés depuis début 2021, soit six ans. Il coordonne aussi les contenus francophones pour l'Afrique à United Methodist Communications. Il a étudié le droit économique et social ainsi que les sciences de l'information et de la communication. Il est titulaire d'un master en gestion de la communication stratégique d'Africa University, au Zimbabwe, et poursuit un second master, en communication stratégique des organisations, à l'Université de Kindu, où il est en année terminale.
+
+Il conçoit des logiciels pour des besoins qu'il rencontre dans les médias, à l'université et à l'église. Pour la Radio Maniema Libertés, il développe Livre de Caisse, qui réunit les livres de caisse en francs et en dollars, les factures et les reçus. Radio Flow organise le travail d'une rédaction radio, de la proposition des sujets au conducteur des éditions. Pour l'Université de Kindu, il travaille à Uniki Hub, la base commune des étudiants, des enseignants et des agents, avec le suivi des frais académiques.
+
+Pour l'Église Méthodiste Unie, il a entrepris ÉMU Compagnon, qui rassemble la Bible, des cantiques et un dictionnaire biblique sur téléphone, et Ibada, un logiciel de projection pour le culte. La série Mtandao sert à la vente de tickets Wi-Fi et à la gestion de sites équipés de routeurs MikroTik. Ses autres projets comprennent Andika, qui transcrit des fichiers audio sur le téléphone sans connexion, des dictionnaires hors ligne, FOCUS, un lanceur Android sans publicité, et l'application mobile de Watoto News.
+
+Contact et portfolio : https://chadracklonde.vercel.app

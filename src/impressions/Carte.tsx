@@ -60,7 +60,8 @@ interface CarteDelivree extends Porteur {
   /** Images appliquées seulement après la validation de la carte. */
   signature?: string | null;
   sceau?: string | null;
-  /** Fonction de la personne dont la signature est apposée. */
+  /** Nom et titre de la personne qui a validé la carte. */
+  nom?: string;
   fonction?: string;
 }
 
@@ -109,10 +110,11 @@ export function Carte(carte: DonneesCarte) {
             <div className="tx lab" style={{ left: 40, top: 418 }}>Délivrée à {a.lieu}, le <b>{formatDate(delivree.delivreeLe)}</b></div>
           </>
         )}
-        <div className="tx lab" style={{ left: 566, top: 418, width: 250, textAlign: "center" }}>{titreDuSignataire(delivree?.fonction)}</div>
-        <div style={{ left: 586, top: 456, width: 210, borderBottom: "1.5px dashed #9bb0b7" }} />
-        {delivree?.sceau && <img src={delivree.sceau} alt="" style={{ left: 520, top: 376, height: 90 }} />}
-        {delivree?.signature && <img src={delivree.signature} alt="" style={{ left: 606, top: 420, width: 170, height: 46, objectFit: "contain" }} />}
+        <Ajuste className="tx lab" style={{ left: 566, top: delivree?.nom ? 384 : 418, width: 250, fontSize: 20, textAlign: "center" }}>{titreDuSignataire(delivree?.fonction)}</Ajuste>
+        <div style={{ left: 586, top: delivree?.nom ? 440 : 456, width: 210, borderBottom: "1.5px dashed #9bb0b7" }} />
+        {delivree?.nom && <Ajuste className="tx lab" style={{ left: 536, top: 442, width: 310, fontSize: 20, fontWeight: 700, color: "#083a4c", textAlign: "center" }}>{delivree.nom}</Ajuste>}
+        {delivree?.sceau && <img src={delivree.sceau} alt="" style={{ left: delivree.nom ? 484 : 520, top: 376, height: 90 }} />}
+        {delivree?.signature && <img src={delivree.signature} alt="" style={{ left: 606, top: delivree.nom ? 402 : 420, width: 170, height: delivree.nom ? 40 : 46, objectFit: "contain" }} />}
 
         <div style={{ left: 0, top: 468, width: 856, height: 72, background: "#083a4c", color: "#fff" }}>
           <Ajuste className="tx" style={{ left: 40, top: 10, width: 780, fontSize: 21, fontWeight: 600 }}>{a.adresse}</Ajuste>

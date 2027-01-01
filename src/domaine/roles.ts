@@ -55,8 +55,15 @@ export const peutValiderCarte = (u: Utilisateur): boolean => dirige(u);
 
 export const peutVoirCartes = (u: Utilisateur): boolean => dirige(u) || parmi(u, "superadmin");
 
-/** Les images de la signature et du sceau ne sortent que pour ces deux rôles. */
-export const peutImprimerSignee = (u: Utilisateur): boolean => parmi(u, "superadmin", "directeur");
+/** Chacun enregistre sa propre signature, depuis son compte. */
+export const peutSigner = (u: Utilisateur): boolean => dirige(u);
+export const peutReglerSceau = (u: Utilisateur): boolean => parmi(u, "superadmin", "directeur");
+
+export const ouvreSignature = (u: Utilisateur): boolean => peutSigner(u) || peutReglerSceau(u);
+
+/** La signature sort pour la personne qui a validé la carte, et pour le super admin. */
+export const peutImprimerSignee = (u: Utilisateur, validation: { par?: string } | undefined): boolean =>
+  !!validation && (parmi(u, "superadmin") || (dirige(u) && u.uid === validation.par));
 
 /** Le super admin règle les paramètres ; le conseil d'administration en modification les lit. */
 export const peutRegler = (u: Utilisateur): boolean => parmi(u, "superadmin");

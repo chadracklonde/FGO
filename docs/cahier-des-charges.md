@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.23, 1er janvier 2027. Nom de la plateforme à choisir.
+Version 1.24, 1er janvier 2027. Nom de la plateforme à choisir.
 
 La version 1.2 est validée, avec les points qu'elle marquait « proposition ». Les ajouts suivants viennent des demandes et réponses données depuis.
 
@@ -208,7 +208,7 @@ La liste à payer approuvée vaut approbation de la dépense.
 
 - Créée depuis la fiche de l'agent. Un formulaire complète ce que la carte demande : photo, fonction, service, matricule, date de délivrance et date de fin de validité.
 - Format vertical retenu (54 × 85,6 mm), pour salariés et bénévoles.
-- Recto : symbole et nom de la fondation, numéro de carte, photo, noms, fonction, lieu et date de naissance, service, matricule, adresse, code QR, date de délivrance, date de fin de validité et signature du Directeur exécutif.
+- Recto : symbole et nom de la fondation, numéro de carte, photo, noms, fonction, lieu et date de naissance, service, matricule, adresse, code QR, date de délivrance, date de fin de validité, et signature, nom et titre de la personne qui a validé la carte.
 - Verso : logo complet, demande d'assistance au porteur, numéro à appeler si la carte est retrouvée, adresse et contacts de la fondation.
 - Un nom ou une adresse trop longs sont réduits automatiquement pour ne pas déborder.
 - Validité d'un an, réglable (proposition).
@@ -294,10 +294,16 @@ Propositions :
 |---|---|---|
 | Fiche d'adhésion | à la main, sur la fiche imprimée | signatures manuscrites, fiche signée conservée |
 | Reçu | aucun sceau, nom de la personne qui encaisse | numéro unique et QR code |
-| Carte de membre | images appliquées après validation par le Directeur exécutif | QR code |
+| Carte de membre, carte de service | signature, nom et titre de la personne qui valide la carte, avec le sceau | QR code |
 
 - Sans validation, la carte s'imprime sans signature ni sceau, pour être signée à la main.
-- Les images de la signature et du sceau sont réservées au super admin et au Directeur exécutif, qui impriment les cartes validées. Elles ne sont jamais placées dans le dépôt GitHub.
+- Le Directeur exécutif valide, ou le secrétaire général en son absence. La carte porte la signature, le nom et le titre de la personne qui a validé, sans mention « pour le Directeur exécutif ». Valider ne demande aucune étape en plus, et plusieurs cartes se valident d'un coup.
+- Le Directeur exécutif et le secrétaire général enregistrent chacun leur signature une fois, depuis leur compte. Personne n'enregistre celle d'une autre personne, le super admin non plus.
+- Sans signature enregistrée, la carte s'imprime avec une ligne à signer à la main.
+- Le sceau est unique. Le super admin et le Directeur exécutif le règlent ; le secrétaire général le lit pour imprimer.
+- La carte s'imprime avec la signature depuis le compte de la personne qui l'a validée, ou depuis celui du super admin. Les autres personnes autorisées l'impriment sans signature.
+- La signature du Directeur exécutif enregistrée avant cette règle reste utilisée pour ses cartes, si elle est à son nom.
+- Les images ne sont jamais placées dans le dépôt GitHub.
 - Une image imprimée peut être recopiée. Le QR code permet de vérifier le document dans la base, une fois la saisie synchronisée.
 - La page de vérification d'un reçu montre seulement son numéro, sa date, son montant et s'il est annulé.
 
@@ -310,8 +316,8 @@ Propositions :
 | Conseil d'administration, lecture | lecture | lecture | aucun |
 | Secrétaire | fiches en écriture, cotisations en lecture | aucun | aucun |
 | Comptable, chargé des finances | fiches en lecture, cotisations en écriture | écriture | aucun |
-| Directeur exécutif | lecture, validation des cartes et des reçus | lecture, approbation des dépenses | aucun |
-| Secrétaire général | lecture | lecture, approbation des dépenses | aucun |
+| Directeur exécutif | lecture, validation des cartes et des reçus | lecture, approbation des dépenses | sa signature et le sceau |
+| Secrétaire général | lecture, validation des cartes en l'absence du directeur | lecture, approbation des dépenses | sa signature |
 | Remplaçant du comptable (temporaire) | cotisations en écriture | recettes liées à ses encaissements | aucun |
 
 La répartition du détail (lecture ou aucun accès) est une proposition. Seul le super admin crée les comptes et attribue les rôles.

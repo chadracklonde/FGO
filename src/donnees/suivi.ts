@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Agent, Conditions, Conge } from "../domaine/agents";
 import type { Budget } from "../domaine/budget";
 import type { Comptage } from "../domaine/cloture";
+import type { Validation } from "../domaine/carte";
 import { lireComptes, type CompteDeTresorerie } from "../domaine/comptes";
 import type { DecisionDepense, Depense } from "../domaine/depenses";
 import { tenirLivre, type Ecriture, type Exercice, type Mouvement } from "../domaine/livre";
@@ -39,7 +40,7 @@ interface Agents {
   approbations_paies: { id: string; paieId: string; par: string; parNom: string; le: number }[];
   refus_paies: { id: string; motif: string; par: string; parNom: string; le: number }[];
   cartes_service: (CarteDeService & { id: string })[];
-  validations_service: { id: string; par: string; le: number }[];
+  validations_service: ({ id: string } & Validation)[];
   impressions_service: { id: string; code: string; signee: boolean; support: Support; le: number }[];
 }
 

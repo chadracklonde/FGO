@@ -1,6 +1,7 @@
 import type { Association } from "./association";
 import type { EtatDuMembre } from "./cotisant";
 import { estMineur, nomComplet, type Membre } from "./membre";
+import { memePersonne } from "./recherche";
 import type { Mois } from "./types";
 
 /** État d'un mois de cotisation, sans montant. */
@@ -94,6 +95,40 @@ export function partVivante(c: CartePublique): Pick<CartePublique, "categorie" |
     ...(c.resteCents !== undefined && { resteCents: c.resteCents }),
     ...(c.resteAu && { resteAu: c.resteAu }),
   };
+}
+
+/** Qui a validé la carte. Le nom et le titre manquent sur les validations les plus anciennes. */
+export interface Validation {
+  par?: string;
+  le?: number;
+  absenceDirecteur?: boolean;
+  nom?: string;
+  fonction?: string;
+}
+
+/** Image de signature ou de sceau, avec la personne qui signe. */
+export interface ImageSignee {
+  image: string;
+  signataire?: string;
+  fonction?: string;
+  parNom?: string;
+  le?: number;
+}
+
+/**
+ * `propre` : signature enregistrée par la personne qui a validé. `ancienne` : image unique du Directeur exécutif,
+ * d'avant les signatures personnelles ; elle ne sert pas sous le nom d'une autre personne.
+ */
+export function choisirSignature(v: Validation, propre: ImageSignee | null, ancienne: ImageSignee | null): ImageSignee | null {
+  if (propre || !ancienne || v.absenceDirecteur || /^secr/i.test(ancienne.fonction ?? "")) return propre;
+  return !v.nom || !ancienne.signataire || memePersonne(v.nom, ancienne.signataire) ? ancienne : null;
+}
+
+/** Nom et titre imprimés sur la carte. Une carte non validée garde la ligne à signer, sans nom. */
+export function signataireDeLaCarte(v: Validation | undefined, image?: ImageSignee | null): { nom?: string; fonction?: string } {
+  const nom = v?.nom ?? image?.signataire;
+  const fonction = v?.fonction ?? image?.fonction ?? (v?.absenceDirecteur ? "Secrétaire général" : undefined);
+  return { ...(nom && { nom }), ...(fonction && { fonction }) };
 }
 
 export type EtatDeCarte = "avalider" | "aimprimer" | "imprimee";

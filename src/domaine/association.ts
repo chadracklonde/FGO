@@ -1,3 +1,6 @@
+import { LIBELLES, type Utilisateur } from "./roles";
+import { memePersonne } from "./recherche";
+
 export interface Association {
   nom: string;
   sousTitre: string;
@@ -46,7 +49,20 @@ export const lireAssociation = (d: Record<string, unknown>): Association => {
 
 /** Texte imprimé au-dessus de la signature d'une carte. */
 export const titreDuSignataire = (fonction: string | undefined): string =>
-  !fonction || /^(le )?directeur ex[ée]cutif$/i.test(fonction.trim()) ? "Le Directeur Exécutif" : fonction;
+  !fonction || /^(le )?directeur ex[ée]cutif$/i.test(fonction.trim()) ? "Le Directeur Exécutif" : /^secrétaire général$/i.test(fonction.trim()) ? "Le Secrétaire Général" : fonction;
+
+const TITRES = {
+  directeur: { usuel: "Directeur exécutif", permis: /^Direct(eur|rice) [Ee]xécuti(f|ve)( a\.i\.)?$/ },
+  secretaire_general: { usuel: "Secrétaire général", permis: /^Secrétaire [Gg]énérale?( a\.i\.)?$/ },
+};
+
+/** Titre sous lequel cette personne valide et signe. Les signataires de l'onglet Identité y ajoutent l'intérim ou le féminin, jamais le titre d'un autre rôle. */
+export function titreDe(u: Pick<Utilisateur, "nom" | "role">, signataires: Association["signataires"]): string {
+  const t = TITRES[u.role as keyof typeof TITRES];
+  if (!t) return LIBELLES[u.role];
+  const titres = signataires.filter((s) => memePersonne(s.nom, u.nom)).map(fonctionComplete);
+  return titres.find((x) => t.permis.test(x)) ?? t.usuel;
+}
 
 export const fonctionComplete = (s: { fonction: string; interim: boolean }): string => s.fonction + (s.interim ? " a.i." : "");
 

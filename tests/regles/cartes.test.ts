@@ -80,17 +80,53 @@ test("une carte désactivée ne redevient pas valable", async () => {
   await refuse(updateDoc(doc(db, "cartes_membres", code), { active: true }));
 });
 
-test("la signature et le sceau : super admin et directeur seulement", async () => {
-  await accepte(setDoc(doc(en(env, "admin"), "signatures/signature"), { image }));
-  for (const uid of ["admin", "directeur"]) await accepte(getDoc(doc(en(env, uid), "signatures/signature")));
-  for (const uid of ["sg", "comptable", "secretaire", "ca", "lecteur", null]) await refuse(getDoc(doc(en(env, uid), "signatures/signature")));
-  await refuse(setDoc(doc(en(env, "secretaire"), "signatures/sceau"), { image }));
-  const complet = { image, signataire: "Essai", fonction: "Directeur exécutif", par: "directeur", parNom: "Démo", le: serverTimestamp() };
-  await accepte(setDoc(doc(en(env, "directeur"), "signatures/sceau"), complet));
-  await refuse(setDoc(doc(en(env, "directeur"), "signatures/sceau"), { ...complet, par: "admin" }));
-  await refuse(setDoc(doc(en(env, "directeur"), "signatures/autre"), complet));
+test("chacun enregistre sa propre signature, sous son nom et son titre", async () => {
+  const signer = (uid: string, id: string, o: object = {}) => setDoc(doc(en(env, uid), "signatures", id), { image, signataire: uid, fonction: uid === "sg" ? "Secrétaire général" : "Directeur exécutif", par: uid, parNom: uid, le: serverTimestamp(), ...o });
+  await accepte(signer("directeur", "directeur"));
+  await accepte(signer("sg", "sg"));
+  await accepte(signer("directeur", "directeur", { fonction: "Directeur exécutif a.i." }));
+  await refuse(signer("sg", "directeur"));
+  await refuse(signer("directeur", "sg"));
+  await refuse(signer("sg", "sg", { signataire: "Autre nom" }));
+  await refuse(signer("sg", "sg", { fonction: "Directeur exécutif" }));
+  await refuse(signer("sg", "sg", { par: "directeur" }));
+  for (const id of ["admin", "directeur", "sg", "signature"]) await refuse(signer("admin", id));
+  await refuse(signer("directeur", "signature"));
+  await refuse(signer("comptable", "comptable"));
+  // Chacun lit la sienne ; le super admin lit les deux pour imprimer.
+  for (const [uid, id] of [["directeur", "directeur"], ["sg", "sg"], ["admin", "directeur"], ["admin", "sg"]] as const) await accepte(getDoc(doc(en(env, uid), "signatures", id)));
+  for (const [uid, id] of [["sg", "directeur"], ["directeur", "sg"], ["comptable", "sg"], ["ca", "directeur"]] as const) await refuse(getDoc(doc(en(env, uid), "signatures", id)));
+  await refuse(deleteDoc(doc(en(env, "sg"), "signatures/directeur")));
+  await accepte(deleteDoc(doc(en(env, "sg"), "signatures/sg")));
+});
+
+test("le sceau : réglé par le super admin et le directeur, lu aussi par le secrétaire général", async () => {
+  const poser = (uid: string, o: object = {}) => setDoc(doc(en(env, uid), "signatures/sceau"), { image, par: uid, parNom: "Démo", le: serverTimestamp(), ...o });
+  await accepte(poser("admin"));
+  await accepte(poser("directeur"));
+  for (const uid of ["sg", "secretaire", "comptable"]) await refuse(poser(uid));
+  await refuse(poser("directeur", { par: "admin" }));
+  for (const uid of ["admin", "directeur", "sg"]) await accepte(getDoc(doc(en(env, uid), "signatures/sceau")));
+  for (const uid of ["comptable", "secretaire", "ca", "lecteur", null]) await refuse(getDoc(doc(en(env, uid), "signatures/sceau")));
   for (const uid of ["sg", "ca", "secretaire"]) await refuse(deleteDoc(doc(en(env, uid), "signatures/sceau")));
   await accepte(deleteDoc(doc(en(env, "directeur"), "signatures/sceau")));
+});
+
+test("la signature déjà enregistrée du directeur reste lisible et se retire", async () => {
+  await semer(env, { "signatures/signature": { image, signataire: "Essai", fonction: "Directeur exécutif" } });
+  for (const uid of ["admin", "directeur"]) await accepte(getDoc(doc(en(env, uid), "signatures/signature")));
+  for (const uid of ["sg", "comptable", "ca", null]) await refuse(getDoc(doc(en(env, uid), "signatures/signature")));
+  await refuse(deleteDoc(doc(en(env, "sg"), "signatures/signature")));
+  await accepte(deleteDoc(doc(en(env, "directeur"), "signatures/signature")));
+});
+
+test("la validation garde le nom et le titre de la personne qui valide, pas ceux d'une autre", async () => {
+  await accepte(preparer("comptable"));
+  const valider = (o: object) => setDoc(doc(en(env, "sg"), "validations_cartes", code), { par: "sg", le: serverTimestamp(), absenceDirecteur: true, nom: "sg", fonction: "Secrétaire général", ...o });
+  await refuse(valider({ nom: "Autre nom" }));
+  await refuse(valider({ fonction: "Directeur exécutif" }));
+  await refuse(valider({ absenceDirecteur: false }));
+  await accepte(valider({}));
 });
 
 test("le plus gros encaissement passe en une opération : deux parts, carnet, photo, carte et journal", async () => {
@@ -104,7 +140,7 @@ test("le plus gros encaissement passe en une opération : deux parts, carnet, ph
   await accepte(b.commit());
 });
 
-test("l'impression d'une carte validée : avec signature pour le directeur et le super admin, sans pour le secrétaire général", async () => {
+test("l'impression avec signature est réservée à la personne qui a validé et au super admin", async () => {
   await accepte(preparer("comptable"));
   let instant = 0;
   const noter = (uid: string, signee: boolean, o = {}) => setDoc(doc(en(env, uid), "impressions_cartes", code), { par: uid, le: serverTimestamp(), signee, tirages: arrayUnion({ le: ++instant, signee }), ...o }, { merge: true });
@@ -120,6 +156,16 @@ test("l'impression d'une carte validée : avec signature pour le directeur et le
   expect(s.data()!.tirages).toEqual([false, true, true].map((signee) => ({ le: expect.any(Number), signee })));
   await refuse(noter("admin", true, { tirages: [] }));
   await refuse(noter("admin", true, { tirages: arrayUnion({ le: 99, signee: false }) }));
+});
+
+test("le secrétaire général imprime avec sa signature la carte qu'il a validée, pas le directeur", async () => {
+  await accepte(preparer("comptable"));
+  await accepte(setDoc(doc(en(env, "sg"), "validations_cartes", code), { par: "sg", le: serverTimestamp(), absenceDirecteur: true }));
+  let le = 0;
+  const noter = (uid: string, signee: boolean) => setDoc(doc(en(env, uid), "impressions_cartes", code), { par: uid, le: serverTimestamp(), signee, tirages: arrayUnion({ le: ++le, signee }) }, { merge: true });
+  await refuse(noter("directeur", true));
+  await accepte(noter("directeur", false));
+  await accepte(noter("sg", true));
 });
 
 test("une carte perdue est remplacée en une opération", async () => {

@@ -43,7 +43,7 @@ Chaque adresse garde ses propres données hors ligne et reçoit sa propre série
 
 1. Créer le premier super admin (voir [installation.md](installation.md)).
 2. Paramètres > Identité : coordonnées, signataires, date de mise en service.
-3. Paramètres > Signature et sceau : le Directeur exécutif ou le super admin enregistre les images. Elles ne vont jamais dans le dépôt.
+3. Paramètres > Signature : le Directeur exécutif et le secrétaire général enregistrent chacun leur signature depuis leur compte. Le Directeur exécutif ou le super admin enregistre le sceau. Les images ne vont jamais dans le dépôt.
 4. Paramètres > Utilisateurs : créer les comptes et donner les rôles. Les boîtes e-mail doivent exister.
 5. Membres > Importer une liste : reprendre les anciens membres, puis compléter les fiches.
 6. Paramètres > Sauvegarde : télécharger une première copie.

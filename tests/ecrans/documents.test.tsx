@@ -7,19 +7,19 @@ import { Impression } from "../../src/ecrans/Impression";
 import { TicketDeCaisse } from "../../src/ecrans/TicketDeCaisse";
 import { afficher, membre } from "./outils";
 
-const faux = vi.hoisted(() => ({ lirePhoto: vi.fn(), noterImpression: vi.fn(), lireSignatures: vi.fn(), imprimer: vi.fn() }));
+const faux = vi.hoisted(() => ({ lirePhoto: vi.fn(), noterImpression: vi.fn(), lireImages: vi.fn(), imprimer: vi.fn() }));
 vi.mock("../../src/donnees/membres", async () => ({ ...faux, suivrePhoto: (await import("./photo")).suiviDePhoto((id) => faux.lirePhoto(id)) }));
 vi.mock("../../src/donnees/cartes", () => faux);
 vi.mock("../../src/impressions/imprimer", () => faux);
 
 const image = "data:image/png;base64,AAAA";
-beforeEach(() => { Object.values(faux).forEach((f) => f.mockReset()); faux.lirePhoto.mockResolvedValue(null); faux.lireSignatures.mockResolvedValue({ signature: image, sceau: image }); localStorage.clear(); });
+beforeEach(() => { Object.values(faux).forEach((f) => f.mockReset()); faux.lirePhoto.mockResolvedValue(null); faux.lireImages.mockResolvedValue({ signature: image, sceau: image }); localStorage.clear(); });
 afterEach(cleanup);
 
 const code = "c".repeat(32);
 const cartes_membres = [{ code, membreId: "m1", active: true, delivreeLe: "2026-12-31" }];
 const solde = { membres: [membre({ ancien: true })], cartes_membres };
-const valide = { ...solde, validations_cartes: [{ code }], impressions_cartes: [{ code, le: 1, signee: true, tirages: [{ le: Date.UTC(2026, 11, 20), signee: true }] }] };
+const valide = { ...solde, validations_cartes: [{ code, par: "u1", le: 1, absenceDirecteur: false }], impressions_cartes: [{ code, le: 1, signee: true, tirages: [{ le: Date.UTC(2026, 11, 20), signee: true }] }] };
 const imprime = () => faux.imprimer.mock.calls[0]![0] as HTMLElement;
 
 test("une carte non validée s'imprime sur A4, sans proposer la signature", async () => {
@@ -31,10 +31,10 @@ test("une carte non validée s'imprime sur A4, sans proposer la signature", asyn
   expect(faux.imprimer.mock.calls[0]![1]).toContain("A4");
   expect(imprime().className).toContain("feuille");
   expect(faux.noterImpression.mock.calls[0]!.slice(3)).toEqual([false, false]);
-  expect(faux.lireSignatures).not.toHaveBeenCalled();
+  expect(faux.lireImages).not.toHaveBeenCalled();
 });
 
-test("le directeur appose la signature sur une carte validée, le secrétaire général non", async () => {
+test("la personne qui a validé appose sa signature, une autre non", async () => {
   afficher(<Impression membreId="m1" />, "directeur", valide);
   expect(screen.getByText("20/12/2026")).toBeTruthy();
   await userEvent.click(screen.getByLabelText(/Apposer la signature/));
@@ -43,7 +43,7 @@ test("le directeur appose la signature sur une carte validée, le secrétaire g�
   expect(imprime().querySelectorAll(`img[src="${image}"]`)).toHaveLength(2);
   expect(faux.noterImpression.mock.calls[0]!.slice(3)).toEqual([true, true]);
   cleanup();
-  afficher(<Impression membreId="m1" />, "secretaire_general", valide);
+  afficher(<Impression membreId="m1" />, "secretaire_general", { ...valide, validations_cartes: [{ code, par: "u2", le: 1, absenceDirecteur: false }] });
   expect(screen.queryByLabelText(/Apposer la signature/)).toBeNull();
   cleanup();
   afficher(<Impression membreId="m1" />, "comptable", valide);

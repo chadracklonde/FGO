@@ -3,6 +3,13 @@ import { nomComplet, numeroDeFiche, type Membre } from "./membre";
 
 export const simplifier = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
+/** Même nom, quels que soient l'ordre, les accents et un prénom ou un postnom en plus. */
+export function memePersonne(a: string, b: string): boolean {
+  const mots = (t: string) => simplifier(t).split(/[^a-z0-9]+/).filter(Boolean);
+  const x = mots(a), y = mots(b);
+  return x.length > 0 && y.length > 0 && (x.every((m) => y.includes(m)) || y.every((m) => x.includes(m)));
+}
+
 export interface Filtres {
   texte: string;
   categorieId: string;

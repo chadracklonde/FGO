@@ -23,9 +23,10 @@ export function preparerCarteService(u: Utilisateur, a: Agent, photo: string, de
   return carte;
 }
 
-export function validerCarteService(u: Utilisateur, c: CarteDeService): void {
+/** `fonction` : titre de la personne qui valide. Son nom et son titre s'impriment avec sa signature, comme sur une carte de membre. */
+export function validerCarteService(u: Utilisateur, c: CarteDeService, fonction: string): void {
   void envoyerLot({ uid: u.uid, action: "carte de service validée", objet: `agents/${c.agentId}`, resume: `Validation de la carte de service ${c.numero}` }, (lot) => {
-    lot.set(doc(db, "validations_service", c.code), { par: u.uid, le: serverTimestamp(), absenceDirecteur: u.role === "secretaire_general" });
+    lot.set(doc(db, "validations_service", c.code), { par: u.uid, le: serverTimestamp(), absenceDirecteur: u.role === "secretaire_general", nom: u.nom, fonction });
     lot.set(doc(db, "services_publics", c.code), { ...c.copie, etat: "valable" });
   });
 }

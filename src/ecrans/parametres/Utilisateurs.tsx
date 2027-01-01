@@ -20,8 +20,8 @@ const DROITS: Record<Role, [string, string, string]> = {
   ca_lecture: ["lecture", "lecture", "aucun"],
   secretaire: ["fiches en écriture, cotisations en lecture", "aucun", "aucun"],
   comptable: ["fiches en lecture, cotisations en écriture", "écriture", "aucun"],
-  directeur: ["lecture, validation des cartes et des reçus", "lecture, approbation des dépenses", "signature et sceau"],
-  secretaire_general: ["lecture", "lecture, approbation des dépenses", "aucun"],
+  directeur: ["lecture, validation des cartes et des reçus", "lecture, approbation des dépenses", "sa signature et le sceau"],
+  secretaire_general: ["lecture, validation des cartes en l'absence du directeur", "lecture, approbation des dépenses", "sa signature"],
 };
 
 function Comptes() {

@@ -2,7 +2,7 @@ import { collection, doc, onSnapshot, type DocumentData } from "firebase/firesto
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ASSOCIATION_DE_DEPART, lireAssociation, type Association } from "../domaine/association";
 import type { Decision } from "../domaine/annulations";
-import { copiePublique, historiquePublic, type CarteMembre, type CartePublique } from "../domaine/carte";
+import { copiePublique, historiquePublic, type CarteMembre, type CartePublique, type Validation } from "../domaine/carte";
 import { etatDuMembre, type EtatDuMembre } from "../domaine/cotisant";
 import type { Membre } from "../domaine/membre";
 import { aujourdhui, moisDe } from "../domaine/mois";
@@ -49,7 +49,7 @@ interface Collections {
   verifications: Controle[];
   ecarts: Controle[];
   cartes_membres: CarteMembre[];
-  validations_cartes: ({ code: string } & Partial<Decision>)[];
+  validations_cartes: ({ code: string } & Validation)[];
   impressions_cartes: { code: string; le: number; signee: boolean; tirages?: { le: number; signee: boolean }[] }[];
 }
 

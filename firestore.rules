@@ -284,6 +284,22 @@ service cloud.firestore {
         && (aRole(['directeur']) || aRole(['secretaire_general']) && d.absenceDirecteur == true);
     }
 
+    // Le nom et le titre de la personne qui valide ou signe sont les siens.
+    function sonTitre(titre) {
+      return aRole(['directeur']) && titre.matches('^Direct(eur|rice) [Ee]xécuti(f|ve)( a[.]i[.])?$')
+        || aRole(['secretaire_general']) && titre.matches('^Secrétaire [Gg]énérale?( a[.]i[.])?$');
+    }
+    // Une validation de carte peut venir d'une version plus ancienne de l'application, sans nom ni titre.
+    function valideUneCarte(d) {
+      return d.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'nom', 'fonction'])
+        && dirige(d)
+        && (!d.keys().hasAny(['nom', 'fonction']) || d.nom == moi().nom && sonTitre(d.fonction));
+    }
+    // La signature sort pour la personne qui a validé la carte, et pour le super admin.
+    function imprimeSignee(validation) {
+      return aRole(['superadmin']) || aRole(['directeur', 'secretaire_general']) && validation.par == request.auth.uid;
+    }
+
     // Un versement s'ajoute avec sa recette, son numéro et son reçu public. Il ne se modifie ni ne se supprime.
     match /versements/{id} {
       function recetteLiee(v) {
@@ -504,8 +520,7 @@ service cloud.firestore {
 
     match /validations_cartes/{code} {
       allow read: if actif();
-      allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur'])
-        && dirige(request.resource.data)
+      allow create: if valideUneCarte(request.resource.data)
         && get(chemin('cartes_membres', code)).data.active == true;
     }
 
@@ -526,19 +541,28 @@ service cloud.firestore {
         && request.resource.data.par == request.auth.uid
         && request.resource.data.le == request.time
         && request.resource.data.signee is bool
-        && (aRole(['superadmin', 'directeur']) || aRole(['secretaire_general']) && request.resource.data.signee == false)
+        && aRole(['superadmin', 'directeur', 'secretaire_general'])
         && exists(chemin('validations_cartes', code))
+        && (request.resource.data.signee == false || imprimeSignee(get(chemin('validations_cartes', code)).data))
         && get(chemin('cartes_membres', code)).data.active == true;
     }
 
+    // Chacun garde sa signature sous son identifiant. « signature » : image unique du Directeur exécutif, d'avant ce réglage ; elle ne se remplace plus.
     match /signatures/{id} {
-      allow get: if aRole(['superadmin', 'directeur']);
-      allow create, update: if aRole(['superadmin', 'directeur'])
-        && id in ['signature', 'sceau']
-        && request.resource.data.keys().hasOnly(['image', 'signataire', 'fonction', 'par', 'parNom', 'le'])
-        && request.resource.data.get('par', request.auth.uid) == request.auth.uid
-        && imageLegere(request.resource.data.image);
-      allow delete: if aRole(['superadmin', 'directeur']);
+      allow get: if aRole(['superadmin'])
+        || aRole(['directeur']) && id in [request.auth.uid, 'signature', 'sceau']
+        || aRole(['secretaire_general']) && id in [request.auth.uid, 'sceau'];
+      allow create, update: if request.resource.data.par == request.auth.uid
+        && imageLegere(request.resource.data.image)
+        && (id == 'sceau'
+          ? aRole(['superadmin', 'directeur']) && request.resource.data.keys().hasOnly(['image', 'signataire', 'fonction', 'par', 'parNom', 'le'])
+          : id == request.auth.uid
+            && request.resource.data.keys().hasOnly(['image', 'signataire', 'fonction', 'par', 'parNom', 'le'])
+            && request.resource.data.signataire == moi().nom
+            && sonTitre(request.resource.data.fonction));
+      allow delete: if aRole(['superadmin'])
+        || aRole(['directeur']) && id in [request.auth.uid, 'signature', 'sceau']
+        || aRole(['secretaire_general']) && id == request.auth.uid;
     }
 
     // --- Finances : comptes de trésorerie, rubriques, exercices et budget
@@ -976,8 +1000,7 @@ service cloud.firestore {
 
     match /validations_service/{code} {
       allow read: if voitAgents();
-      allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur'])
-        && dirige(request.resource.data)
+      allow create: if valideUneCarte(request.resource.data)
         && get(chemin('cartes_service', code)).data.etat == 'active'
         && getAfter(chemin('services_publics', code)).data.etat == 'valable';
     }
@@ -988,8 +1011,10 @@ service cloud.firestore {
         && request.resource.data.support in ['pvc', 'a4']
         && request.resource.data.par == request.auth.uid
         && request.resource.data.le == request.time
-        && (aRole(['superadmin', 'directeur']) && request.resource.data.signee is bool || aRole(['secretaire_general']) && request.resource.data.signee == false)
+        && request.resource.data.signee is bool
+        && aRole(['superadmin', 'directeur', 'secretaire_general'])
         && exists(chemin('validations_service', request.resource.data.code))
+        && (request.resource.data.signee == false || imprimeSignee(get(chemin('validations_service', request.resource.data.code)).data))
         && get(chemin('cartes_service', request.resource.data.code)).data.etat == 'active';
     }
 

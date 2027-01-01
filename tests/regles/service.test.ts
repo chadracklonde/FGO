@@ -7,6 +7,7 @@ vi.mock("../../src/donnees/firebase", async () => (await import("./application")
 import { AGENT_VIDE, type Agent } from "../../src/domaine/agents";
 import type { CarteDeService } from "../../src/domaine/service";
 import { changerEtatService, noterImpressionService, preparerCarteService, remplacerCarteService, terminerEngagement, validerCarteService } from "../../src/donnees/service";
+import { enregistrerSignature, lireImages, retirerSignature } from "../../src/donnees/cartes";
 import { APPAREILS, comme, oublier, refusees } from "./application";
 
 const { id: _, ...fiche } = { ...AGENT_VIDE, id: "a1", matricule: "A-000001", nom: "ESSAI", prenom: "Nadine", fonction: "Secrétaire", service: "Administration", adresse: "Avenue fictive", debut: "2026-01-01", creePar: "admin" } satisfies Agent;
@@ -20,7 +21,7 @@ const non = async () => expect(await refusees()).toHaveLength(1);
 
 const photo = "data:image/webp;base64,AAAA";
 const preparer = (uid: string) => preparerCarteService(comme(env, uid), a, photo, "2026-12-01", "2027-12-01");
-const valider = (uid: string, c: CarteDeService) => validerCarteService(comme(env, uid), c);
+const valider = (uid: string, c: CarteDeService) => validerCarteService(comme(env, uid), c, uid === "sg" ? "Secrétaire général" : "Directeur exécutif");
 const passer = (uid: string, c: CarteDeService, etat: CarteDeService["etat"], validee = true) => changerEtatService(comme(env, uid), c, etat, validee);
 const publique = async (c: CarteDeService) => (await getDoc(doc(en(env, null), `services_publics/${c.code}`))).data();
 
@@ -83,7 +84,7 @@ test("remplacement d'une carte perdue et fin de l'engagement", async () => {
   expect(await publique(n)).toEqual({ numero: n.numero, etat: "annulee" });
 });
 
-test("l'impression demande une carte validée ; la signature est réservée au directeur et au super admin", async () => {
+test("l'impression demande une carte validée ; la signature est réservée à la personne qui a validé et au super admin", async () => {
   const c = preparer("comptable"); await ok();
   const imprimer = (uid: string, signee: boolean, support: "pvc" | "a4" = "pvc") => noterImpressionService(comme(env, uid), c, signee, support);
   imprimer("directeur", true); await non();
@@ -107,4 +108,27 @@ test("le secrétaire général valide en l'absence du Directeur exécutif, et le
   await refuse(lot(false));
   valider("sg", c); await ok();
   expect((await publique(c))!.etat).toBe("valable");
+  expect((await getDoc(doc(en(env, "admin"), `validations_service/${c.code}`))).data()).toMatchObject({ par: "sg", nom: comme(env, "sg").nom, fonction: "Secrétaire général" });
+  noterImpressionService(comme(env, "directeur"), c, true, "pvc"); await non();
+  noterImpressionService(comme(env, "sg"), c, true, "pvc"); await ok();
+  noterImpressionService(comme(env, "admin"), c, true, "pvc"); await ok();
+});
+
+test("images à imprimer : celles de la personne qui a validé, avec la signature du directeur déjà enregistrée", async () => {
+  const image = (x: string) => `data:image/png;base64,${x}`;
+  await semer(env, { "signatures/signature": { image: image("DIR"), signataire: "directeur", fonction: "Directeur exécutif" }, "signatures/sceau": { image: image("SCEAU") } });
+  const duDirecteur = { par: "directeur", absenceDirecteur: false }, duSG = { par: "sg", absenceDirecteur: true, nom: "sg", fonction: "Secrétaire général" };
+  for (const uid of ["directeur", "admin"]) { comme(env, uid); expect(await lireImages(duDirecteur)).toEqual({ signature: image("DIR"), sceau: image("SCEAU"), nom: "directeur", fonction: "Directeur exécutif" }); }
+  // Sans signature à lui, le secrétaire général n'a pas celle du directeur.
+  const sg = comme(env, "sg");
+  expect(await lireImages(duSG)).toMatchObject({ signature: null, sceau: image("SCEAU"), nom: "sg" });
+  await enregistrerSignature(sg, image("SG"), "Secrétaire général");
+  for (const uid of ["sg", "admin"]) { comme(env, uid); expect(await lireImages(duSG)).toMatchObject({ signature: image("SG"), sceau: image("SCEAU"), nom: "sg", fonction: "Secrétaire général" }); }
+  comme(env, "directeur");
+  expect((await lireImages(duSG)).signature).toBeNull();
+  // La nouvelle signature du directeur passe avant l'ancienne ; le retrait enlève les deux.
+  await enregistrerSignature(comme(env, "directeur"), image("NEUVE"), "Directeur exécutif");
+  expect((await lireImages(duDirecteur)).signature).toBe(image("NEUVE"));
+  await retirerSignature("directeur", "signature", ["directeur", "signature"]);
+  expect((await lireImages(duDirecteur)).signature).toBeNull();
 });

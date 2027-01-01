@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ajouterMois, aujourdhui, moisDe } from "../../src/domaine/mois";
@@ -9,9 +9,10 @@ import { PagePublique } from "../../src/ecrans/parametres/PagePublique";
 import { Signature } from "../../src/ecrans/parametres/Signature";
 import { afficher } from "./outils";
 
-const faux = vi.hoisted(() => ({ enregistrerAssociation: vi.fn(), enregistrerCategorie: vi.fn(), enregistrerPublique: vi.fn(), lireSignataire: vi.fn(), enregistrerSignature: vi.fn(), retirerSignature: vi.fn(), lirePhoto: vi.fn() }));
+const faux = vi.hoisted(() => ({ enregistrerAssociation: vi.fn(), enregistrerCategorie: vi.fn(), enregistrerPublique: vi.fn(), lireSignataire: vi.fn(), enregistrerSignature: vi.fn(), retirerSignature: vi.fn(), lirePhoto: vi.fn(), reduireImage: vi.fn() }));
+vi.mock("../../src/donnees/images", async (reel) => ({ ...(await reel<object>()), reduireImage: faux.reduireImage }));
 vi.mock("../../src/donnees/parametres", () => faux);
-vi.mock("../../src/donnees/cartes", () => faux);
+vi.mock("../../src/donnees/cartes", () => ({ ...faux, ANCIENNE_SIGNATURE: "signature" }));
 vi.mock("../../src/donnees/membres", () => faux);
 beforeEach(() => { Object.values(faux).forEach((f) => f.mockReset().mockResolvedValue(undefined)); faux.lireSignataire.mockResolvedValue(null); });
 afterEach(cleanup);
@@ -32,19 +33,36 @@ test("les paramètres : super admin en écriture, conseil d'administration en le
   }
 });
 
-test("la signature n'est ouverte qu'au super admin et au directeur", async () => {
-  for (const role of ["ca_ecriture", "secretaire", "secretaire_general", "comptable"] as const) {
+test("le directeur et le secrétaire général enregistrent leur propre signature ; le secrétaire général ne change pas le sceau", async () => {
+  for (const role of ["ca_ecriture", "secretaire", "comptable"] as const) {
     afficher(<Signature />, role);
     expect(screen.getByText(/Votre rôle ne donne pas accès/), role).toBeTruthy();
     cleanup();
   }
   expect(faux.lireSignataire).not.toHaveBeenCalled();
-  faux.lireSignataire.mockResolvedValue({ image: "data:image/png;base64,AAAA", parNom: "Démo", le: Date.UTC(2026, 11, 31) });
+  const image = "data:image/png;base64,AAAA";
+  faux.lireSignataire.mockImplementation(async (id: string) => (id === "sceau" ? { image, parNom: "Démo", le: Date.UTC(2026, 11, 31) } : id === "signature" ? { image, signataire: "Compte Démo", fonction: "Directeur exécutif", parNom: "Démo", le: Date.UTC(2026, 11, 31) } : null));
+  // Signature du directeur enregistrée avant ce réglage : reprise, et retirée avec la sienne.
   afficher(<Signature />, "directeur");
-  expect(await screen.findAllByText(/Ajoutée le 31\/12\/2026/)).toHaveLength(2);
+  await waitFor(() => expect(screen.getAllByText(/Ajoutée le 31\/12\/2026/)).toHaveLength(2));
   await userEvent.click(screen.getAllByRole("button", { name: "Retirer l'image" })[0]!);
   await cliquer("Confirmer le retrait");
-  expect(faux.retirerSignature).toHaveBeenCalledWith("u1", "signature");
+  expect(faux.retirerSignature).toHaveBeenCalledWith("u1", "signature", ["u1", "signature"]);
+  cleanup();
+  faux.reduireImage.mockResolvedValue(image);
+  afficher(<Signature />, "secretaire_general");
+  expect(await screen.findByText(/Ajoutée le 31\/12\/2026/)).toBeTruthy();
+  expect(screen.queryByLabelText("Choisir une image, sceau")).toBeNull();
+  await userEvent.upload(screen.getByLabelText("Choisir une image, ma signature"), new File(["x"], "s.png", { type: "image/png" }));
+  await waitFor(() => expect(faux.enregistrerSignature).toHaveBeenCalledTimes(1));
+  expect(faux.enregistrerSignature.mock.calls[0]!.slice(1)).toEqual([image, "Secrétaire général"]);
+});
+
+test("le super admin règle le sceau, pas la signature d'une autre personne", async () => {
+  faux.lireSignataire.mockResolvedValue(null);
+  afficher(<Signature />, "superadmin");
+  expect(await screen.findByLabelText("Choisir une image, sceau")).toBeTruthy();
+  expect(screen.queryByLabelText("Choisir une image, ma signature")).toBeNull();
 });
 
 test("identité : mise en service et signataire sont enregistrés", async () => {

@@ -70,13 +70,26 @@ export function copiePublique(d: {
   };
 }
 
+/**
+ * Ce qu'une modification de la fiche change dans la copie publique. Seules les différences sont écrites :
+ * un appareil hors ligne n'y remet pas une information masquée entre-temps.
+ */
+export function copieModifiee(avant: CartePublique, apres: CartePublique, m: Membre, modifie: Membre, jour: string): { ecrire: Partial<CartePublique>; retirer: (keyof CartePublique)[] } {
+  const ecrire = Object.fromEntries(Object.entries(apres).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(avant[k as keyof CartePublique]))) as Partial<CartePublique>;
+  if (apres.resteAu && (ecrire.historique || ecrire.resteCents !== undefined)) ecrire.resteAu = apres.resteAu;
+  const disparus = (Object.keys(avant) as (keyof CartePublique)[]).filter((k) => !(k in apres));
+  return { ecrire, retirer: [...new Set([...champsARetirer(m, modifie, jour), ...disparus])] };
+}
+
 /** Mois de l'année en cours, payés d'avance compris. */
 export const historiquePublic = (e: Pick<EtatDuMembre, "mois">, moisCourant: Mois): MoisPublic[] =>
   e.mois.filter((m) => m.mois.slice(0, 4) === moisCourant.slice(0, 4)).map(({ mois, etat }) => ({ mois, etat }));
 
 /** Partie de la copie publique que chaque versement met à jour. */
-export function partVivante(c: CartePublique): Pick<CartePublique, "historique" | "resteCents" | "resteAu"> {
+export function partVivante(c: CartePublique): Pick<CartePublique, "categorie" | "historique" | "resteCents" | "resteAu"> {
   return {
+    // Un changement de catégorie prévu pour un mois à venir arrive ainsi sur la page publique.
+    ...(c.categorie && { categorie: c.categorie }),
     ...(c.historique && { historique: c.historique }),
     ...(c.resteCents !== undefined && { resteCents: c.resteCents }),
     ...(c.resteAu && { resteAu: c.resteAu }),

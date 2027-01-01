@@ -1,6 +1,6 @@
 import { deleteField, doc, getDoc } from "firebase/firestore";
-import { champsARetirer } from "../domaine/carte";
-import { adhesionALInscription, changerStatut, nomComplet, numeroDeFiche, premierMoisApresAdhesion, type Membre, type SaisieFiche } from "../domaine/membre";
+import { copieModifiee, type CartePublique } from "../domaine/carte";
+import { adhesionALInscription, changerStatut, numeroDeFiche, premierMoisApresAdhesion, type Membre, type SaisieFiche } from "../domaine/membre";
 import { aujourdhui, moisDe } from "../domaine/mois";
 import { tarifDuMois } from "../domaine/tarifs";
 import type { Categorie } from "../domaine/types";
@@ -57,29 +57,35 @@ export function creerMembre(uid: string, f: SaisieFiche, categorie: Categorie, p
   );
 }
 
-/** Modifie seulement les champs changés ; le journal garde les anciennes valeurs. */
-export function modifierMembre(uid: string, m: Membre, champs: Partial<Omit<Membre, "id" | "numero" | "creePar">>, codeCarte: string | null, nomPublic = false): void {
+/** Nouvelle photo, et carte active avec sa copie publique calculée avant et après la modification. */
+export interface SuiteDeModification {
+  photo?: string;
+  carte?: { code: string; avant: CartePublique; apres: CartePublique };
+}
+
+/** Modifie seulement les champs changés ; le journal garde les anciennes valeurs, et la copie publique suit. */
+export function modifierMembre(uid: string, m: Membre, champs: Partial<Omit<Membre, "id" | "numero" | "creePar">>, { photo, carte }: SuiteDeModification = {}): void {
   const change = Object.entries(champs).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(m[k as keyof Membre]));
-  if (!change.length) return;
+  if (!change.length && !photo) return;
+  const exemption = champs.exemptions && (champs.exemptions.length > (m.exemptions ?? []).length ? "exemption accordée" : "exemption retirée");
   void envoyerLot(
     {
       uid,
-      action: "fiche modifiée",
+      action: exemption || "fiche modifiée",
       objet: `membres/${m.id}`,
-      resume: `Modification de la fiche ${numeroDeFiche(m)}`,
+      resume: `${exemption ? "Exemption" : "Modification"} de la fiche ${numeroDeFiche(m)}`,
       donnees: Object.fromEntries(change),
-      avant: Object.fromEntries(change.map(([k]) => [k, m[k as keyof Membre] ?? null])),
+      avant: Object.fromEntries(change.map(([k]) => [k, m[k as keyof Membre] ?? (k === "exemptions" ? [] : null)])),
+      ...(photo && { detail: "photo remplacée" }),
     },
     (lot) => {
-      lot.update(doc(db, "membres", m.id), Object.fromEntries(change));
-      if (!codeCarte) return;
-      // La carte d'un membre suspendu ou sorti n'est plus valable ; elle le redevient à son retour.
-      if (champs.statut && champs.statut !== m.statut) lot.update(doc(db, "cartes", codeCarte), { active: champs.statut === "actif" });
-      const nom = nomComplet({ ...m, ...champs });
-      if (nomPublic && nom !== nomComplet(m)) lot.update(doc(db, "cartes", codeCarte), { nom });
-      // Une fiche corrigée en mineur, ou sans date de naissance : la page publique perd photo, historique et reste à payer.
-      const retirer = champsARetirer(m, { ...m, ...champs }, aujourdhui());
-      if (retirer.length) lot.update(doc(db, "cartes", codeCarte), Object.fromEntries(retirer.map((k) => [k, deleteField()])));
+      if (change.length) lot.update(doc(db, "membres", m.id), Object.fromEntries(change));
+      if (photo) lot.set(doc(db, "photos", m.id), { image: photo });
+      if (!carte) return;
+      // Carte d'un membre suspendu : plus valable. Personne devenue mineure : la page perd photo, historique et reste à payer.
+      const { ecrire, retirer } = copieModifiee(carte.avant, carte.apres, m, { ...m, ...champs }, aujourdhui());
+      const maj = { ...ecrire, ...Object.fromEntries(retirer.map((k) => [k, deleteField()])) };
+      if (Object.keys(maj).length) lot.update(doc(db, "cartes", carte.code), maj);
     },
   );
 }

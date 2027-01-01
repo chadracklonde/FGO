@@ -36,7 +36,7 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 |---|---|---|
 | 15 | Liste des membres | validé, construit |
 | 16 | Fiche d'un membre | validé, construit |
-| 59 | Modifier la fiche d'un membre | validé |
+| 59 | Modifier la fiche d'un membre | validé, construit |
 | 17 | Formulaire d'adhésion | validé, construit |
 | 18 | Import de la liste existante | validé, construit |
 

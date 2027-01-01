@@ -27,6 +27,12 @@ export const peutEncaisser = (u: Utilisateur, date: string): boolean =>
 
 export const peutEditerFiches = (u: Utilisateur): boolean => parmi(u, "superadmin", "ca_ecriture", "secretaire");
 
+/** Date et montant de l'adhésion, une fois la fiche créée. */
+export const peutModifierAdhesion = (u: Utilisateur): boolean => parmi(u, "superadmin", "ca_ecriture");
+
+/** L'exemption de cotisation se décide par le Directeur exécutif seul. */
+export const peutExempter = (u: Utilisateur): boolean => parmi(u, "directeur");
+
 /** Le secrétaire général agit en l'absence du Directeur exécutif. */
 const dirige = (u: Utilisateur) => parmi(u, "directeur", "secretaire_general");
 

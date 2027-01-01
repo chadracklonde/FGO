@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { Membre } from "../../src/domaine/membre";
 import { ficheTest } from "../regles/fiche";
 
-const { ecritures } = vi.hoisted(() => ({ ecritures: [] as { chemin: string; champs: Record<string, unknown> }[] }));
+const { ecritures, traces } = vi.hoisted(() => ({ ecritures: [] as { chemin: string; champs: Record<string, unknown> }[], traces: [] as Record<string, unknown>[] }));
 vi.mock("firebase/firestore", () => ({
   doc: (_db: unknown, ...chemin: string[]) => chemin.join("/"),
   deleteField: () => "RETIRE",
@@ -13,13 +13,17 @@ vi.mock("../../src/donnees/appareil", () => ({ prochainNumero: () => "A-000001" 
 vi.mock("../../src/donnees/envoi", () => ({
   nouvelId: () => "id",
   exigerConnexion: vi.fn(),
-  envoyerLot: (_trace: unknown, remplir: (lot: unknown) => void) => {
+  envoyerLot: (trace: Record<string, unknown>, remplir: (lot: unknown) => void) => {
     const noter = (chemin: string, champs: Record<string, unknown>) => ecritures.push({ chemin, champs });
+    traces.push(trace);
     remplir({ update: noter, set: noter });
     return Promise.resolve();
   },
 }));
 
+import { ASSOCIATION_DE_DEPART, type Association } from "../../src/domaine/association";
+import { copiePublique } from "../../src/domaine/carte";
+import { aujourdhui } from "../../src/domaine/mois";
 import { FICHE_VIDE, type SaisieFiche } from "../../src/domaine/membre";
 import { CATEGORIES_DE_DEPART } from "../../src/domaine/tarifs";
 import { creerMembre, importerMembres, modifierMembre } from "../../src/donnees/membres";
@@ -27,35 +31,63 @@ import { creerMembre, importerMembres, modifierMembre } from "../../src/donnees/
 const membre = (o: Partial<Membre> = {}): Membre => ({ ...(ficheTest() as unknown as Membre), id: "m1", ...o });
 const carte = () => Object.assign({}, ...ecritures.filter((e) => e.chemin === "cartes/code1").map((e) => e.champs));
 const enfant = `${new Date().getFullYear() - 5}-03-02`;
-beforeEach(() => { ecritures.length = 0; });
+beforeEach(() => { ecritures.length = 0; traces.length = 0; });
+const copie = (m: Membre, photo: string | null, publique: Partial<Association["publique"]> = {}) =>
+  copiePublique({ membre: m, association: { ...ASSOCIATION_DE_DEPART, publique: { ...ASSOCIATION_DE_DEPART.publique, ...publique } }, categorie: m.categories.at(-1)!.categorieId, dateAdhesion: m.dateAdhesion, historique: [], resteCents: 500, photo, aujourdhui: aujourdhui() });
+/** Modifie le membre et sa copie publique, comme l'écran. */
+const modifier = (champs: Partial<Membre>, o: { photo?: string; publique?: Partial<Association["publique"]>; m?: Membre } = {}) => {
+  const m = o.m ?? membre();
+  modifierMembre("u1", m, champs, { photo: o.photo, carte: { code: "code1", avant: copie(m, "ancienne", o.publique), apres: copie({ ...m, ...champs }, o.photo ?? "ancienne", o.publique) } });
+};
 
 test("corriger la date de naissance en celle d'un mineur retire photo, historique et reste de la copie publique", () => {
-  modifierMembre("u1", membre(), { dateNaissance: enfant }, "code1");
+  modifier({ dateNaissance: enfant });
   expect(carte()).toEqual({ photo: "RETIRE", historique: "RETIRE", resteCents: "RETIRE", resteAu: "RETIRE" });
 });
 
 test("effacer la date de naissance protège la personne comme un mineur", () => {
-  modifierMembre("u1", membre(), { dateNaissance: null }, "code1");
+  modifier({ dateNaissance: null });
   expect(Object.keys(carte())).toEqual(["photo", "historique", "resteCents", "resteAu"]);
 });
 
 test("une autre modification ne touche pas la copie publique, une suspension la rend non valable", () => {
-  modifierMembre("u1", membre(), { telephone: "1" }, "code1");
+  modifier({ telephone: "1" });
   expect(carte()).toEqual({});
-  modifierMembre("u1", membre(), { statut: "suspendu" }, "code1");
+  modifier({ statut: "suspendu" });
   expect(carte()).toEqual({ active: false });
 });
 
 test("un nom corrigé l'est aussi sur la copie publique, sauf si le nom y est masqué", () => {
-  modifierMembre("u1", membre(), { nom: "MODÈLE" }, "code1", true);
+  modifier({ nom: "MODÈLE" });
   expect(carte()).toEqual({ nom: "MODÈLE Kilo Nadine" });
   ecritures.length = 0;
-  modifierMembre("u1", membre(), { nom: "MODÈLE" }, "code1", false);
+  modifier({ nom: "MODÈLE" }, { publique: { nom: false } });
   expect(carte()).toEqual({});
 });
 
+test("photo, catégorie et fin de protection suivent sur la copie publique", () => {
+  modifier({ categories: [{ categorieId: "simple", depuis: "2027-01" }] }, { photo: "nouvelle" });
+  expect(carte()).toEqual({ photo: "nouvelle", categorie: "simple" });
+  expect(ecritures.find((e) => e.chemin === "photos/m1")!.champs).toEqual({ image: "nouvelle" });
+  expect(traces[0]).toMatchObject({ action: "fiche modifiée", detail: "photo remplacée" });
+  ecritures.length = 0;
+  modifier({}, { photo: "nouvelle", publique: { photo: false } });
+  expect(ecritures.map((e) => e.chemin)).toEqual(["photos/m1"]);
+  ecritures.length = 0;
+  modifier({ dateNaissance: "1990-01-02" }, { m: membre({ dateNaissance: null }) });
+  expect(carte()).toEqual({ photo: "ancienne", historique: [], resteCents: 500, resteAu: aujourdhui() });
+});
+
+test("le journal nomme l'exemption et garde l'ancienne valeur ; sans changement, rien n'est écrit", () => {
+  modifierMembre("u1", membre(), { exemptions: [{ de: "2027-01", a: null }] });
+  modifierMembre("u1", membre({ exemptions: [{ de: "2027-01", a: null }] }), { exemptions: [] });
+  expect(traces.map((t) => [t.action, t.avant])).toEqual([["exemption accordée", { exemptions: [] }], ["exemption retirée", { exemptions: [{ de: "2027-01", a: null }] }]]);
+  modifierMembre("u1", membre(), { telephone: "" });
+  expect(traces).toHaveLength(2);
+});
+
 test("sans carte, seule la fiche est modifiée", () => {
-  modifierMembre("u1", membre(), { dateNaissance: enfant }, null);
+  modifierMembre("u1", membre(), { dateNaissance: enfant });
   expect(ecritures.map((e) => e.chemin)).toEqual(["membres/m1"]);
 });
 

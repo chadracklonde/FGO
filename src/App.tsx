@@ -18,6 +18,7 @@ import { Fiche } from "./ecrans/Fiche";
 import { FicheImprimee } from "./ecrans/FicheImprimee";
 import { Import } from "./ecrans/Import";
 import { Impression } from "./ecrans/Impression";
+import { ModifierFiche } from "./ecrans/ModifierFiche";
 import { Membres } from "./ecrans/Membres";
 import { MotDePasseOublie } from "./ecrans/MotDePasseOublie";
 import { Refusees } from "./ecrans/Refusees";
@@ -39,6 +40,7 @@ function Ecran() {
   const { chemin, parametres } = useRoute();
   if (chemin === "/membres") return <Membres />;
   if (chemin === "/fiche") return <Fiche key={parametres.get("membre")} membreId={parametres.get("membre")} />;
+  if (chemin === "/modifier-fiche") return <ModifierFiche key={parametres.get("membre")} membreId={parametres.get("membre")} />;
   if (chemin === "/cotisations") return <Cotisations />;
   if (chemin === "/versements") return <Versements key={parametres.get("q")} recherche={parametres.get("q") ?? ""} />;
   if (chemin === "/cartes") return <Cartes key={parametres.get("membre")} membreId={parametres.get("membre")} />;

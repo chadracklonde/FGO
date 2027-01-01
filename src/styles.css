@@ -235,3 +235,14 @@ a.tag.bad{color:#8f1f14}a.tag.ok{color:#135c22}
 .entete-publique h1{font-size:22px;margin:0}
 .ticket .dl>span:first-child{overflow-wrap:normal;flex:none;max-width:60%}
 .entete-publique img{background:#fff;border-radius:8px;padding:3px}
+
+/* Modifier la fiche : photo, statut puis texte sur téléphone ; deux colonnes sur ordinateur. */
+.modifier{display:flex;flex-direction:column;gap:16px}
+.modifier>.col{display:contents}
+.modifier .zone-statut{order:1}.modifier .zone-texte{order:2}
+.modifier .bloc{display:flex;flex-direction:column;gap:10px}
+.modifier .exemption{border:2px solid #083a4c}
+@media(min-width:900px){
+.modifier{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.modifier>.col{display:flex}
+}

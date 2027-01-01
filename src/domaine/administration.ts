@@ -1,4 +1,6 @@
-import { ajouterMois, formatDate } from "./mois";
+import { ajouterMois, formatDate, nomLong } from "./mois";
+import { formatUsd } from "./montants";
+import type { Periode } from "./repartition";
 import { LIBELLES, type Role } from "./roles";
 
 /** Compte tel que le super admin le voit : il peut ne pas encore avoir de rôle. */
@@ -57,20 +59,25 @@ export function typeDAction(l: Pick<LigneDeJournal, "action" | "objet">): TypeDA
 const CHAMPS: Record<string, string> = {
   nom: "nom", postnom: "postnom", prenom: "prénom", sexe: "sexe", lieuNaissance: "lieu de naissance", dateNaissance: "date de naissance", etatCivil: "état civil", profession: "profession",
   etudes: "études", province: "province", nationalite: "nationalité", qualite: "qualité", adresse: "adresse", telephone: "téléphone", email: "e-mail", declarationLe: "date de déclaration",
-  statut: "statut", categories: "catégories", situations: "situations", sansCotisation: "mois sans cotisation", sousTitre: "sigle", lieu: "ville", miseEnService: "mise en service",
+  statut: "statut", categories: "catégories", situations: "situations", sansCotisation: "mois sans cotisation", exemptions: "exemption", adhesionCents: "montant d'adhésion", dateAdhesion: "date d'adhésion", reprises: "sommes d'avant la mise en service", sousTitre: "sigle", lieu: "ville", miseEnService: "mise en service",
   signataires: "signataires", seuilResteCdf: "petit reste toléré", publique: "page publique", active: "catégorie active", tarifs: "tarifs", actif: "compte actif", role: "rôle", remplacantJusquau: "remplaçant jusqu'au",
 };
+
+const LISTES_LISIBLES = ["situations", "exemptions", "sansCotisation"];
 
 function valeur(champ: string, v: unknown): string {
   if (v === null || v === "") return "vide";
   if (typeof v === "boolean") return v ? "oui" : "non";
+  if (champ === "adhesionCents") return formatUsd(Number(v));
+  if (champ === "situations") return (v as string[]).join(", ") || "vide";
+  if (champ === "exemptions" || champ === "sansCotisation") return (v as Periode[]).map((p) => `${nomLong(p.de).toLowerCase()}${p.a ? ` à ${nomLong(p.a).toLowerCase()}` : " sans date de fin"}`).join(", ") || "vide";
   if (champ === "role") return LIBELLES[v as Role] ?? String(v);
   return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDate(v) : String(v);
 }
 
 export const decrireAvant = (avant: Record<string, unknown> | undefined): string =>
   Object.entries(avant ?? {})
-    .map(([k, v]) => (CHAMPS[k] ?? k) + (typeof v === "object" && v !== null ? "" : `, ancienne valeur : ${valeur(k, v)}`))
+    .map(([k, v]) => (CHAMPS[k] ?? k) + (typeof v === "object" && v !== null && !LISTES_LISIBLES.includes(k) ? "" : `, ancienne valeur : ${valeur(k, v)}`))
     .join(" ; ");
 
 export function dernierNumero(numeros: string[], serie: string): string | null {

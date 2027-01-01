@@ -1,7 +1,12 @@
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { doc, setDoc, updateDoc, writeBatch } from "firebase/firestore";
+import { disableNetwork, doc, enableNetwork, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, test } from "vitest";
+import { ajouterMois, aujourdhui, moisDe } from "../../src/domaine/mois";
 import { accepte, en, ficheTest, ouvrir, refuse, semer } from "./outils";
+
+const mois = moisDe(aujourdhui());
+/** Le serveur laisse 15 jours à un changement saisi hors ligne en fin de mois. */
+const plancher = moisDe(aujourdhui(new Date(Date.now() - 15 * 86400_000)));
 
 let env: RulesTestEnvironment;
 beforeAll(async () => { env = await ouvrir(); });
@@ -11,7 +16,9 @@ beforeEach(() => semer(env, {
   "appareils/A": { uid: "secretaire", creeLe: 1 },
   "appareils/B": { uid: "comptable", creeLe: 1 },
   "appareils/C": { uid: "admin", creeLe: 1 },
-  "membres/m1": ficheTest({ numero: "A-000099", creePar: "admin" }),
+  "membres/m1": ficheTest({ numero: "A-000099", creePar: "admin", categories: [{ categorieId: "physique", depuis: "2026-01" }] }),
+  "categories/physique": { nom: "Physique", active: true, tarifs: [] },
+  "categories/simple": { nom: "Simple", active: true, tarifs: [] },
 }));
 
 function creer(uid: string, serie: string, o: object = {}, sansNumero = false) {
@@ -59,7 +66,7 @@ test("le super admin et le conseil notent aussi les cotisations reçues avant la
 
 test("le numéro et les montants repris ne se modifient pas par le secrétaire", async () => {
   const db = en(env, "secretaire");
-  await accepte(updateDoc(doc(db, "membres/m1"), { telephone: "1", statut: "suspendu", sansCotisation: [{ de: "2027-01", a: null }] }));
+  await accepte(updateDoc(doc(db, "membres/m1"), { telephone: "1", statut: "suspendu", sansCotisation: [{ de: mois, a: null }] }));
   await refuse(updateDoc(doc(db, "membres/m1"), { numero: "A-000100" }));
   await refuse(updateDoc(doc(db, "membres/m1"), { reprises: [{ type: "adhesion", cents: 500, date: "2026-07-03" }] }));
   await refuse(updateDoc(doc(db, "membres/m1"), { adhesionCents: 0 }));
@@ -67,11 +74,97 @@ test("le numéro et les montants repris ne se modifient pas par le secrétaire",
   await accepte(updateDoc(doc(en(env, "admin"), "membres/m1"), { adhesionCents: 100 }));
 });
 
-test("le Directeur exécutif exempte de cotisation et ne change rien d'autre", async () => {
-  const db = en(env, "directeur");
-  await accepte(updateDoc(doc(db, "membres/m1"), { sansCotisation: [{ de: "2027-01", a: "2027-03" }] }));
-  await refuse(updateDoc(doc(db, "membres/m1"), { sansCotisation: [], telephone: "2" }));
-  await refuse(updateDoc(doc(en(env, "comptable"), "membres/m1"), { sansCotisation: [] }));
+test("le Directeur exécutif seul accorde ou retire une exemption, et ne change rien d'autre", async () => {
+  const fiche = (uid: string) => doc(en(env, uid), "membres/m1");
+  const exemptions = [{ de: mois, a: ajouterMois(mois, 2) }];
+  for (const uid of ["admin", "ca", "secretaire", "comptable", "sg"]) {
+    await refuse(updateDoc(fiche(uid), { exemptions }));
+    await refuse(updateDoc(fiche(uid), { sansCotisation: exemptions }));
+  }
+  await refuse(updateDoc(fiche("directeur"), { sansCotisation: exemptions }));
+  await refuse(updateDoc(fiche("directeur"), { exemptions, telephone: "2" }));
+  await refuse(updateDoc(fiche("directeur"), { exemptions: "toujours" }));
+  await refuse(updateDoc(fiche("directeur"), { exemptions: [{ de: ajouterMois(plancher, -1), a: null }] }));
+  await refuse(updateDoc(fiche("directeur"), { exemptions: [{ de: ajouterMois(mois, 2), a: mois }] }));
+  await refuse(updateDoc(fiche("directeur"), { exemptions: [...exemptions, ...exemptions] }));
+  await accepte(updateDoc(fiche("directeur"), { exemptions }));
+  for (const uid of ["admin", "secretaire"]) await refuse(updateDoc(fiche(uid), { exemptions: [] }));
+  await accepte(updateDoc(fiche("directeur"), { exemptions: [] }));
+});
+
+test("une exemption retirée garde les mois déjà exemptés", async () => {
+  const ancienne = ajouterMois(mois, -4);
+  await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore() as never, "membres/m1"), { exemptions: [{ de: ancienne, a: null }] }));
+  const fiche = doc(en(env, "directeur"), "membres/m1");
+  await refuse(updateDoc(fiche, { exemptions: [] }));
+  await refuse(updateDoc(fiche, { exemptions: [{ de: ancienne, a: ajouterMois(plancher, -2) }] }));
+  await refuse(updateDoc(fiche, { exemptions: [{ de: ajouterMois(ancienne, -1), a: ajouterMois(mois, -1) }] }));
+  await accepte(updateDoc(fiche, { exemptions: [{ de: ancienne, a: ajouterMois(mois, -1) }] }));
+});
+
+test("une nouvelle fiche ne porte pas d'exemption", async () => {
+  await refuse(creer("secretaire", "A", { exemptions: [{ de: mois, a: null }] }));
+  await accepte(creer("secretaire", "A", { exemptions: [] }));
+});
+
+test("les mois sans cotisation suivent le statut, au plus tôt le mois en cours", async () => {
+  const fiche = doc(en(env, "secretaire"), "membres/m1");
+  const suspendre = (de: string) => updateDoc(fiche, { statut: "suspendu", sansCotisation: [{ de, a: null }] });
+  await refuse(updateDoc(fiche, { statut: "suspendu" }));
+  await refuse(updateDoc(fiche, { statut: "suspendu", sansCotisation: [{ de: mois, a: mois }] }));
+  await refuse(suspendre(ajouterMois(plancher, -1)));
+  await accepte(suspendre(plancher));
+  await accepte(updateDoc(fiche, { statut: "sorti" }));
+  await refuse(updateDoc(fiche, { sansCotisation: [] }));
+  await refuse(updateDoc(fiche, { statut: "actif" }));
+  await refuse(updateDoc(fiche, { statut: "actif", sansCotisation: [{ de: plancher, a: ajouterMois(plancher, -2) }] }));
+  await accepte(updateDoc(fiche, { statut: "actif", sansCotisation: [{ de: plancher, a: mois }] }));
+  await refuse(updateDoc(fiche, { statut: "suspendu", sansCotisation: [{ de: ajouterMois(mois, 1), a: null }] }));
+  await accepte(updateDoc(fiche, { statut: "suspendu", sansCotisation: [{ de: plancher, a: mois }, { de: ajouterMois(mois, 2), a: null }] }));
+  await accepte(updateDoc(fiche, { statut: "actif", sansCotisation: [{ de: plancher, a: mois }] }));
+});
+
+test("un changement de catégorie garde les mois passés", async () => {
+  const fiche = doc(en(env, "secretaire"), "membres/m1");
+  const depart = { categorieId: "physique", depuis: "2026-01" };
+  const simple = (depuis: string) => ({ categorieId: "simple", depuis });
+  await refuse(updateDoc(fiche, { categories: [simple("2026-01")] }));
+  await refuse(updateDoc(fiche, { categories: [simple(mois)] }));
+  await refuse(updateDoc(fiche, { categories: [depart, simple(ajouterMois(plancher, -1))] }));
+  await refuse(updateDoc(fiche, { categories: [depart, { categorieId: "inconnue", depuis: mois }] }));
+  await refuse(updateDoc(fiche, { categories: [depart, { ...simple(mois), cadeau: 1 }] }));
+  await refuse(updateDoc(fiche, { categories: [depart, simple(mois), simple(ajouterMois(mois, 1))] }));
+  await accepte(updateDoc(fiche, { categories: [depart, simple(mois)] }));
+  await accepte(updateDoc(fiche, { categories: [depart, simple(mois), { categorieId: "physique", depuis: ajouterMois(mois, 1) }] }));
+  await accepte(updateDoc(fiche, { categories: [depart, simple(ajouterMois(mois, 1))] }));
+  await accepte(updateDoc(fiche, { categories: [depart] }));
+  await refuse(updateDoc(doc(en(env, "directeur"), "membres/m1"), { categories: [depart, simple(mois)] }));
+});
+
+test("date, montant et premier mois dû d'une fiche existante : super admin et conseil seulement", async () => {
+  for (const change of [{ dateAdhesion: "2026-11-02" }, { adhesionCents: 100 }, { premierMoisDu: "2026-12" }]) {
+    for (const uid of ["secretaire", "comptable", "directeur", "sg", "lecteur"]) await refuse(updateDoc(doc(en(env, uid), "membres/m1"), change));
+    for (const uid of ["admin", "ca"]) await accepte(updateDoc(doc(en(env, uid), "membres/m1"), change));
+  }
+  await refuse(updateDoc(doc(en(env, "admin"), "membres/m1"), { dateAdhesion: "2099-01-01" }));
+  await refuse(updateDoc(doc(en(env, "admin"), "membres/m1"), { dateAdhesion: null }));
+});
+
+test("une mise à jour ordinaire du secrétaire passe, saisie en ligne ou hors ligne", async () => {
+  await accepte(creer("secretaire", "A", { ancien: true, adhesionCents: 300, dateAdhesion: "2024-05-02", reprises: [{ type: "adhesion", cents: 300, date: "2024-05-02" }] }));
+  const db = en(env, "secretaire");
+  const modifier = (id: string, telephone: string) => {
+    const b = writeBatch(db);
+    b.update(doc(db, "membres", id), { telephone, adresse: "Avenue de l'Exemple 3", situations: ["Commerçant"], dateNaissance: "1990-01-02", statut: "suspendu", sansCotisation: [{ de: mois, a: null }], categories: [{ categorieId: "physique", depuis: id === "m1" ? "2026-01" : "2027-01" }, { categorieId: "simple", depuis: ajouterMois(mois, 1) }] });
+    b.set(doc(db, "photos", id), { image: "data:image/webp;base64,AAAA" });
+    b.set(doc(db, "journal", `j-${id}`), { auteur: "secretaire", action: "fiche modifiée", objet: `membres/${id}`, date: serverTimestamp(), avant: { telephone: "" } });
+    return b.commit();
+  };
+  await accepte(modifier("m1", "1"));
+  await disableNetwork(db);
+  const envoi = modifier("n1", "2");
+  await enableNetwork(db);
+  await accepte(envoi);
 });
 
 test("les photos : image légère, écrite par qui modifie les fiches", async () => {
@@ -92,7 +185,9 @@ test("un ancien membre a adhéré avant la mise en service, quel que soit le rô
   await accepte(creer("secretaire", "A", ancien("2026-11-30")));
   const fiche = doc(en(env, "secretaire"), "membres/n1");
   await refuse(updateDoc(fiche, { dateAdhesion: "2026-12-01" }));
-  await accepte(updateDoc(fiche, { dateAdhesion: "2026-10-01" }));
+  await refuse(updateDoc(fiche, { dateAdhesion: "2026-10-01" }));
+  await refuse(updateDoc(doc(en(env, "admin"), "membres/n1"), { dateAdhesion: "2026-12-01" }));
+  await accepte(updateDoc(doc(en(env, "ca"), "membres/n1"), { dateAdhesion: "2026-10-01" }));
   await accepte(updateDoc(fiche, { telephone: "000" }));
   await refuse(updateDoc(doc(en(env, "admin"), "membres/m1"), { ancien: true, dateAdhesion: "2026-12-01" }));
 });
@@ -125,5 +220,5 @@ test("une fiche modifiée reste complète, et son type ne change pas", async () 
   // Le type décide de la protection d'un mineur sur la page publique.
   await refuse(updateDoc(doc(db, "membres/m1"), { type: "groupe" }));
   await refuse(updateDoc(doc(en(env, "admin"), "membres/m1"), { type: "groupe" }));
-  await accepte(updateDoc(doc(db, "membres/m1"), { nom: "CORRIGÉ", categories: [{ categorieId: "physique", depuis: "2027-01" }, { categorieId: "honneur", depuis: "2027-06" }] }));
+  await accepte(updateDoc(doc(db, "membres/m1"), { nom: "CORRIGÉ", categories: [{ categorieId: "physique", depuis: "2026-01" }, { categorieId: "simple", depuis: ajouterMois(mois, 5) }] }));
 });

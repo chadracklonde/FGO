@@ -42,7 +42,10 @@ export interface Membre {
   dateAdhesion: string | null;
   /** Vide : mois qui suit le solde de l'adhésion. */
   premierMoisDu: Mois | null;
+  /** Suspension ou sortie : suit le statut. */
   sansCotisation: Periode[];
+  /** Mois exemptés par le Directeur exécutif. */
+  exemptions?: Periode[];
   declarationLe: string | null;
   /** Repris de l'ancienne liste : son adhésion est considérée comme payée. */
   ancien: boolean;

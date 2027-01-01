@@ -11,6 +11,8 @@ test("le type d'une action vient de son objet et de son nom", () => {
 test("les anciennes valeurs se lisent en français, sans détailler les listes", () => {
   expect(decrireAvant({ telephone: "+243 000", nom: "", categories: [{ a: 1 }] })).toBe("téléphone, ancienne valeur : +243 000 ; nom, ancienne valeur : vide ; catégories");
   expect(decrireAvant({ dateNaissance: "2000-02-01", actif: true, role: "comptable" })).toBe("date de naissance, ancienne valeur : 01/02/2000 ; compte actif, ancienne valeur : oui ; rôle, ancienne valeur : Comptable");
+  expect(decrireAvant({ adhesionCents: 500, situations: ["Autre", "Orphelin"] })).toBe("montant d'adhésion, ancienne valeur : 5,00 $ ; situations, ancienne valeur : Autre, Orphelin");
+  expect(decrireAvant({ situations: [], exemptions: [{ de: "2027-01", a: null }] })).toBe("situations, ancienne valeur : vide ; exemption, ancienne valeur : janvier 2027 sans date de fin");
   expect(decrireAvant(undefined)).toBe("");
 });
 

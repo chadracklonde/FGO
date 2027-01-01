@@ -53,9 +53,9 @@ test("la carte d'un membre suspendu n'est pas valable", () => {
   expect(copiePublique(donnees({ membre: membre({ statut: "suspendu" }) })).active).toBe(false);
 });
 
-test("seuls l'historique et le reste changent à chaque versement", () => {
-  expect(partVivante(copiePublique(donnees()))).toEqual({ historique: [{ mois: "2027-01", etat: "partiel" }], resteCents: 200, resteAu: "2027-01-01" });
-  expect(partVivante(copiePublique(donnees({ membre: membre({ dateNaissance: null }) })))).toEqual({});
+test("l'historique, le reste et la catégorie du mois suivent à chaque versement", () => {
+  expect(partVivante(copiePublique(donnees()))).toEqual({ categorie: "Membre physique", historique: [{ mois: "2027-01", etat: "partiel" }], resteCents: 200, resteAu: "2027-01-01" });
+  expect(partVivante(copiePublique(donnees({ membre: membre({ dateNaissance: null }) })))).toEqual({ categorie: "Membre physique" });
 });
 
 test("la carte est proposée quand l'adhésion est soldée et qu'aucune n'est active", () => {

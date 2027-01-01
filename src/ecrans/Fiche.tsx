@@ -1,21 +1,21 @@
-import { useState, type HTMLInputTypeAttribute, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { usePhoto } from "../composants/photo";
 import { Coquille } from "../composants/Coquille";
 import { GrilleDesMois } from "../composants/GrilleDesMois";
 import { Lien } from "../composants/Route";
 import { carteAProposer, etatDeCarte } from "../domaine/carte";
-import { champsModifiables, controlerModification, detailDuReste, lignesDeVersements, modificationsDeLaFiche, type ChampModifiable, type SaisieModification } from "../domaine/fiche";
+import { detailDuReste, lignesDeVersements, type ChampModifiable } from "../domaine/fiche";
 import { nomComplet, numeroDeFiche, STATUTS, type Membre } from "../domaine/membre";
+import { aPartirDe, categoriePrevue, exemptionEnCours, LIBELLES_DES_CHAMPS, texteDExemption } from "../domaine/modification";
 import { ajouterMois, aujourdhui, finDuMois, formatDate, moisDe, nomLong } from "../domaine/mois";
 import { formatUsd } from "../domaine/montants";
 import { resteDu } from "../domaine/repartition";
-import { peutEditerFiches, peutEncaisser, peutPreparerCarte, peutVoirCartes } from "../domaine/roles";
+import { peutEditerFiches, peutEncaisser, peutExempter, peutPreparerCarte, peutVoirCartes } from "../domaine/roles";
 import { tarifDuMois } from "../domaine/tarifs";
 import { preparerCarte } from "../donnees/cartes";
 import { useMagasin } from "../donnees/magasin";
-import { lirePhoto, modifierMembre } from "../donnees/membres";
+import { lirePhoto } from "../donnees/membres";
 import { Carte, Silhouette } from "../impressions/Carte";
-import { ETATS_CIVILS, ETUDES, SEXES } from "./Adhesion";
 
 export function Fiche({ membreId }: { membreId: string | null }) {
   const d = useMagasin();
@@ -32,11 +32,8 @@ export function Fiche({ membreId }: { membreId: string | null }) {
   );
 }
 
-const IDENTITE: [ChampModifiable, string, HTMLInputTypeAttribute | string[]][] = [
-  ["nom", "Nom", "text"], ["prenom", "Prénom", "text"], ["postnom", "Post-nom", "text"], ["sexe", "Sexe", SEXES], ["lieuNaissance", "Lieu de naissance", "text"], ["dateNaissance", "Date de naissance", "date"],
-  ["etatCivil", "État civil", ETATS_CIVILS], ["profession", "Profession", "text"], ["etudes", "Études", ETUDES], ["province", "Province d'origine", "text"], ["nationalite", "Nationalité", "text"], ["qualite", "Qualité", "text"],
-];
-const COORDONNEES: typeof IDENTITE = [["adresse", "Adresse", "text"], ["telephone", "Téléphone", "tel"], ["email", "E-mail", "email"]];
+const IDENTITE: ChampModifiable[] = ["nom", "prenom", "postnom", "sexe", "lieuNaissance", "dateNaissance", "etatCivil", "profession", "etudes", "province", "nationalite", "qualite"];
+const COORDONNEES: ChampModifiable[] = ["adresse", "telephone", "email"];
 
 function Detail({ m }: { m: Membre }) {
   const d = useMagasin();
@@ -51,37 +48,13 @@ function Detail({ m }: { m: Membre }) {
   const reste = e.adhesion.resteCents + e.resteCents;
   const arriere = resteDu(e.mois, ajouterMois(`${annee}-01`, -1));
 
-  const [depart, setDepart] = useState<SaisieModification | null>(null);
-  const [f, setF] = useState<SaisieModification>(() => champsModifiables(m));
-  const [message, setMessage] = useState<{ cls: string; texte: string } | null>(null);
   const photo = usePhoto(m.id, d.enLigne).photo ?? null;
 
-  function editer() {
-    setMessage(null);
-    if (!depart) {
-      setF(champsModifiables(m));
-      return setDepart(champsModifiables(m));
-    }
-    const manque = controlerModification(f, m.type, jour);
-    if (manque.length) return setMessage({ cls: "bad", texte: `Pour enregistrer, complétez : ${manque.join(", ")}.` });
-    const change = modificationsDeLaFiche(depart, f);
-    setDepart(null);
-    if (!Object.keys(change).length) return;
-    modifierMembre(u.uid, m, change, carte?.code ?? null, d.association.publique.nom);
-    setMessage({ cls: "ok", texte: "Modification enregistrée. L'ancienne valeur reste dans le journal." });
-  }
-
-  const champ = (k: ChampModifiable, label: string, type: HTMLInputTypeAttribute | string[]) => {
-    const valeur = { value: f[k], onChange: (x: { target: { value: string } }) => { setF({ ...f, [k]: x.target.value }); setMessage(null); } };
-    return (
-      <label className="f" key={k}>{label}
-        {typeof type === "string" ? <input type={type} max={type === "date" ? jour : undefined} {...valeur} /> : <select {...valeur}><option value="">Choisir</option>{type.map((o) => <option key={o}>{o}</option>)}</select>}
-      </label>
-    );
-  };
+  const exemption = exemptionEnCours(m.exemptions, mois);
+  const prevue = categoriePrevue(m, mois);
   const lire = (k: ChampModifiable) => (k === "dateNaissance" ? m.dateNaissance && formatDate(m.dateNaissance) : m[k]);
-  const champs = (liste: typeof IDENTITE, classe: string): ReactNode =>
-    <div className={depart ? "g2" : classe}>{liste.map(([k, label, type]) => (depart ? champ(k, label, type) : <div className="dl" key={k}><span>{label}</span><span>{lire(k)}</span></div>))}</div>;
+  const champs = (liste: ChampModifiable[], classe: string): ReactNode =>
+    <div className={classe}>{liste.map((k) => <div className="dl" key={k}><span>{LIBELLES_DES_CHAMPS[k]}</span><span>{lire(k)}</span></div>)}</div>;
 
   return (
     <>
@@ -94,9 +67,11 @@ function Detail({ m }: { m: Membre }) {
                 <h2>{nomComplet(m)}</h2>
                 <span className="note num">Fiche {m.numero} / {m.annee}</span>
                 <span>{categorie && `${categorie.nom} · ${formatUsd(tarifDuMois(categorie.tarifs, mois).cotisationCents)} par mois`}</span>
-                <span className="row" style={{ gap: 6 }}><span className={`tag ${m.statut === "actif" ? "ok" : ""}`}>{STATUTS[m.statut]}</span>{m.situations.map((s) => <span className="tag" key={s}>{s}</span>)}</span>
+                <span className="row" style={{ gap: 6 }}><span className={`tag ${m.statut === "actif" ? "ok" : ""}`}>{STATUTS[m.statut]}</span>{exemption && <span className="tag">Exempté</span>}{m.situations.map((s) => <span className="tag" key={s}>{s}</span>)}</span>
               </div>
             </div>
+            {exemption && <p className="note">Exempté de cotisation {texteDExemption(exemption)}.</p>}
+            {prevue && <p className="note">{d.categories.find((c) => c.id === prevue.categorieId)?.nom} {aPartirDe(prevue.depuis)}.</p>}
             <div className={`al ${reste > 0 ? "warn" : "ok"}`}>
               <strong className="note" style={{ color: "inherit" }}>Reste à payer au {formatDate(finDuMois(mois))}</strong>
               <div className="big num">{formatUsd(reste)}</div>
@@ -104,11 +79,9 @@ function Detail({ m }: { m: Membre }) {
             </div>
             <div className="row">
               {peutEncaisser(u, jour) && <Lien a={`/encaisser?membre=${m.id}`} className="btn">Encaisser</Lien>}
-              {peutEditerFiches(u) && <button type="button" className="btn s" onClick={editer}>{depart ? "Enregistrer la modification" : "Modifier"}</button>}
-              {!depart && <Lien a={`/fiche-adhesion?membre=${m.id}`} className="btn s">Imprimer la fiche</Lien>}
-              {depart && <button type="button" className="chip" onClick={() => { setDepart(null); setMessage(null); }}>Abandonner</button>}
+              {(peutEditerFiches(u) || peutExempter(u)) && <Lien a={`/modifier-fiche?membre=${m.id}`} className="btn s">{peutExempter(u) ? "Exemption de cotisation" : "Modifier"}</Lien>}
+              <Lien a={`/fiche-adhesion?membre=${m.id}`} className="btn s">Imprimer la fiche</Lien>
             </div>
-            {message && <div className={`al ${message.cls}`} role={message.cls === "bad" ? "alert" : "status"}>{message.texte}</div>}
           </div>
           <div className="col identite">
             <div className="card"><h2>Identité</h2>{champs(IDENTITE, "deux-colonnes")}</div>
@@ -116,7 +89,7 @@ function Detail({ m }: { m: Membre }) {
             <div className="card">
               <h2>Adhésion et carte</h2>
               <div className="dl"><span>Adhésion</span><span className="num">{soldee ? `${formatUsd(e.adhesion.duCents)}, soldée${e.adhesion.dateSolde ? ` le ${formatDate(e.adhesion.dateSolde)}` : ""}` : `${formatUsd(e.adhesion.verseCents)} sur ${formatUsd(e.adhesion.duCents)}, reste ${formatUsd(e.adhesion.resteCents)}`}</span></div>
-              {depart ? champ("declarationLe", "Déclaration signée le", "date") : <div className="dl"><span>Déclaration signée</span><span className="num">{m.declarationLe ? formatDate(m.declarationLe) : "Non"}</span></div>}
+              <div className="dl"><span>Déclaration signée</span><span className="num">{m.declarationLe ? formatDate(m.declarationLe) : "Non"}</span></div>
               <div className="dl"><span>Carte de membre</span><span className="num">{carte ? `Préparée le ${formatDate(carte.delivreeLe)}, ${{ avalider: "à valider", aimprimer: "validée", imprimee: "imprimée" }[etatDeCarte(carte.code, d)]}` : soldee ? "Non préparée" : "Après le solde de l'adhésion"}</span></div>
               {carte && m.statut === "actif" && peutVoirCartes(u) && <Lien a={`/cartes?membre=${m.id}`} className="btn s">Voir la carte</Lien>}
               {m.statut === "actif" && peutPreparerCarte(u, jour) && carteAProposer(m.id, soldee, carte ? [carte] : []) && <Preparer m={m} />}

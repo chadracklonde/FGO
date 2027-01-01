@@ -8,7 +8,7 @@ import { Fiche } from "../../src/ecrans/Fiche";
 import { Membres } from "../../src/ecrans/Membres";
 import { afficher, membre } from "./outils";
 
-const faux = vi.hoisted(() => ({ lirePhoto: vi.fn(), modifierMembre: vi.fn(), preparerCarte: vi.fn() }));
+const faux = vi.hoisted(() => ({ lirePhoto: vi.fn(), preparerCarte: vi.fn() }));
 vi.mock("../../src/donnees/membres", () => faux);
 vi.mock("../../src/donnees/cartes", () => faux);
 beforeEach(() => { Object.values(faux).forEach((f) => f.mockReset()); faux.lirePhoto.mockResolvedValue(null); });
@@ -25,29 +25,17 @@ test("les actions de la fiche suivent le rôle", () => {
   for (const [role, encaisse, modifie, prepare] of [["ca_lecture", 0, 0, 0], ["comptable", 1, 0, 1], ["secretaire", 0, 1, 1], ["directeur", 0, 0, 1], ["superadmin", 1, 1, 1]] as const) {
     ouvrir(role);
     expect(within(screen.getByRole("main")).queryAllByRole("link", { name: "Encaisser" }).length, role).toBe(encaisse);
-    expect(!!bouton("Modifier"), role).toBe(!!modifie);
+    expect(screen.queryAllByRole("link", { name: "Modifier" }).length, role).toBe(modifie);
+    expect(screen.queryAllByRole("link", { name: "Exemption de cotisation" }).length, role).toBe(role === "directeur" ? 1 : 0);
     expect(!!bouton("Préparer la carte"), role).toBe(!!prepare);
     cleanup();
   }
 });
 
-test("la modification n'envoie que ce qui change, avec la carte active", async () => {
-  ouvrir("secretaire", { carteActive: () => carte });
-  await cliquer("Modifier");
-  await userEvent.clear(screen.getByLabelText("Date de naissance"));
-  await userEvent.type(screen.getByLabelText("Téléphone"), "000");
-  await cliquer("Enregistrer la modification");
-  expect(faux.modifierMembre.mock.calls[0]!.slice(2)).toEqual([{ telephone: "000", dateNaissance: null }, carte.code, true]);
-  expect(screen.getByText(/Modification enregistrée/)).toBeTruthy();
-});
-
-test("une modification incomplète est refusée", async () => {
-  ouvrir("secretaire");
-  await cliquer("Modifier");
-  await userEvent.clear(screen.getByLabelText("Nom"));
-  await cliquer("Enregistrer la modification");
-  expect(screen.getByRole("alert").textContent).toContain("le nom");
-  expect(faux.modifierMembre).not.toHaveBeenCalled();
+test("la fiche annonce l'exemption et le changement de catégorie prévu", () => {
+  ouvrir("comptable", { membres: [ancien({ exemptions: [{ de: mois, a: null }], categories: [{ categorieId: "physique", depuis: "2026-01" }, { categorieId: "simple", depuis: ajouterMois(mois, 1) }] })] });
+  expect(screen.getByText(/Exempté de cotisation à partir/)).toBeTruthy();
+  expect(screen.getByText(/^Membre simple à partir/)).toBeTruthy();
 });
 
 test("la carte se prépare plus tard, une fois l'adhésion soldée", async () => {

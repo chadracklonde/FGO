@@ -122,7 +122,8 @@ service cloud.firestore {
         && m.nom is string && m.nom.size() > 0 && m.nom.size() < 200
         && m.categories is list && m.categories.size() > 0
         && m.adhesionCents is int && m.adhesionCents >= 0
-        && m.sansCotisation is list && m.situations is list && m.reprises is list;
+        && m.sansCotisation is list && m.situations is list && m.reprises is list
+        && m.get('exemptions', []) is list;
     }
     function champsModifies() {
       return request.resource.data.diff(resource.data).affectedKeys();
@@ -143,10 +144,83 @@ service cloud.firestore {
             && m.reprises[0].cents == m.adhesionCents && m.reprises[0].date == m.dateAdhesion);
     }
 
+    // Un changement prend effet au plus tôt le mois en cours. L'application l'impose ; le serveur laisse 15 jours
+    // à une saisie faite hors ligne en fin de mois.
+    function texteDuMois(t) {
+      return string(t.year()) + (t.month() < 10 ? '-0' : '-') + string(t.month());
+    }
+    function limite() {
+      return request.time + duration.value(2, 'h') - duration.value(15, 'd');
+    }
+    function premierMoisPermis() {
+      return texteDuMois(limite());
+    }
+    function dernierMoisClos() {
+      return texteDuMois(limite() - duration.value(limite().day(), 'd'));
+    }
+    function moisValide(m) {
+      return m is string && m.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+    }
+
+    // Périodes sans cotisation (suspension, sortie, exemption) : la dernière seulement s'ajoute, se ferme ou s'annule.
+    function derniere(liste) {
+      return liste[liste.size() - 1];
+    }
+    function periodeAjoutee(avant, apres) {
+      return apres.size() == avant.size() + 1
+        && apres == avant.concat([derniere(apres)])
+        && derniere(apres).keys().hasOnly(['de', 'a'])
+        && moisValide(derniere(apres).de) && derniere(apres).de >= premierMoisPermis()
+        && (derniere(apres).a == null || moisValide(derniere(apres).a) && derniere(apres).a >= derniere(apres).de);
+    }
+    function periodeFermee(avant, apres) {
+      return avant.size() > 0
+        && (derniere(avant).de >= premierMoisPermis() && apres == avant.removeAll([derniere(avant)])
+          || apres.size() == avant.size()
+            && apres == avant.removeAll([derniere(avant)]).concat([{'de': derniere(avant).de, 'a': derniere(apres).a}])
+            && moisValide(derniere(apres).a) && derniere(apres).a >= dernierMoisClos() && derniere(apres).a >= derniere(avant).de
+            && (derniere(avant).a == null || derniere(avant).a >= derniere(apres).a));
+    }
+    function sansPeriodeOuverte(liste) {
+      return liste.size() == 0 || derniere(liste).a != null;
+    }
+
+    // Les mois sans cotisation ne changent qu'avec le statut : une exemption passe par le Directeur exécutif.
+    function statutCoherent() {
+      let avant = resource.data;
+      let apres = request.resource.data;
+      return avant.statut == apres.statut || avant.statut != 'actif' && apres.statut != 'actif'
+        ? apres.sansCotisation == avant.sansCotisation
+        : apres.statut == 'actif'
+          ? periodeFermee(avant.sansCotisation, apres.sansCotisation)
+            || apres.sansCotisation == avant.sansCotisation && sansPeriodeOuverte(avant.sansCotisation)
+          : periodeAjoutee(avant.sansCotisation, apres.sansCotisation) && derniere(apres.sansCotisation).a == null;
+    }
+    // Les catégories des mois passés restent. Un changement prévu se remplace ou s'annule.
+    function categoriesCoherentes(avant, apres) {
+      let n = apres.size() - 1;
+      return apres == avant
+        || n < avant.size() && n >= 0 && apres == avant[0:n + 1] && avant[n + 1].depuis >= premierMoisPermis()
+        || n <= avant.size()
+          && (n == 0 || apres[0:n] == avant[0:n] && avant[n - 1].depuis < apres[n].depuis)
+          && (n == avant.size() || avant[n].depuis >= premierMoisPermis())
+          && apres[n].keys().hasOnly(['categorieId', 'depuis'])
+          && moisValide(apres[n].depuis) && apres[n].depuis >= premierMoisPermis()
+          && exists(/databases/$(database)/documents/categories/$(apres[n].categorieId));
+    }
+    function exemptionCoherente() {
+      let avant = resource.data.get('exemptions', []);
+      let apres = request.resource.data.exemptions;
+      return periodeFermee(avant, apres)
+        || periodeAjoutee(avant, apres)
+          && (avant.size() == 0 || derniere(avant).a != null && derniere(avant).a < derniere(apres).de);
+    }
+
     match /membres/{id} {
       allow read: if actif();
       allow create: if editeFiches()
         && ficheValide(request.resource.data)
+        && request.resource.data.get('exemptions', []).size() == 0
         && request.resource.data.creePar == request.auth.uid
         && numeroNouveau('membre', request.resource.data.numero, id)
         // Les sommes reçues avant la mise en service engagent l'argent de la fondation.
@@ -160,10 +234,14 @@ service cloud.firestore {
         && (!champsModifies().hasAny(['ancien', 'dateAdhesion', 'reprises'])
           || request.resource.data.ancien == false && request.resource.data.reprises.size() == 0
           || avantMiseEnService(request.resource.data))
+        && (!champsModifies().hasAny(['dateAdhesion']) || datePassee(request.resource.data.dateAdhesion))
         && (editeFiches()
-            && request.resource.data.get('statut', 'actif') in ['actif', 'suspendu', 'sorti']
-            && (!champsModifies().hasAny(['reprises', 'ancien', 'adhesionCents']) || aRole(['superadmin', 'ca_ecriture']))
-          || aRole(['directeur']) && champsModifies().hasOnly(['sansCotisation']));
+            && !champsModifies().hasAny(['exemptions'])
+            && statutCoherent()
+            && categoriesCoherentes(resource.data.categories, request.resource.data.categories)
+            // Après la création, l'adhésion et le premier mois dû sont réservés au super admin et au conseil en modification.
+            && (!champsModifies().hasAny(['reprises', 'ancien', 'adhesionCents', 'dateAdhesion', 'premierMoisDu']) || aRole(['superadmin', 'ca_ecriture']))
+          || aRole(['directeur']) && champsModifies().hasOnly(['exemptions']) && exemptionCoherente());
     }
 
     function imageLegere(image) {

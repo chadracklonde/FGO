@@ -40,7 +40,7 @@ export function etatDuMembre(m: Membre, versements: Versement[], annules: Set<st
 
   const premierMois = !soldee ? null : (m.premierMoisDu ?? (dateSolde ? premierMoisApresAdhesion(dateSolde) : m.categories[0]!.depuis));
   const r = premierMois
-    ? repartirEnDetail({ premierMoisDu: premierMois, categories: m.categories, sansCotisation: m.sansCotisation }, tarifs, cotisations, moisCourant, 0)
+    ? repartirEnDetail({ premierMoisDu: premierMois, categories: m.categories, sansCotisation: [...m.sansCotisation, ...(m.exemptions ?? [])] }, tarifs, cotisations, moisCourant, 0)
     : { mois: [], nonAffecteCents: cotisations.reduce((t, a) => t + a.cents, 0) };
 
   return {

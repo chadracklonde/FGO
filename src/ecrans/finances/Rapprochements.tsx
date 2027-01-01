@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { VoirImage } from "../../composants/Image";
 import { controlerComptage, ecartDuComptage, soldeAttendu } from "../../domaine/cloture";
-import { deviseDuCompte, nomDuCompte, type CompteId } from "../../domaine/comptes";
+import { deviseDuCompte, estSpecial, nomDuCompte, type CompteId } from "../../domaine/comptes";
+import { soldes } from "../../domaine/livre";
 import { aujourdhui, finDuMois, formatDate } from "../../domaine/mois";
 import { formatMontant, lireMontant } from "../../domaine/montants";
 import { peutSaisirFinances } from "../../domaine/roles";
@@ -18,7 +19,9 @@ const FAITS = 12;
 
 function Contenu({ f }: { f: Finances }) {
   const { utilisateur: u } = useMagasin();
-  const comptes = comptesActifs(f);
+  const s = soldes(f.livre.lignes, f.comptes);
+  // Un compte spécial fermé reste ici tant que son solde n'est pas à zéro.
+  const comptes = [...comptesActifs(f), ...f.comptes.filter((c) => estSpecial(c.id) && (c.actif || s[c.id])).map((c) => c.id)];
   const [compte, setCompte] = useState<CompteId>(comptes[0] ?? "caisse_usd");
   const faits = [...f.comptages].sort((a, b) => b.date.localeCompare(a.date) || b.le - a.le).slice(0, FAITS);
   return (

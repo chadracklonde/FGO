@@ -127,6 +127,12 @@ export function recusAnnules(demandes: Pick<Annulation, "recuId">[], approbation
   return new Set(demandes.filter((d) => approuves.has(d.recuId)).map((d) => d.recuId));
 }
 
+/** Dernier taux saisi, avec le jour de son opération. */
+export function dernierTauxDate(operations: { taux: number; date: string; creeLe?: number | null }[]): { taux: number; date: string } | null {
+  const d = operations.reduce<(typeof operations)[number] | null>((m, v) => (!m || (v.creeLe ?? 0) >= (m.creeLe ?? 0) ? v : m), null);
+  return d && { taux: d.taux, date: d.date };
+}
+
 /** Taux du dernier versement enregistré, proposé à la saisie suivante. */
 export function dernierTaux(versements: { taux: number; creeLe?: number | null }[]): number | null {
   let dernier: { taux: number; creeLe?: number | null } | null = null;

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAction } from "../../composants/action";
-import { deviseDuCompte, nomDuCompte, type CompteDeTresorerie } from "../../domaine/comptes";
+import { deviseDuCompte, estSpecial, nomDuCompte, type CompteDeTresorerie } from "../../domaine/comptes";
 import { aujourdhui } from "../../domaine/mois";
 import { lireMontant } from "../../domaine/montants";
 import type { Rubrique, Sens } from "../../domaine/rubriques";
@@ -28,7 +28,7 @@ function Comptes({ f }: { f: Finances }) {
   return (
     <div className="col">
       <p className="note">Somme présente au début du jour choisi. Les opérations plus anciennes sont réputées comprises dans cette somme.</p>
-      <label className="f">Compte à régler<select value={choix} onChange={(e) => setChoix(e.target.value as typeof choix)}>{f.comptes.map((x) => <option key={x.id} value={x.id}>{nomDuCompte(x.id)}{x.actif ? "" : " (non utilisé)"}</option>)}</select></label>
+      <label className="f">Compte à régler<select value={choix} onChange={(e) => setChoix(e.target.value as typeof choix)}>{f.comptes.filter((x) => !estSpecial(x.id)).map((x) => <option key={x.id} value={x.id}>{nomDuCompte(x.id)}{x.actif ? "" : " (non utilisé)"}</option>)}</select></label>
       <Compte key={`${c.id}${c.ouvertLe}${c.ouverture}${c.actif}`} c={c} />
     </div>
   );

@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import { Liste } from "../../composants/Liste";
 import { telecharger } from "../../composants/partage";
 import { Lien } from "../../composants/Route";
-import { deviseDuCompte, nomDuCompte, type CompteId } from "../../domaine/comptes";
+import { VoirImage } from "../../composants/Image";
+import { deviseDuCompte, estSpecial, nomDuCompte, type CompteId } from "../../domaine/comptes";
 import { totaux, type LigneDuLivre } from "../../domaine/livre";
 import { aujourdhui, formatDate, moisDe, nomLong } from "../../domaine/mois";
 import { formatUsd, lireMontant } from "../../domaine/montants";
@@ -55,7 +56,12 @@ function Contenu({ f }: { f: Finances }) {
     if (e.donId) return peutVoirDons(u) ? <Lien a={`/dons/recu?don=${e.donId}`} className="chip" titre={`Voir le don : ${l.libelle}`}>Voir le don</Lien> : null;
     if (e.recuId) return <Lien a="/versements" className="chip">Voir les reçus</Lien>;
     if (e.depenseId) return <Lien a="/finances/approbations" className="chip">Voir la dépense</Lien>;
-    return <DemanderAnnulation f={f} cible="ecritures" id={l.id} resume={l.libelle} />;
+    return (
+      <>
+        {estSpecial(e.compte) && <VoirImage collection="pieces_recettes" id={e.id} texte="Voir la pièce" nom="Justificatif de la recette" />}
+        <DemanderAnnulation f={f} cible="ecritures" id={l.id} resume={l.libelle} />
+      </>
+    );
   };
 
   return (

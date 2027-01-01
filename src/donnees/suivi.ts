@@ -6,7 +6,8 @@ import type { AvisBudget, Budget, DecisionBudget, Transmission } from "../domain
 import type { Avis, DecisionDuCircuit, Delegation } from "../domaine/circuit";
 import type { Comptage } from "../domaine/cloture";
 import type { Validation } from "../domaine/carte";
-import { lireComptes, type CompteDeTresorerie } from "../domaine/comptes";
+import { lireComptes, nommerComptes, type CompteDeTresorerie } from "../domaine/comptes";
+import type { CompteSpecial, Virement } from "../domaine/comptes-speciaux";
 import type { Controle } from "../domaine/controle";
 import type { AvisDepense, DecisionDepense, Depense } from "../domaine/depenses";
 import type { Don, Donateur } from "../domaine/dons";
@@ -36,6 +37,10 @@ interface Finances {
   avis_depenses: AvisDepense[];
   decisions_depenses: DecisionDepense[];
   mouvements: Mouvement[];
+  comptes_speciaux: CompteSpecial[];
+  decisions_comptes: DecisionDuCircuit[];
+  virements: Virement[];
+  decisions_virements: DecisionDuCircuit[];
   demandes_finances: DemandeFinance[];
   decisions_finances: DecisionFinance[];
   etats_annuels: MarqueDesEtats[];
@@ -84,7 +89,7 @@ interface Inventaires {
 
 /** Champ qui reçoit l'identifiant du document. */
 export const SUIVI_FINANCES: Record<keyof Finances, string> = {
-  ecritures: "id", comptes: "id", rubriques: "id", exercices: "id", comptages: "id", budgets: "id", transmissions_budgets: "id", avis_budgets: "id", decisions_budgets: "id", depenses: "id", avis_depenses: "id", decisions_depenses: "id", mouvements: "id", demandes_finances: "id", decisions_finances: "id", etats_annuels: "id", controles: "id", delegations: "id", assistances: "id",
+  ecritures: "id", comptes: "id", rubriques: "id", exercices: "id", comptages: "id", budgets: "id", transmissions_budgets: "id", avis_budgets: "id", decisions_budgets: "id", depenses: "id", avis_depenses: "id", decisions_depenses: "id", mouvements: "id", comptes_speciaux: "id", decisions_comptes: "id", virements: "id", decisions_virements: "id", demandes_finances: "id", decisions_finances: "id", etats_annuels: "id", controles: "id", delegations: "id", assistances: "id",
 };
 export const SUIVI_AGENTS: Record<keyof Agents, string> = {
   agents: "id", remunerations: "id", conges: "id", agents_comptes: "id", avances: "id", paies: "id", avis_paies: "id", approbations_paies: "id", refus_paies: "id",
@@ -127,7 +132,8 @@ export function useFinances(actif: boolean) {
   return useMemo(() => {
     if (!d) return null;
     const ecritures = avecInstants(d.ecritures, versements);
-    const comptes = lireComptes(d.comptes);
+    nommerComptes(d.comptes_speciaux);
+    const comptes = lireComptes(d.comptes, d.comptes_speciaux.filter((c) => d.decisions_comptes.some((x) => x.id === c.id && x.approuve)).map((c) => ({ id: c.id, ferme: c.fermeLe !== null })));
     const annulees = datesDAnnulation(ecritures, approbations, d.decisions_finances);
     return { ...d, ecritures, comptes, annulees, livre: tenirLivre({ ecritures, mouvements: d.mouvements, exercices: d.exercices, annulees, comptes }) };
   }, [d, versements, approbations]);

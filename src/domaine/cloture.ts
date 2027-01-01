@@ -1,5 +1,5 @@
 import type { AppareilEnregistre } from "./administration";
-import { COMPTES, nomDuCompte, type CompteDeTresorerie, type CompteId } from "./comptes";
+import { COMPTES, estSpecial, nomDuCompte, type CompteDeTresorerie, type CompteId } from "./comptes";
 import { soldes, type Exercice, type LigneDuLivre } from "./livre";
 import type { Souche } from "./souches";
 
@@ -38,8 +38,10 @@ export const controlerComptage = (s: SaisieComptage, aujourdhui: string, solde: 
 /** Comptes utilisés dont le dernier rapprochement, fait à la fin de l'année ou après, manque ou ne tombe pas juste. */
 export function comptesARapprocher(d: { annee: number; lignes: LigneDuLivre[]; comptes: CompteDeTresorerie[]; comptages: Comptage[] }): CompteId[] {
   const fin = `${d.annee}-12-31`;
-  return COMPTES.filter((compte) => {
+  return [...new Set([...COMPTES, ...d.comptes.map((c) => c.id)])].filter((compte) => {
     const c = d.comptes.find((x) => x.id === compte);
+    // Un compte spécial fermé à zéro n'a plus de relevé.
+    if (c && !c.actif && estSpecial(compte) && soldes(d.lignes, d.comptes)[compte] === 0) return false;
     const utilisee = (c?.ouverture && c.ouvertLe && c.ouvertLe <= fin) || d.lignes.some((l) => l.compte === compte && l.date <= fin);
     if (!utilisee) return false;
     const dernier = d.comptages.filter((x) => x.compte === compte && x.date >= fin).sort((a, b) => a.date.localeCompare(b.date) || a.le - b.le).at(-1);

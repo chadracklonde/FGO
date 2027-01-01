@@ -167,12 +167,16 @@ test("paiement : proposé seulement après approbation, dans la devise approuvé
   afficher(<AApprouver />, "comptable");
   expect(screen.queryByRole("button", { name: "Payer" })).toBeNull();
   cleanup();
-  poser(finances({ depenses: [depense()], decisions_depenses: [{ id: "d1", approuve: true, motif: "", par: "u2", parNom: "Directeur Démo", le: 1 }] }));
+  poser(finances({ depenses: [depense()], decisions_depenses: [{ id: "d1", approuve: true, motif: "", par: "u2", parNom: "Directeur Démo", le: 1 }], comptes: [{ id: "caisse_cdf", ouverture: 126000, ouvertLe: "2026-01-01", taux: 2800 }] }));
   afficher(<AApprouver />, "comptable");
   await cliquer("Payer");
-  expect([...screen.getByLabelText<HTMLSelectElement>("Compte").options].map((o) => o.value)).toEqual(["caisse_cdf", "banque_cdf", "mobile_cdf"]);
+  expect([...screen.getByLabelText<HTMLSelectElement>("Compte de paiement").options].map((o) => o.value)).toEqual(["caisse_cdf", "banque_cdf", "mobile_cdf"]);
   await remplir(/^Taux/, "2800");
   await userEvent.click(screen.getByLabelText(/Je confirme ce taux/));
+  await userEvent.selectOptions(screen.getByLabelText("Compte de paiement"), "banque_cdf");
+  await cliquer("Enregistrer le paiement");
+  expect(screen.getByRole("alert").textContent).toBe("Solde insuffisant sur ce compte.");
+  await userEvent.selectOptions(screen.getByLabelText("Compte de paiement"), "caisse_cdf");
   await cliquer("Enregistrer le paiement");
   expect(faux.payerDepense.mock.calls[0]![2]).toEqual({ compte: "caisse_cdf", taux: 2800, tauxConfirme: true, date: jour });
 });

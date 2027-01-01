@@ -1,5 +1,5 @@
 import { COLLECTIONS_SAUVEGARDEES } from "./administration";
-import { nomDuCompte, type CompteId } from "./comptes";
+import { deviseDuCompte, nomDuCompte, type CompteId } from "./comptes";
 import { nomDuDonateur, numeroDeDon, type Don } from "./dons";
 import { numeroDeBien, type Bien } from "./inventaire";
 import { nomComplet, numeroDeFiche, type Membre } from "./membre";
@@ -21,8 +21,10 @@ const LIENS: Record<string, (id: string, d: Donnees) => Lien[]> = {
   versements: (id, d) => [...(d.codePublic ? memes(d.codePublic as string, "recus_publics") : []), { genre: "recus", id: (d.recuId as string) ?? id }],
   recus: (id) => [...lies("recuId", id, "versements", "ecritures"), ...memes(id, "carnets", "justificatifs", "annulations", "approbations", "refus_annulations", "verifications", "ecarts")],
   depenses: (id) => [...lies("depenseId", id, "pieces"), ...memes(id, "avis_depenses", "decisions_depenses", "ecritures", "demandes_finances", "decisions_finances", "achats", "biens"), ...controles(id)],
-  ecritures: (id) => [...memes(id, "demandes_finances", "decisions_finances"), ...controles(id)],
-  mouvements: (id) => [...memes(id, "demandes_finances", "decisions_finances"), ...controles(id)],
+  comptes_speciaux: (id, d) => [...memes(id, "decisions_comptes"), ...memes(d.cle as string, "noms_comptes"), ...lies("vers", id, "virements", "mouvements"), ...lies("compte", id, "ecritures", "comptages")],
+  virements: (id) => memes(id, "decisions_virements", "mouvements"),
+  ecritures: (id) => [...memes(id, "pieces_recettes", "demandes_finances", "decisions_finances"), ...controles(id)],
+  mouvements: (id) => [...memes(id, "virements", "demandes_finances", "decisions_finances"), ...controles(id)],
   comptages: (id) => [...memes(id, "copies_comptages"), ...controles(id)],
   agents: (id) => [...memes(id, "remunerations", "photos_agents", "contrats"), ...lies("agentId", id, "conges", "avances", "cartes_service", "agents_comptes")],
   avances: (id) => memes(id, "depenses"),
@@ -65,6 +67,8 @@ export const GENRES: Genre[] = [
   { nom: "Dépense, avec son paiement", collection: "depenses", titre: (d) => `${t(d.numero)} · ${t(d.libelle)} · ${somme(d)}` },
   { nom: "Autre écriture", collection: "ecritures", titre: (d) => `${jour(d.date)} · ${t(d.libelle)} · ${somme(d)}` },
   { nom: "Change ou virement", collection: "mouvements", titre: (d) => `${jour(d.date)} · ${t(d.libelle) || t(d.type)}` },
+  { nom: "Compte spécial, avec ses écritures et ses virements", collection: "comptes_speciaux", titre: (d) => t(d.nom) },
+  { nom: "Virement vers un compte spécial", collection: "virements", titre: (d) => `${formatMontant(d.montant as number, deviseDuCompte(d.de as CompteId))} · ${nomDuCompte(d.de as CompteId)}` },
   { nom: "Rapprochement", collection: "comptages", titre: (d) => `${jour(d.date)} · ${nomDuCompte(d.compte as CompteId)}` },
   { nom: "Agent, avec ses avances et ses cartes", collection: "agents", titre: (d) => `${t(d.matricule)} · ${t(d.nom)} ${t(d.postnom)} ${t(d.prenom)}` },
   { nom: "Liste de paie", collection: "paies", titre: (d) => `${t(d.mois)}, liste ${t(d.rang)}` },

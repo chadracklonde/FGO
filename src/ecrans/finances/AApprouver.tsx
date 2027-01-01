@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { NotesAssistance } from "../../composants/Assistance";
 import { ActionsDuCircuit, Equivalence, EtapesDuCircuit, SuiteDuCircuit, texteDesSeuils, useSeuils } from "../../composants/Circuit";
 import { auDessus } from "../../domaine/circuit";
-import { deviseDuCompte, nomDuCompte, type CompteId } from "../../domaine/comptes";
-import { controlerPaiement, decouvert, ETATS_DEPENSE, type Depense, type EtatDepense } from "../../domaine/depenses";
+import { deviseDuCompte, estSpecial, nomDuCompte, type CompteId } from "../../domaine/comptes";
+import { comptesDePaiement } from "../../domaine/comptes-speciaux";
+import { controlerPaiement, ETATS_DEPENSE, type Depense, type EtatDepense } from "../../domaine/depenses";
 import { nomDuDonateur, numeroDeDon, texteDuDon, type Don } from "../../domaine/dons";
-import { soldes } from "../../domaine/livre";
 import { aujourdhui, formatDate } from "../../domaine/mois";
 import { formatMontant } from "../../domaine/montants";
 import { etatDemande } from "../../domaine/operations";
@@ -18,7 +18,7 @@ import { reduireSouche } from "../../donnees/images";
 import { useMagasin } from "../../donnees/magasin";
 import { deciderAnnulationFinance } from "../../donnees/operations";
 import { useAgents } from "../../donnees/suivi";
-import { BoutonPhoto, CadreFinances, comptesActifs, DemanderAnnulation, depensesEtats, equivalent, nomDeRubrique, OptionsDeCompte, useTaux, type Finances } from "./commun";
+import { BoutonPhoto, CadreFinances, DemanderAnnulation, depensesEtats, equivalent, nomDeRubrique, OptionsDeCompte, SommeDisponible, useDisponible, useTaux, type Finances } from "./commun";
 
 export const AApprouver = () => <CadreFinances titre="Dépenses à approuver" chemin="/finances/approbations">{(f) => <Contenu f={f} />}</CadreFinances>;
 
@@ -44,6 +44,14 @@ function Contenu({ f }: { f: Finances }) {
   const demandes = f.demandes_finances.filter((x) => etatDemande(x, f.decisions_finances.find((y) => y.id === x.id)) === "demande");
   const { liste: dons } = useListe<Don>(peutVoirDons(u) && demandes.some((x) => x.cible === "dons") ? "dons" : null);
   const don = (x: { id: string; cible: string }) => (x.cible === "dons" ? dons?.find((y) => y.id === x.id) : undefined);
+  const argent = useDisponible(f);
+  // Annuler une entrée d'un compte spécial ne doit pas le rendre négatif : l'argent a pu être dépensé.
+  const manque = (x: { id: string; cible: string }) => {
+    const entree = x.cible === "mouvements" ? f.mouvements.find((m) => m.id === x.id) : undefined;
+    const recette = x.cible === "ecritures" ? f.ecritures.find((e) => e.id === x.id && e.type === "recette") : undefined;
+    const compte = entree?.vers ?? recette?.compte;
+    return !!compte && estSpecial(compte) && argent.disponible(compte) < (entree?.montantVers ?? recette!.montant);
+  };
   const detail = (d: Depense) => [nomDeRubrique(f, d.rubrique), d.devise === "USD" ? "dollars" : "francs", beneficiaire(d) && `payé à ${beneficiaire(d)}`].filter(Boolean).join(" · ");
   const objet = (id: string, cible: string) => {
     if (cible === "depenses") { const d = f.depenses.find((x) => x.id === id); return d && `${d.libelle}, ${formatMontant(d.montant, d.devise)}`; }
@@ -101,8 +109,9 @@ function Contenu({ f }: { f: Finances }) {
                 <h3>{objet(x.id, x.cible) ?? "Opération"}</h3>
                 <p>Motif : {x.motif}</p>
                 <p className="note">Demandée par {x.demandeeParNom}, le {formatDate(aujourdhui(new Date(x.le)))}.</p>
+                {manque(x) && <div className="al warn">Cet argent est déjà dépensé : le compte spécial passerait sous zéro. Annulez d'abord la dépense.</div>}
                 {/* Sans le don, son reçu public ne serait pas marqué annulé. */}
-                {(x.cible !== "dons" || don(x)) && peutApprouverAnnulation(u, x.demandeePar, x.pour) && (
+                {(x.cible !== "dons" || don(x)) && !manque(x) && peutApprouverAnnulation(u, x.demandeePar, x.pour) && (
                   <div className="row" style={{ gap: 8 }}>
                     <button type="button" className="btn" onClick={() => agir(u, (y) => peutApprouverAnnulation(y, x.demandeePar, x.pour), () => x.cible === "dons" ? deciderAnnulationFinance(u, x, true, don(x)!.codePublic) : deciderAnnulationFinance(u, x, true))}>Approuver l'annulation</button>
                     <button type="button" className="btn s" onClick={() => agir(u, (y) => peutApprouverAnnulation(y, x.demandeePar, x.pour), () => deciderAnnulationFinance(u, x, false))}>Refuser l'annulation</button>
@@ -172,30 +181,32 @@ function Piece({ d, nature, peutAjouter }: { d: Depense; nature: NatureDePiece; 
   );
 }
 
-function Paiement({ f, d }: { f: Finances; d: Depense }) {
+/** `direct` : formulaire déjà ouvert, avec son propre message à la fin. */
+export function Paiement({ f, d, direct = false, fini }: { f: Finances; d: Depense; direct?: boolean; fini?: () => void }) {
   const { utilisateur: u } = useMagasin();
   const jour = aujourdhui();
-  const comptes = comptesActifs(f, d.devise);
-  const [ouvert, setOuvert] = useState(false);
+  const comptes = comptesDePaiement(f.comptes, f.comptes_speciaux, d.devise, d.projetId);
+  const [ouvert, setOuvert] = useState(direct);
   const [compte, setCompte] = useState<CompteId>(comptes[0] ?? (d.devise === "USD" ? "caisse_usd" : "caisse_cdf"));
   const [date, setDate] = useState(jour);
   const [erreur, setErreur] = useState("");
   const t = useTaux(f);
-  const solde = soldes(f.livre.lignes, f.comptes)[compte];
+  const argent = useDisponible(f);
 
   function payer() {
     const s = { compte, taux: t.taux, tauxConfirme: t.confirme, date };
-    const motifs = controlerPaiement(s, d, "approuvee", jour);
+    const motifs = [...controlerPaiement(s, d, "approuvee", jour), ...(argent.disponible(compte) < d.montant ? ["Solde insuffisant sur ce compte."] : [])];
     if (motifs.length) return setErreur(motifs.join(" "));
     payerDepense(u, d, s);
+    fini?.();
   }
 
   if (!ouvert) return <button type="button" className="btn" onClick={() => setOuvert(true)}>Payer</button>;
   return (
     <div className="col" style={{ gap: 10 }}>
-      <label className="f">Compte<select value={compte} onChange={(e) => setCompte(e.target.value as CompteId)}><OptionsDeCompte comptes={comptes} /></select></label>
-      <span className="note num">Solde du compte : {formatMontant(solde, d.devise)}</span>
-      {decouvert(solde, d.montant) && <div className="al warn" role="status">Le montant dépasse le solde du compte.</div>}
+      <label className="f">Compte de paiement<select value={compte} onChange={(e) => { setCompte(e.target.value as CompteId); setErreur(""); }}><OptionsDeCompte comptes={comptes} disponible={argent.disponible} /></select></label>
+      <SommeDisponible d={argent} compte={compte} />
+      <span className="note">Seuls les comptes dans la devise de la dépense sont proposés. Un compte lié à un autre projet n'apparaît pas.</span>
       <label className="f">Date du paiement<input type="date" max={jour} value={date} onChange={(e) => setDate(e.target.value)} /></label>
       {t.champ}
       <span className="note num">Équivalent : {equivalent(d.montant, d.devise, t.taux)}</span>

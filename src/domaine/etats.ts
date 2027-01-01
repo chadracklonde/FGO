@@ -1,5 +1,5 @@
 import type { AuNomDe } from "./assistance";
-import { COMPTES, deviseDuCompte, nomDuCompte, type CompteDeTresorerie, type CompteId } from "./comptes";
+import { COMPTES, deviseDuCompte, estSpecial, nomDuCompte, type CompteDeTresorerie, type CompteId } from "./comptes";
 import { parRubrique, soldes, totaux, type Exercice, type LigneDuLivre, type Totaux } from "./livre";
 import { equivalentCents } from "./montants";
 import type { Sens } from "./rubriques";
@@ -47,7 +47,9 @@ export function etatAnnuel(d: {
   const fin = soldes(d.lignes, d.comptes, { annee: d.annee });
   const somme = (lignes: LigneDuLivre[]) => lignes.reduce((t, l) => t + l.montant, 0);
 
-  const tresorerie = COMPTES.map((compte): TresorerieDuCompte => {
+  // Un compte spécial sans argent ni mouvement dans l'année n'y figure pas.
+  const speciaux = d.comptes.map((c) => c.id).filter((c) => estSpecial(c) && (fin[c] !== 0 || annee.some((l) => l.compte === c)));
+  const tresorerie = [...COMPTES, ...speciaux].map((compte): TresorerieDuCompte => {
     const miennes = annee.filter((l) => l.compte === compte);
     return {
       compte,

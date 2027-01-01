@@ -19,7 +19,8 @@ import { useMagasin } from "../../donnees/magasin";
 import { envoyerPaie, nomDeListe, payerPaie } from "../../donnees/paie";
 import { useParametre } from "../../donnees/reglages";
 import { useFinances } from "../../donnees/suivi";
-import { comptesActifs, lireNombre, OptionsDeCompte, useTaux, type Finances } from "../finances/commun";
+import { comptesDePaiement } from "../../domaine/comptes-speciaux";
+import { lireNombre, OptionsDeCompte, useDisponible, useTaux, type Finances } from "../finances/commun";
 import { CadreAgents, type Agents } from "./commun";
 
 const DEVISES: Devise[] = ["USD", "CDF"];
@@ -232,15 +233,17 @@ function Paiement({ f, p }: { f: Finances; p: Paie }) {
   const { utilisateur: u } = useMagasin();
   const jour = aujourdhui();
   const [ouvert, setOuvert] = useState(false);
-  const [comptes, setComptes] = useState(Object.fromEntries(DEVISES.map((d) => [d, comptesActifs(f, d)[0] ?? compteDe("caisse", d)])) as Record<Devise, CompteId>);
+  const [comptes, setComptes] = useState(Object.fromEntries(DEVISES.map((d) => [d, comptesDePaiement(f.comptes, f.comptes_speciaux, d)[0] ?? compteDe("caisse", d)])) as Record<Devise, CompteId>);
   const [date, setDate] = useState(jour);
   const [erreur, setErreur] = useState("");
   const t = useTaux(f);
+  const { disponible } = useDisponible(f);
 
   function payer() {
     if (!date || date > jour) return setErreur("Vérifiez la date du paiement.");
     if (f.exercices.some((e) => e.annee === Number(date.slice(0, 4)))) return setErreur("Cette année est close.");
     if (!(t.taux > 0) || !t.confirme) return setErreur("Saisissez et confirmez le taux du jour.");
+    if (DEVISES.some((d) => p.totaux[d] > 0 && disponible(comptes[d]) < p.totaux[d])) return setErreur("Solde insuffisant sur ce compte.");
     payerPaie(u, p, { comptes, taux: t.taux, date });
   }
 
@@ -248,7 +251,7 @@ function Paiement({ f, p }: { f: Finances; p: Paie }) {
   return (
     <div className="col" style={{ gap: 10 }}>
       <div className="g2 large">
-        {DEVISES.filter((d) => p.totaux[d]).map((d) => <label className="f" key={d}>Compte en {d === "USD" ? "dollars" : "francs"}<select value={comptes[d]} onChange={(e) => setComptes({ ...comptes, [d]: e.target.value as CompteId })}><OptionsDeCompte comptes={comptesActifs(f, d)} /></select></label>)}
+        {DEVISES.filter((d) => p.totaux[d]).map((d) => <label className="f" key={d}>Compte en {d === "USD" ? "dollars" : "francs"}<select value={comptes[d]} onChange={(e) => setComptes({ ...comptes, [d]: e.target.value as CompteId })}><OptionsDeCompte comptes={comptesDePaiement(f.comptes, f.comptes_speciaux, d)} disponible={disponible} /></select></label>)}
         <label className="f">Date du paiement<input type="date" max={jour} value={date} onChange={(e) => { setDate(e.target.value); setErreur(""); }} /></label>
         {t.champ}
       </div>

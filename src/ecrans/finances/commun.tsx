@@ -1,7 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Coquille } from "../../composants/Coquille";
-import { deviseDuCompte, nomDuCompte, type CompteId } from "../../domaine/comptes";
+import { deviseDuCompte, estSpecial, nomDuCompte, type CompteId } from "../../domaine/comptes";
+import { sommesBloquees } from "../../domaine/comptes-speciaux";
 import { etatDepense } from "../../domaine/depenses";
+import { soldes } from "../../domaine/livre";
 import { ecartDeTaux, equivalentCents, formatCdf, formatMontant, formatUsd } from "../../domaine/montants";
 import { etatDemande, type Cible } from "../../domaine/operations";
 import { peutSaisirFinances, peutVoirFinances, type Utilisateur } from "../../domaine/roles";
@@ -62,9 +64,28 @@ export function useTaux(f: Pick<Finances, "ecritures">, libelle = "Taux du jour 
 
 export const equivalent = (montant: number | null, devise: Devise, taux: number): string => (montant && taux > 0 ? formatUsd(equivalentCents(montant, devise, taux)) : "—");
 
-export const comptesActifs = (f: Finances, devise?: Devise): CompteId[] => f.comptes.filter((c) => c.actif && (!devise || deviseDuCompte(c.id) === devise)).map((c) => c.id);
+/** Comptes généraux utilisés. Les comptes spéciaux ont leurs propres écrans pour recevoir de l'argent. */
+export const comptesActifs = (f: Finances, devise?: Devise): CompteId[] => f.comptes.filter((c) => c.actif && !estSpecial(c.id) && (!devise || deviseDuCompte(c.id) === devise)).map((c) => c.id);
 
-export const OptionsDeCompte = ({ comptes }: { comptes: CompteId[] }) => comptes.map((c) => <option key={c} value={c}>{nomDuCompte(c)}</option>);
+/** Ce qu'un compte peut encore payer : son solde, sans les virements qui attendent une décision. */
+export function useDisponible(f: Finances) {
+  return useMemo(() => {
+    const s = soldes(f.livre.lignes, f.comptes);
+    const bloquees = sommesBloquees(f.virements, f.decisions_virements);
+    const bloque = (c: CompteId) => bloquees.get(c) ?? 0;
+    return { soldes: s, bloquees, bloque, disponible: (c: CompteId) => (s[c] ?? 0) - bloque(c) };
+  }, [f]);
+}
+
+/** `disponible` : montre aussi la somme disponible. */
+export const OptionsDeCompte = ({ comptes, disponible }: { comptes: CompteId[]; disponible?: (c: CompteId) => number }) =>
+  comptes.map((c) => <option key={c} value={c}>{nomDuCompte(c)}{disponible && `, ${formatMontant(disponible(c), deviseDuCompte(c))}`}</option>);
+
+/** Somme disponible du compte choisi, et ce qui y est bloqué. */
+export function SommeDisponible({ d, compte }: { d: ReturnType<typeof useDisponible>; compte: CompteId }) {
+  const devise = deviseDuCompte(compte);
+  return <span className="note num">Solde du compte : {formatMontant(d.soldes[compte] ?? 0, devise)}{d.bloque(compte) > 0 && `, dont ${formatMontant(d.bloque(compte), devise)} bloqués par un virement en attente`}</span>;
+}
 
 export const sommeSignee = (montant: number, devise: Devise): string => `${montant < 0 ? "− " : "+ "}${formatMontant(Math.abs(montant), devise)}`;
 
@@ -77,6 +98,9 @@ export function DemanderAnnulation({ f, cible, id, resume }: { f: Finances; cibl
   const etat = etatDemande(demande, f.decisions_finances.find((x) => x.id === id));
   if (etat === "demande") return <span className="tag warn">Annulation demandée</span>;
   if (etat === "annule") return <span className="tag">Annulée</span>;
+  const m = f.mouvements.find((x) => x.id === id);
+  const comptes = [f.ecritures.find((x) => x.id === id)?.compte, m?.de, m?.vers];
+  if (f.comptes_speciaux.some((c) => c.fermeLe !== null && comptes.includes(c.id))) return <span className="tag">Compte fermé</span>;
 
   function envoyer() {
     if (!motif!.trim()) return setErreur("Écrivez le motif.");

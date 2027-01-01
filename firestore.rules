@@ -215,7 +215,7 @@ service cloud.firestore {
     match /assistances/{id} {
       function porteeExacte(objet, portee) {
         return portee == (objet.matches('^(membres|versements)/.*') ? 'membres'
-          : objet.matches('^(depenses|ecritures|mouvements|comptages|budgets|exercices|dons|donateurs)/.*') ? 'finances'
+          : objet.matches('^(depenses|ecritures|mouvements|comptages|budgets|exercices|dons|donateurs|comptes_speciaux|virements)/.*') ? 'finances'
           : objet.matches('^(agents|paies|conges|remunerations)/.*') ? 'agents'
           : objet.matches('^(biens|sorties|inventaires)/.*') ? 'inventaire'
           : objet.matches('^(projets|activites|demandes_financement|rapports)/.*') ? 'projets' : 'admin');
@@ -490,7 +490,7 @@ service cloud.firestore {
       // Opérations du module Finances. Elles ne se modifient ni ne se suppriment.
       allow create: if saisitFinances()
         && operationValable(request.resource.data)
-        && (autreRecette(request.resource.data) || recetteDUnDon(id, request.resource.data)
+        && (autreRecette(id, request.resource.data) || recetteDUnDon(id, request.resource.data)
           || !annuleeEnFinances(id) && ('paieId' in request.resource.data
             ? paieLaListe(id, request.resource.data)
             : paieLaDepense(id, request.resource.data)));
@@ -747,6 +747,14 @@ service cloud.firestore {
     function compteValide(id) {
       return id is string && id.matches('^(caisse|banque|mobile)_(usd|cdf)$');
     }
+    // Compte spécial : même forme, suivie d'un code.
+    function compteSpecial(id) {
+      return id is string && id.matches('^(caisse|banque|mobile)_(usd|cdf)_[A-Za-z0-9]{20}$');
+    }
+    function specialOuvert(id) {
+      return compteSpecial(id) && get(chemin('comptes_speciaux', id)).data.fermeLe == null
+        && get(chemin('decisions_comptes', id)).data.approuve == true;
+    }
     function anneeDe(date) {
       return int(date.split('-')[0]);
     }
@@ -785,7 +793,8 @@ service cloud.firestore {
     // Une année close le reste. Ce qui arrive ensuite compte dans l'année ouverte : rien n'est refusé pour cela.
     match /exercices/{annee} {
       function soldesEntiers(s) {
-        return s.keys().hasOnly(['caisse_usd', 'caisse_cdf', 'banque_usd', 'banque_cdf', 'mobile_usd', 'mobile_cdf'])
+        // Les comptes spéciaux suivent les six : les règles ne peuvent pas relire chacun d'eux.
+        return s.keys().hasAll(['caisse_usd', 'caisse_cdf', 'banque_usd', 'banque_cdf', 'mobile_usd', 'mobile_cdf']) && s.keys().size() <= 200
           && s.caisse_usd is int && s.caisse_cdf is int && s.banque_usd is int && s.banque_cdf is int && s.mobile_usd is int && s.mobile_cdf is int;
       }
       allow read: if voitFinances();
@@ -821,7 +830,8 @@ service cloud.firestore {
         // Écritures absentes du relevé de la banque ou de l'opérateur.
         && request.resource.data.get('nonPointees', []) is list && request.resource.data.get('nonPointees', []).size() <= 500
         && existsAfter(chemin('copies_comptages', id))
-        && compteValide(request.resource.data.compte)
+        && (compteValide(request.resource.data.compte)
+          || compteSpecial(request.resource.data.compte) && get(chemin('decisions_comptes', request.resource.data.compte)).data.approuve == true)
         && datePassee(request.resource.data.date)
         && request.resource.data.montant is int && request.resource.data.montant >= 0
         && request.resource.data.par == request.auth.uid
@@ -1056,7 +1066,7 @@ service cloud.firestore {
       return e.saisiPar == request.auth.uid
         && e.creeLe == request.time
         && datePassee(e.date) && e.annee == anneeDe(e.date)
-        && compteValide(e.compte) && e.compte.split('_')[1] == e.devise.lower()
+        && (compteValide(e.compte) || specialOuvert(e.compte)) && e.compte.split('_')[1] == e.devise.lower()
         && equivalentCoherent(e);
     }
     // Paiement d'une dépense approuvée. Même identifiant : il n'y en a qu'un.
@@ -1066,17 +1076,21 @@ service cloud.firestore {
         && e.type == 'depense' && e.depenseId == id
         && e.rubrique == d.rubrique && e.libelle == d.libelle && e.montant == d.montant && e.devise == d.devise
         && e.get('projetId', '') == d.get('projetId', '')
+        // Un compte lié à un projet ne paie que ce projet.
+        && (compteValide(e.compte) || get(chemin('comptes_speciaux', e.compte)).data.projetId in [null, e.get('projetId', '')])
         && !d.get('bon', false) && get(chemin('decisions_depenses', id)).data.approuve == true;
     }
     // --- Autres recettes, mouvements entre comptes et annulations
 
-    function autreRecette(e) {
+    function autreRecette(id, e) {
       return e.type == 'recette'
         && e.keys().hasOnly(['type', 'rubrique', 'avanceId', 'date', 'annee', 'montant', 'devise', 'taux', 'cents', 'compte', 'libelle', 'saisiPar', 'creeLe'])
         && texteCourt(e.libelle, 1)
         // Un don a son propre registre.
         && !(e.rubrique in ['adhesion', 'cotisation', 'don'])
         && rubriqueDe(e.rubrique, 'recette')
+        // Versée directement sur un compte spécial, elle a son justificatif.
+        && (compteValide(e.compte) || existsAfter(chemin('pieces_recettes', id)))
         && (!('avanceId' in e) || e.rubrique == 'remboursement_avance' && exists(chemin('avances', e.avanceId)));
     }
     function annuleeEnFinances(id) {
@@ -1106,6 +1120,88 @@ service cloud.firestore {
         && request.resource.data.taux is number && request.resource.data.taux > 0
         && texteCourt(request.resource.data.libelle, 0)
         && sommesCoherentes(request.resource.data);
+      // Vers un compte spécial : l'argent part avec l'approbation du virement, le jour même.
+      allow create: if virementExecute(id, request.resource.data);
+      function virementExecute(id, m) {
+        let v = get(chemin('virements', id)).data;
+        let d = getAfter(chemin('decisions_virements', id)).data;
+        return d.approuve == true && d.par == request.auth.uid && d.le == request.time
+          && m.keys().hasOnly(['type', 'de', 'vers', 'montantDe', 'montantVers', 'taux', 'date', 'annee', 'libelle', 'saisiPar', 'creeLe'])
+          && m.type == 'virement' && m.de == v.de && m.vers == v.vers && m.montantDe == v.montant && m.montantVers == v.montant && m.taux == v.taux
+          && m.libelle == 'Alimentation du compte spécial' && m.saisiPar == v.par && m.creeLe == request.time
+          && datePassee(m.date) && m.annee == anneeDe(m.date);
+      }
+    }
+
+    // --- Comptes spéciaux. Le comptable demande l'ouverture ; aucune écriture avant l'approbation du Directeur exécutif.
+
+    function compteDemande(id) {
+      return get(chemin('comptes_speciaux', id)).data;
+    }
+    match /comptes_speciaux/{id} {
+      // Le nom simplifié réserve le nom : deux comptes ne le partagent pas, même saisis sur deux appareils.
+      function nomReserve(c) {
+        return texteCourt(c.nom, 1) && c.nom == c.nom.trim() && c.nom.size() <= 80
+          && c.cle == c.nom.lower().replace('[^a-z0-9]+', '-')
+          && !(c.cle in ['caisse-dollars', 'caisse-francs', 'banque-dollars', 'banque-francs', 'monnaie-mobile-dollars', 'monnaie-mobile-francs'])
+          && getAfter(chemin('noms_comptes', c.cle)).data.compte == id;
+      }
+      allow read: if voitFinances();
+      allow create: if saisitFinances() && compteSpecial(id)
+        && request.resource.data.keys().hasOnly(['nom', 'cle', 'projetId', 'fermeLe', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && agitAvecNom(request.resource.data, ['comptable'], request.resource.data.parNom)
+        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
+        && request.resource.data.fermeLe == null
+        && (request.resource.data.projetId == null || exists(chemin('projets', request.resource.data.projetId)))
+        && nomReserve(request.resource.data);
+      // Il se renomme à tout moment. Ouvert, il se ferme une fois ; l'application vérifie que son solde est à zéro.
+      allow update: if saisitFinances()
+        && (champsModifies().hasOnly(['nom', 'cle']) && nomReserve(request.resource.data)
+          || champsModifies().hasOnly(['fermeLe']) && specialOuvert(id) && request.resource.data.fermeLe == request.time);
+    }
+    match /noms_comptes/{cle} {
+      allow read: if voitFinances();
+      // Un nom redevient libre quand son compte est renommé, rejeté ou supprimé.
+      allow create, update: if saisitFinances()
+        && request.resource.data.keys().hasOnly(['compte'])
+        && getAfter(chemin('comptes_speciaux', request.resource.data.compte)).data.cle == cle
+        && (resource == null || resource.data.compte == request.resource.data.compte
+          || !exists(chemin('comptes_speciaux', resource.data.compte))
+          || compteDemande(resource.data.compte).cle != cle
+          || get(chemin('decisions_comptes', resource.data.compte)).data.approuve == false);
+    }
+    match /decisions_comptes/{id} {
+      allow read: if voitFinances();
+      allow create: if decisionValable(request.resource.data, compteDemande(id), compteDemande(id).par, false, chemin('avis_comptes', id), 0);
+    }
+    // Virement d'un compte général vers un compte spécial de même devise.
+    match /virements/{id} {
+      allow read: if voitFinances();
+      allow create: if saisitFinances()
+        && request.resource.data.keys().hasOnly(['de', 'vers', 'montant', 'taux', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && agitAvecNom(request.resource.data, ['comptable'], request.resource.data.parNom)
+        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
+        && compteValide(request.resource.data.de) && specialOuvert(request.resource.data.vers)
+        && request.resource.data.de.split('_')[1] == request.resource.data.vers.split('_')[1]
+        && request.resource.data.montant is int && request.resource.data.montant > 0
+        && request.resource.data.taux is number && request.resource.data.taux > 0;
+    }
+    match /decisions_virements/{id} {
+      function demande() {
+        return get(chemin('virements', id)).data;
+      }
+      allow read: if voitFinances();
+      allow create: if decisionValable(request.resource.data, demande(), demande().par, false, chemin('avis_virements', id), 0)
+        && (request.resource.data.approuve == false
+          || specialOuvert(demande().vers) && getAfter(chemin('mouvements', id)).data.creeLe == request.time);
+    }
+    // Justificatif d'une recette versée directement sur un compte spécial.
+    match /pieces_recettes/{id} {
+      allow read: if voitFinances();
+      allow create: if saisitFinances() && request.resource.data.keys().hasOnly(['image', 'par', 'le'])
+        && imageLegere(request.resource.data.image)
+        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
+        && getAfter(chemin('ecritures', id)).data.saisiPar == request.auth.uid && getAfter(chemin('ecritures', id)).data.creeLe == request.time;
     }
 
     // Même principe que pour un reçu : une demande porte un rang et se refait après un refus.
@@ -1287,6 +1383,7 @@ service cloud.firestore {
       let p = paie(e.paieId);
       return e.keys().hasOnly(['type', 'rubrique', 'paieId', 'date', 'annee', 'montant', 'devise', 'taux', 'cents', 'compte', 'libelle', 'saisiPar', 'creeLe'])
         && e.type == 'depense' && e.rubrique == 'remuneration'
+        && (compteValide(e.compte) || get(chemin('comptes_speciaux', e.compte)).data.projetId == null)
         && id == 'paie_' + e.paieId + '_' + e.devise.lower()
         && e.montant == p.totaux[e.devise]
         && e.libelle.matches('^Rémunérations, [a-zéû]+ [0-9]{4}$')
@@ -1718,7 +1815,7 @@ service cloud.firestore {
       let d = getAfter(chemin('dons', id)).data;
       return e.get('donId', '') == id && e.type == 'recette' && e.rubrique == 'don'
         && e.keys().hasOnly(['type', 'rubrique', 'donId', 'date', 'annee', 'montant', 'devise', 'taux', 'cents', 'compte', 'libelle', 'saisiPar', 'creeLe'])
-        && d.creeLe == request.time && d.nature == 'argent'
+        && compteValide(e.compte) && d.creeLe == request.time && d.nature == 'argent'
         && d.montant == e.montant && d.devise == e.devise && d.taux == e.taux && d.cents == e.cents && d.date == e.date && d.compte == e.compte
         && e.libelle == 'Don DON-' + d.numero + '/' + d.date.split('-')[0];
     }

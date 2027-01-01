@@ -131,9 +131,9 @@ export function tenirLivre(d: {
 /** Solde de chaque compte, à la fin d'une année ou d'un jour si l'un des deux est donné. */
 export function soldes(lignes: LigneDuLivre[], comptes: CompteDeTresorerie[], jusqua: { annee?: number; date?: string } = {}): Record<CompteId, number> {
   const retenue = (annee: number, date: string) => (jusqua.annee === undefined || annee <= jusqua.annee) && (jusqua.date === undefined || date <= jusqua.date);
-  const s = Object.fromEntries(COMPTES.map((c) => [c, 0])) as Record<CompteId, number>;
+  const s = Object.fromEntries([...COMPTES, ...comptes.map((c) => c.id)].map((c) => [c, 0])) as Record<CompteId, number>;
   for (const c of comptes) if (!c.ouvertLe || retenue(anneeDe(c.ouvertLe), c.ouvertLe)) s[c.id] += c.ouverture;
-  for (const l of lignes) if (retenue(l.annee, l.date)) s[l.compte] += l.montant;
+  for (const l of lignes) if (retenue(l.annee, l.date)) s[l.compte] = (s[l.compte] ?? 0) + l.montant;
   return s;
 }
 

@@ -4,7 +4,6 @@ import { Lien } from "../../composants/Route";
 import type { AppareilEnregistre } from "../../domaine/administration";
 import { appareilsNonSynchronises, comptesARapprocher, obstaclesALaCloture, souchesARegler } from "../../domaine/cloture";
 import { deviseDuCompte, nomDuCompte, type CompteId } from "../../domaine/comptes";
-import { decouvert } from "../../domaine/depenses";
 import { soldes } from "../../domaine/livre";
 import { aujourdhui, formatDate } from "../../domaine/mois";
 import { equivalentCents, formatCdf, formatMontant, lireMontant } from "../../domaine/montants";
@@ -16,7 +15,7 @@ import { useListe } from "../../donnees/administration";
 import { cloturer } from "../../donnees/finances";
 import { useMagasin } from "../../donnees/magasin";
 import { enregistrerMouvement } from "../../donnees/operations";
-import { CadreFinances, comptesActifs, DemanderAnnulation, depensesEtats, lireNombre, OptionsDeCompte, type Finances } from "./commun";
+import { CadreFinances, comptesActifs, DemanderAnnulation, depensesEtats, lireNombre, OptionsDeCompte, SommeDisponible, useDisponible, type Finances } from "./commun";
 import { Reglages } from "./Reglages";
 
 export const Caisses = () => <CadreFinances titre="Caisses et change" chemin="/finances/caisses">{(f) => <Contenu f={f} />}</CadreFinances>;
@@ -26,12 +25,13 @@ function Contenu({ f }: { f: Finances }) {
   const s = soldes(f.livre.lignes, f.comptes);
   return (
     <>
+      <div className="row"><Lien className="btn s" a="/finances/comptes">Comptes spéciaux et situation générale</Lien></div>
       <div className="kpi">
         {f.comptes.filter((c) => c.actif || s[c.id]).map((c) => <div key={c.id}><span className="note">{nomDuCompte(c.id)}</span><div className="big num">{formatMontant(s[c.id], deviseDuCompte(c.id))}</div></div>)}
       </div>
       <div className="cote">
         <div className="col">
-          <Change f={f} soldesDuJour={s} />
+          <Change f={f} />
           <div className="card"><h2>Rapprochements</h2><p>Chaque mois, comptez les caisses et pointez les relevés de banque et de monnaie mobile.</p><Lien className="btn s" a="/finances/rapprochements">Ouvrir les rapprochements</Lien></div>
         </div>
         <div className="col">
@@ -43,7 +43,8 @@ function Contenu({ f }: { f: Finances }) {
   );
 }
 
-function Change({ f, soldesDuJour }: { f: Finances; soldesDuJour: Record<CompteId, number> }) {
+function Change({ f }: { f: Finances }) {
+  const argent = useDisponible(f);
   const { utilisateur: u, versements } = useMagasin();
   const jour = aujourdhui();
   const comptes = comptesActifs(f);
@@ -61,7 +62,7 @@ function Change({ f, soldesDuJour }: { f: Finances; soldesDuJour: Record<CompteI
 
   function enregistrer() {
     const s = { de, vers, montantDe: sorti, montantVers: entre, taux, date, libelle: "" };
-    const motifs = controlerMouvement(s, jour);
+    const motifs = [...controlerMouvement(s, jour), ...(sorti && argent.disponible(de) < sorti ? [`Solde insuffisant : ${nomDuCompte(de).toLowerCase()}.`] : [])];
     if (motifs.length) return setAvis({ cls: "bad", texte: motifs.join(" ") });
     enregistrerMouvement(u, { ...s, montantDe: sorti!, montantVers: entre! });
     setTexte("");
@@ -83,7 +84,7 @@ function Change({ f, soldesDuJour }: { f: Finances; soldesDuJour: Record<CompteI
             <label className="f">Date<input type="date" max={jour} value={date} onChange={(e) => changer(setDate)(e.target.value)} /></label>
           </div>
           <p className="num">Montant entré : <b>{entre ? formatMontant(entre, deviseDuCompte(vers)) : "—"}</b></p>
-          {sorti !== null && decouvert(soldesDuJour[de], sorti) && <div className="al warn" role="status">Le montant dépasse le solde : {nomDuCompte(de).toLowerCase()}.</div>}
+          <SommeDisponible d={argent} compte={de} />
           {avis && <div className={`al ${avis.cls}`} role={avis.cls === "bad" ? "alert" : "status"}>{avis.texte}</div>}
           <button type="button" className="btn" onClick={enregistrer}>{change ? "Enregistrer le change" : "Enregistrer le virement"}</button>
         </>

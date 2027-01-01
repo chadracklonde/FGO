@@ -36,6 +36,7 @@ const GROUPES: { nom: string; onglets: [chemin: string, texte: string, ouvert?: 
       ["/finances/depense", "Dépense", peutSaisirFinances],
       ["/finances/approbations", "À approuver", peutVoirFinances],
       ["/finances/caisses", "Caisses", peutVoirFinances],
+      ["/finances/comptes", "Comptes", peutVoirFinances],
       ["/finances/rapprochements", "Rapprochements", peutVoirFinances],
       ["/finances/budget", "Budget", peutVoirFinances],
       ["/finances/etats", "États annuels", peutVoirFinances],

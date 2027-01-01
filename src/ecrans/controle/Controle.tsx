@@ -3,7 +3,7 @@ import { useSeuils } from "../../composants/Circuit";
 import { VoirImage } from "../../composants/Image";
 import { Lien } from "../../composants/Route";
 import { tauxEcarte, titreDuCircuit } from "../../domaine/circuit";
-import { deviseDuCompte, nomDuCompte } from "../../domaine/comptes";
+import { deviseDuCompte, estSpecial, nomDuCompte } from "../../domaine/comptes";
 import { controlerObservation, etatDuControle, ETATS_DU_CONTROLE, fractionnements, recettesParJour, type CibleDeControle, type EtatDuControle } from "../../domaine/controle";
 import { ETATS_DEPENSE, type Depense } from "../../domaine/depenses";
 import { formatDate, nomLong } from "../../domaine/mois";
@@ -64,7 +64,7 @@ function useOperations(f: Finances): Operation[] {
       const e = liste[0]!;
       return {
         cle: `recettes/${cle}`, nature: "recettes", nom: recus ? `Cotisations et adhésions, ${recus} reçu${recus > 1 ? "s" : ""}` : e.libelle, somme: formatMontant(liste.reduce((t, x) => t + x.montant, 0), e.devise), date: e.date,
-        detail: [formatDate(e.date), nomDuCompte(e.compte), !recus && nomDeRubrique(f, e.rubrique)].filter(Boolean).join(" · "), cibles: liste.map((x) => ({ cible: "ecritures", objet: x.id })), ...(recus ? { piece: <Lien a="/souches" className="chip">Voir les souches</Lien> } : {}),
+        detail: [formatDate(e.date), nomDuCompte(e.compte), !recus && nomDeRubrique(f, e.rubrique)].filter(Boolean).join(" · "), cibles: liste.map((x) => ({ cible: "ecritures", objet: x.id })), ...(recus ? { piece: <Lien a="/souches" className="chip">Voir les souches</Lien> } : estSpecial(e.compte) ? { piece: <VoirImage collection="pieces_recettes" id={e.id} texte="Voir la pièce" nom="Justificatif de la recette" /> } : {}),
       };
     }),
     ...f.comptages.map((c): Operation => ({

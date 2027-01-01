@@ -40,6 +40,10 @@ export interface DemandeEnCircuit {
   concerne?: (x: Utilisateur) => boolean;
   /** Dernière vérification avant d'approuver. */
   verifier?: () => string[];
+  /** Le Directeur exécutif décide seul : rien ne se transmet au Président. */
+  seul?: boolean;
+  /** Texte des boutons quand l'écran montre plusieurs sortes de demandes. */
+  verbes?: [approuver: string, rejeter: string];
 }
 
 /** Avis et décision déjà rendus. */
@@ -63,12 +67,13 @@ export function ActionsDuCircuit(d: DemandeEnCircuit) {
   const [transmettre, setTransmettre] = useState(false);
   const jour = aujourdhui();
   const permise = (x: Utilisateur): ActionPermise | null => {
-    const a = actionPermise(x, { ...d, jour });
+    const droit = actionPermise(x, { ...d, jour });
+    const a = droit && d.seul ? { ...droit, peutTransmettre: false } : droit;
     if (!a || !d.concerne?.(x)) return a;
     return a.peutTransmettre ? { ...a, action: "avis", peutTransmettre: false } : a.action === "avis" ? a : null;
   };
   const secours = u.role === "superadmin";
-  const a = (secours ? (enCours && permise(enCours.pour)) ?? { action: !d.avis && d.haut ? ("avis" as const) : ("decision" as const), qualite: "directeur" as const, peutTransmettre: !d.avis && !d.haut } : permise(u));
+  const a = (secours ? (enCours && permise(enCours.pour)) ?? { action: !d.avis && d.haut ? ("avis" as const) : ("decision" as const), qualite: "directeur" as const, peutTransmettre: !d.avis && !d.haut && !d.seul } : permise(u));
   if (d.decision) return null;
   if (!secours && d.auteurs.includes(u.uid)) return <div className="al warn">Vous avez saisi cette demande : une autre personne l'approuve.</div>;
   if (secours && d.concerne?.(u)) return <div className="al warn">Cette demande vous concerne : une autre personne l'approuve.</div>;
@@ -99,8 +104,8 @@ export function ActionsDuCircuit(d: DemandeEnCircuit) {
       <label className="f">{avis ? "Commentaire, obligatoire si l'avis est défavorable" : "Motif, obligatoire pour un rejet"}<input maxLength={300} value={texte} onChange={(e) => { setTexte(e.target.value); setErreur(""); }} /></label>
       {erreur && <div className="al bad" role="alert">{erreur}</div>}
       <div className="row" style={{ gap: 8 }}>
-        <button type="button" className="btn" onClick={() => faire(avis ? "avis_favorable" : "approuver")}>{avis ? "Avis favorable" : "Approuver"}</button>
-        <button type="button" className="btn s" onClick={() => faire(avis ? "avis_defavorable" : "rejeter")}>{avis ? "Avis défavorable" : "Rejeter"}</button>
+        <button type="button" className="btn" onClick={() => faire(avis ? "avis_favorable" : "approuver")}>{avis ? "Avis favorable" : d.verbes?.[0] ?? "Approuver"}</button>
+        <button type="button" className="btn s" onClick={() => faire(avis ? "avis_defavorable" : "rejeter")}>{avis ? "Avis défavorable" : d.verbes?.[1] ?? "Rejeter"}</button>
       </div>
       {a.peutTransmettre && <button type="button" className="chip" style={{ alignSelf: "flex-start" }} onClick={() => setTransmettre(!transmettre)}>{transmettre ? "Décider moi-même" : "Transmettre plutôt au Président"}</button>}
     </div>

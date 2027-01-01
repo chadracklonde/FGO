@@ -83,6 +83,13 @@ test("une sortie de bien prévient la direction, puis le Président après l'avi
   expect(destinataires()).toEqual(["president@exemple.org"]);
 });
 
+test.each([["compte_special", "comptes_speciaux/banque_usd_x1"], ["virement", "virements/v1"]])("%s : prévient la direction, sans nom ni montant", (type, chemin) => {
+  base[chemin] = { nom: "Secret", montant: 12345 };
+  expect(signal("comptable", type, chemin.split("/")[1]!)).toEqual({ etat: "envoye" });
+  expect(destinataires()).toEqual(["directeur@exemple.org", "secretaire_general@exemple.org"]);
+  expect(JSON.stringify(courriels)).not.toMatch(/Secret|12345/);
+});
+
 test("jeton refusé, compte inactif, objet absent ou demande mal formée : aucun envoi", () => {
   expect(signal("comptable", "depense", "absente")).toEqual({ etat: "introuvable" });
   expect(signal("comptable", "depense", "../utilisateurs/ca")).toEqual({ etat: "invalide" });

@@ -3,6 +3,8 @@ import { telecharger } from "../../composants/partage";
 import { texteDesSeuils, useSeuils } from "../../composants/Circuit";
 import { Lien } from "../../composants/Route";
 import type { Avis, DecisionDuCircuit, Delegation } from "../../domaine/circuit";
+import { nommerComptes } from "../../domaine/comptes";
+import type { CompteSpecial } from "../../domaine/comptes-speciaux";
 import type { Controle } from "../../domaine/controle";
 import type { Depense } from "../../domaine/depenses";
 import { depensesDuProjet, nomDePeriode, tableurDesDepenses } from "../../domaine/depenses-projet";
@@ -12,7 +14,7 @@ import { formatMontant, formatUsd, lireMontant } from "../../domaine/montants";
 import { equivalent, lireNombre } from "../finances/commun";
 import { controlerProjet, etatActivite, ETATS_PROJET, lireBudgetProjet, resultat, totalPrevu, type Activite, type DemandeDeFinancement, type EtatProjet, type Indicateur, type Mesure, type Projet, type ValidationActivite } from "../../domaine/projets";
 import { nomDeFichier, periodesDeRapport, type Rapport, type Reception } from "../../domaine/rapports";
-import { peutTenirProjets, peutVoirControle, peutVoirProjets } from "../../domaine/roles";
+import { peutTenirProjets, peutVoirControle, peutVoirFinances, peutVoirProjets } from "../../domaine/roles";
 import { lireEntier } from "../../domaine/social";
 import type { Devise } from "../../domaine/types";
 import { useListe } from "../../donnees/administration";
@@ -52,6 +54,9 @@ function Contenu({ p }: { p: Projet }) {
   const { liste: indicateurs = [] } = useListe<Indicateur>("indicateurs");
   const { liste: mesures = [] } = useListe<Mesure>("mesures");
   const { liste: demandees } = useListe<Depense>(voitDepenses(u) ? "depenses" : null, undefined, undefined, "projets");
+  // Un compte spécial s'affiche par son nom chez qui lit les finances, et par son type chez le chargé des projets.
+  const { liste: speciaux } = useListe<CompteSpecial>(peutVoirFinances(u) ? "comptes_speciaux" : null);
+  nommerComptes(speciaux ?? []);
   const payees = imputees && demandees ? { imputees, demandees } : null;
   const tient = peutTenirProjets(u);
   const siennes = activites.filter((a) => a.projetId === p.id).sort((a, b) => b.date.localeCompare(a.date));

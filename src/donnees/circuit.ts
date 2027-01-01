@@ -1,4 +1,4 @@
-import { collection, doc, serverTimestamp } from "firebase/firestore";
+import { collection, doc, serverTimestamp, type WriteBatch } from "firebase/firestore";
 import type { ActionPermise, Delegation, Qualite, SaisieDelegation } from "../domaine/circuit";
 import type { CibleDeControle } from "../domaine/controle";
 import type { Utilisateur } from "../domaine/roles";
@@ -14,7 +14,10 @@ const CIRCUITS = {
   paies: { avis: "avis_paies", oui: "approbations_paies", non: "refus_paies", signal: "avis_paie", nom: "paie" },
   demandes_financement: { avis: "avis_financements", oui: "decisions_financements", non: "decisions_financements", signal: "avis_financement", nom: "demande de financement" },
   sorties: { avis: "avis_sorties", oui: "decisions_sorties", non: "decisions_sorties", signal: "avis_sortie", nom: "sortie de bien" },
-} as const satisfies Record<string, { avis: string; oui: string; non: string; signal: TypeDeSignal; nom: string }>;
+  // Le Directeur exécutif décide seul : pas d'avis transmis au Président.
+  comptes_speciaux: { avis: null, oui: "decisions_comptes", non: "decisions_comptes", signal: null, nom: "ouverture de compte" },
+  virements: { avis: null, oui: "decisions_virements", non: "decisions_virements", signal: null, nom: "demande de virement" },
+} as const satisfies Record<string, { avis: string | null; oui: string; non: string; signal: TypeDeSignal | null; nom: string }>;
 
 /** `nom` : « dépense E-000001 », affiché dans la liste des envois. `auteur` : qui a saisi la demande. */
 export interface ObjetDuCircuit {
@@ -22,6 +25,8 @@ export interface ObjetDuCircuit {
   id: string;
   nom: string;
   auteur: string;
+  /** Ce que l'approbation exécute, dans le même envoi. */
+  executer?: (lot: WriteBatch) => void;
 }
 
 const signature = (u: Utilisateur, qualite: Qualite) => ({ qualite, par: u.uid, parNom: auNom(u).nom, le: serverTimestamp() });
@@ -29,6 +34,7 @@ const signature = (u: Utilisateur, qualite: Qualite) => ({ qualite, par: u.uid, 
 /** Le Directeur exécutif donne son avis : la demande passe au Président. */
 export function donnerAvis(u: Utilisateur, o: ObjetDuCircuit, favorable: boolean, motif: string, qualite: Qualite): void {
   const c = CIRCUITS[o.genre];
+  if (!c.avis) return;
   void envoyerLot({ uid: u.uid, action: `${c.nom} transmise au Président`, objet: `${o.genre}/${o.id}`, resume: `Avis sur la ${o.nom}`, saisiePar: o.auteur }, (lot, lien) =>
     lot.set(doc(db, c.avis, o.id), { favorable, motif: motif.trim(), ...signature(u, qualite), ...lien }));
   signaler(u.uid, c.signal, o.id);
@@ -37,8 +43,10 @@ export function donnerAvis(u: Utilisateur, o: ObjetDuCircuit, favorable: boolean
 /** Décision de l'autorité compétente. Un rejet demande un motif. */
 export function decider(u: Utilisateur, o: ObjetDuCircuit, approuve: boolean, motif: string, a: Pick<ActionPermise, "qualite" | "delegation">): void {
   const c = CIRCUITS[o.genre];
-  void envoyerLot({ uid: u.uid, action: `${c.nom} ${approuve ? "approuvée" : "rejetée"}`, objet: `${o.genre}/${o.id}`, resume: `${approuve ? "Approbation" : "Rejet"} de la ${o.nom}`, saisiePar: o.auteur }, (lot, lien) =>
-    lot.set(doc(db, approuve ? c.oui : c.non, o.id), { approuve, motif: motif.trim(), ...signature(u, a.qualite), ...(a.delegation ? { delegation: a.delegation } : {}), ...lien }));
+  void envoyerLot({ uid: u.uid, action: `${c.nom} ${approuve ? "approuvée" : "rejetée"}`, objet: `${o.genre}/${o.id}`, resume: `${approuve ? "Approbation" : "Rejet"} de la ${o.nom}`, saisiePar: o.auteur }, (lot, lien) => {
+    lot.set(doc(db, approuve ? c.oui : c.non, o.id), { approuve, motif: motif.trim(), ...signature(u, a.qualite), ...(a.delegation ? { delegation: a.delegation } : {}), ...lien });
+    if (approuve) o.executer?.(lot);
+  });
 }
 
 /** Délégation expresse du Président au secrétaire général. La saisie a été contrôlée par `controlerDelegation`. */

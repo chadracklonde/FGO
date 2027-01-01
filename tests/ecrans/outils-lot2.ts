@@ -1,4 +1,4 @@
-import { lireComptes } from "../../src/domaine/comptes";
+import { lireComptes, nommerComptes } from "../../src/domaine/comptes";
 import { tenirLivre, type Ecriture } from "../../src/domaine/livre";
 import { datesDAnnulation } from "../../src/domaine/operations";
 import { RUBRIQUES_DE_DEPART } from "../../src/domaine/rubriques";
@@ -11,9 +11,10 @@ export type M = NonNullable<ReturnType<typeof useMessagerie>>;
 /** Données fictives des finances, avec un livre tenu comme dans l'application. */
 export function finances(o: Partial<Omit<F, "livre" | "annulees" | "comptes">> & { comptes?: Parameters<typeof lireComptes>[0] } = {}): F {
   const d = {
-    ecritures: [], rubriques: RUBRIQUES_DE_DEPART, exercices: [], comptages: [], budgets: [], transmissions_budgets: [], avis_budgets: [], decisions_budgets: [], controles: [], delegations: [], avis_depenses: [], depenses: [], decisions_depenses: [], mouvements: [], demandes_finances: [], decisions_finances: [], etats_annuels: [], assistances: [], ...o,
-    comptes: lireComptes(o.comptes ?? []),
+    ecritures: [], rubriques: RUBRIQUES_DE_DEPART, exercices: [], comptages: [], budgets: [], transmissions_budgets: [], avis_budgets: [], decisions_budgets: [], controles: [], delegations: [], avis_depenses: [], depenses: [], decisions_depenses: [], mouvements: [], comptes_speciaux: [], decisions_comptes: [], virements: [], decisions_virements: [], demandes_finances: [], decisions_finances: [], etats_annuels: [], assistances: [], ...o,
+    comptes: lireComptes(o.comptes ?? [], (o.comptes_speciaux ?? []).filter((c) => o.decisions_comptes?.some((x) => x.id === c.id && x.approuve)).map((c) => ({ id: c.id, ferme: c.fermeLe !== null }))),
   };
+  nommerComptes(d.comptes_speciaux);
   const annulees = datesDAnnulation(d.ecritures, [], d.decisions_finances);
   return { ...d, annulees, livre: tenirLivre({ ...d, annulees }) };
 }

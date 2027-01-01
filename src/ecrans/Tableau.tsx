@@ -3,7 +3,8 @@ import { Barres } from "../composants/Barres";
 import { Coquille } from "../composants/Coquille";
 import { Lien } from "../composants/Route";
 import { budgetApprouve, comparerBudget } from "../domaine/budget";
-import { deviseDuCompte, nomDuCompte } from "../domaine/comptes";
+import { deviseDuCompte, estSpecial, nomDuCompte } from "../domaine/comptes";
+import { etatDuCompte, virementsEnAttente } from "../domaine/comptes-speciaux";
 import { statutDeCotisation } from "../domaine/cotisant";
 import { aujourdhui, formatInstant, moisDe, nomLong } from "../domaine/mois";
 import { formatMontant, formatUsd } from "../domaine/montants";
@@ -99,7 +100,7 @@ function Argent({ f, lignes, jour }: { f: Finances; lignes: Lignes; jour: string
   const annee = jour.slice(0, 4);
   const nomDuMois = nomLong(moisDe(jour)).split(" ")[0]!;
   const t = tableauDeLArgent(f.livre.lignes, f.comptes, jour);
-  const comptes = comptesActifs(f);
+  const comptes = [...comptesActifs(f), ...f.comptes.filter((c) => estSpecial(c.id) && (c.actif || t.soldes[c.id])).map((c) => c.id)];
   const total = (devise: "USD" | "CDF") => formatMontant(comptes.filter((c) => deviseDuCompte(c) === devise).reduce((s, c) => s + t.soldes[c], 0), devise);
   const points = evolution({ lignes, livre: f.livre.lignes }, moisDe(jour));
   const controle = aControler({ souches: lireSouches(d), cartes: d.cartes_membres, cartesValidees: d.validations_cartes, depenses: depensesEtats(f).map((x) => x.etat) });
@@ -107,7 +108,8 @@ function Argent({ f, lignes, jour }: { f: Finances; lignes: Lignes; jour: string
   const souches = peutVoirSouches(u) && "/souches";
   const aFaire: [string, number, string | false][] = [
     ["Souches à vérifier", controle.souchesAVerifier, souches], ["Souches manquantes", controle.souchesManquantes, souches], ["Écarts de souche", controle.ecarts, souches],
-    ["Cartes à valider", controle.cartesAValider, peutVoirCartes(u) && "/cartes"], ["Dépenses à approuver", controle.depensesAApprouver, "/finances/approbations"], ["Dépenses rejetées à régulariser", controle.depensesARegulariser, "/finances/approbations"],
+    ["Cartes à valider", controle.cartesAValider, peutVoirCartes(u) && "/cartes"], ["Dépenses à approuver", controle.depensesAApprouver, "/finances/approbations"],
+    ["Comptes spéciaux et virements à approuver", f.comptes_speciaux.filter((c) => etatDuCompte(c, f.decisions_comptes) === "attente").length + virementsEnAttente(f.virements, f.decisions_virements).length, "/finances/comptes"], ["Dépenses rejetées à régulariser", controle.depensesARegulariser, "/finances/approbations"],
   ];
 
   return (

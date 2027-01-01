@@ -215,6 +215,15 @@ test("le super admin n'approuve qu'au nom d'une personne", async () => {
 
 test("la liste approuvée se paie une fois le taux confirmé", async () => {
   f.agents = agents({ agents: [agent()], paies: [liste()], approbations_paies: [{ id: `${mois}_1`, approuve: true, motif: "", par: "u5", parNom: "Directeur Démo", le: 1 }] });
+  f.finances = finances({ comptes: [{ id: "caisse_usd", ouverture: 1, ouvertLe: "2026-01-01" }] });
+  afficher(<PaieDuMois />, "comptable");
+  await clic("Marquer la liste payée");
+  await userEvent.type(screen.getByLabelText(/^Taux/), "2800");
+  await userEvent.click(screen.getByLabelText(/Je confirme ce taux/));
+  await clic("Enregistrer le paiement");
+  expect(screen.getByRole("alert").textContent).toBe("Solde insuffisant sur ce compte.");
+  cleanup();
+  f.finances = finances({ comptes: [{ id: "caisse_usd", ouverture: 1000000, ouvertLe: "2026-01-01" }, { id: "caisse_cdf", ouverture: 1000000000, ouvertLe: "2026-01-01", taux: 2800 }] });
   afficher(<PaieDuMois />, "comptable");
   await clic("Marquer la liste payée");
   await userEvent.type(screen.getByLabelText(/^Taux/), "2800");

@@ -35,6 +35,7 @@ import { PaieDuMois } from "./ecrans/agents/Paie";
 import { AApprouver } from "./ecrans/finances/AApprouver";
 import { Budget } from "./ecrans/finances/Budget";
 import { Caisses } from "./ecrans/finances/Caisses";
+import { Comptes } from "./ecrans/finances/Comptes";
 import { EtatsAnnuels } from "./ecrans/finances/Etats";
 import { Operations } from "./ecrans/finances/Operations";
 import { SaisieDepense } from "./ecrans/finances/SaisieDepense";
@@ -119,6 +120,7 @@ function Ecran() {
   if (chemin === "/finances/depense") return <SaisieDepense key={parametres.get("reprise")} reprise={parametres.get("reprise")} />;
   if (chemin === "/finances/approbations") return <AApprouver />;
   if (chemin === "/finances/caisses") return <Caisses />;
+  if (chemin === "/finances/comptes") return <Comptes />;
   if (chemin === "/finances/rapprochements") return <Rapprochements />;
   if (chemin === "/controle") return <Controle />;
   if (chemin === "/controle/seuil") return <Seuil />;

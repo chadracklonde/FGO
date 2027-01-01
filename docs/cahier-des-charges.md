@@ -1,8 +1,8 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.8 (catégories de départ, tableau de bord du secrétaire général ; version 1.2 validée ; carte de service verticale, carte de membre horizontale dont le design est validé, règles d'encaissement de l'adhésion ajoutées), 31 décembre 2026. Nom de la plateforme à choisir.
+Version 1.9, 1er janvier 2027. Nom de la plateforme à choisir.
 
-Les points marqués « proposition » viennent de la rédaction et attendent une validation.
+La version 1.2 est validée, avec les points qu'elle marquait « proposition ». Les ajouts suivants viennent des demandes et réponses données depuis.
 
 ## 1. Objet
 
@@ -196,8 +196,6 @@ Les fiches et les montants sont réservés au super admin, au comptable, au Dire
 
 La liste à payer approuvée vaut approbation de la dépense.
 
-## 6 ter. Mission de la fondation (proposition)
-
 ### Carte d'agent (carte de service)
 
 - Créée depuis la fiche de l'agent. Un formulaire complète ce que la carte demande : photo, fonction, service, matricule, date de délivrance et date de fin de validité.
@@ -209,6 +207,8 @@ La liste à payer approuvée vaut approbation de la dépense.
 - États : validée, imprimée, suspendue, perdue, annulée, expirée. Le remplacement d'une carte perdue désactive l'ancien code QR. Les impressions sont enregistrées.
 - Le code QR ouvre une page publique qui dit si la carte est valable et montre la photo, les noms, la fonction, le service, le matricule, le numéro de carte et les dates. L'adresse, la date de naissance et la rémunération n'y figurent jamais.
 - La carte est retirée à la fin de l'engagement : elle passe à « annulée ».
+
+## 6 ter. Mission de la fondation (proposition)
 
 ### Bénéficiaires et aides
 
@@ -245,7 +245,7 @@ La fiche est créée dès le premier versement. La carte est délivrée quand l'
 
 - Recto : logo, nom de la fondation, Direction Exécutive, adresse et contacts, photo, noms, lieu et date de naissance, fonction, adresse du membre, lieu et date de délivrance, signataire.
 - Verso : « Laissez-passer », avec la demande d'assistance aux autorités civiles et militaires.
-- Ajouts proposés : numéro de membre et QR code.
+- Ajouts validés avec la maquette : numéro de membre et QR code.
 
 La carte porte un QR code qui ouvre une page publique : nom, photo, date d'adhésion, historique des cotisations.
 
@@ -257,7 +257,7 @@ Propositions :
 - l'adresse de la page contient un code aléatoire, impossible à deviner à partir du numéro de membre ;
 - une carte perdue peut être désactivée et remplacée.
 
-## 7 bis. Signatures et sceau (proposition, à valider)
+## 7 bis. Signatures et sceau
 
 | Document | Signature et sceau | Preuve d'authenticité |
 |---|---|---|
@@ -399,7 +399,9 @@ Aussi hors de la première version (proposition) : espace personnel du membre, p
 
 Reçus (photos) : fiche d'adhésion, carte recto et verso, carnet de reçus, liste des adhérents.
 
-Attendus : logo en fichier (PNG transparent ou SVG), modèle et largeur de papier de la petite imprimante.
+Logo officiel reçu en image ; un fichier SVG ou PDF reste souhaitable pour les grandes impressions.
+
+Attendus : modèle et largeur de papier de la petite imprimante.
 
 ## 12. Décisions validées après relecture
 

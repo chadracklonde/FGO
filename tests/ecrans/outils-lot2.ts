@@ -11,7 +11,7 @@ export type M = NonNullable<ReturnType<typeof useMessagerie>>;
 /** Données fictives des finances, avec un livre tenu comme dans l'application. */
 export function finances(o: Partial<Omit<F, "livre" | "annulees" | "comptes">> & { comptes?: Parameters<typeof lireComptes>[0] } = {}): F {
   const d = {
-    ecritures: [], rubriques: RUBRIQUES_DE_DEPART, exercices: [], comptages: [], budgets: [], depenses: [], decisions_depenses: [], mouvements: [], demandes_finances: [], decisions_finances: [], assistances: [], ...o,
+    ecritures: [], rubriques: RUBRIQUES_DE_DEPART, exercices: [], comptages: [], budgets: [], depenses: [], decisions_depenses: [], mouvements: [], demandes_finances: [], decisions_finances: [], etats_annuels: [], assistances: [], ...o,
     comptes: lireComptes(o.comptes ?? []),
   };
   const annulees = datesDAnnulation(d.ecritures, [], d.decisions_finances);

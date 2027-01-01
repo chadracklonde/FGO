@@ -8,6 +8,7 @@ import type { Validation } from "../domaine/carte";
 import { lireComptes, type CompteDeTresorerie } from "../domaine/comptes";
 import type { DecisionDepense, Depense } from "../domaine/depenses";
 import { tenirLivre, type Ecriture, type Exercice, type Mouvement } from "../domaine/livre";
+import type { MarqueDesEtats } from "../domaine/etats";
 import type { Conversation, Lectures, Message, Personne, Sujet } from "../domaine/messagerie";
 import { avecInstants, datesDAnnulation, type DecisionFinance, type DemandeFinance } from "../domaine/operations";
 import type { Avance, Paie } from "../domaine/paie";
@@ -28,6 +29,7 @@ interface Finances {
   mouvements: Mouvement[];
   demandes_finances: DemandeFinance[];
   decisions_finances: DecisionFinance[];
+  etats_annuels: MarqueDesEtats[];
   /** Actes du super admin au nom d'une autre personne. */
   assistances: Assistance[];
 }
@@ -50,7 +52,7 @@ interface Agents {
 
 /** Champ qui reçoit l'identifiant du document. */
 export const SUIVI_FINANCES: Record<keyof Finances, string> = {
-  ecritures: "id", comptes: "id", rubriques: "id", exercices: "id", comptages: "id", budgets: "id", depenses: "id", decisions_depenses: "id", mouvements: "id", demandes_finances: "id", decisions_finances: "id", assistances: "id",
+  ecritures: "id", comptes: "id", rubriques: "id", exercices: "id", comptages: "id", budgets: "id", depenses: "id", decisions_depenses: "id", mouvements: "id", demandes_finances: "id", decisions_finances: "id", etats_annuels: "id", assistances: "id",
 };
 export const SUIVI_AGENTS: Record<keyof Agents, string> = {
   agents: "id", remunerations: "id", conges: "id", agents_comptes: "id", avances: "id", paies: "id", approbations_paies: "id", refus_paies: "id",

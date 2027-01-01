@@ -2,6 +2,7 @@ import { collection, doc, getDocs, serverTimestamp } from "firebase/firestore";
 import type { Budget } from "../domaine/budget";
 import type { SaisieComptage } from "../domaine/cloture";
 import { nomDuCompte, type CompteDeTresorerie, type CompteId } from "../domaine/comptes";
+import type { EtapeDesEtats } from "../domaine/etats";
 import type { Utilisateur } from "../domaine/roles";
 import { RUBRIQUES_DE_DEPART, type Rubrique } from "../domaine/rubriques";
 import { auNom } from "./assistance";
@@ -50,3 +51,8 @@ export async function cloturer(u: Utilisateur, annee: number, soldes: Record<Com
 export const enregistrerBudget = (uid: string, avant: Budget | null, b: Budget): Promise<void> =>
   ecrireEnLigne({ uid, action: avant ? "budget modifié" : "budget créé", objet: `budgets/${b.annee}`, ...(avant && { avant: { lignes: avant.lignes } }) }, (lot) =>
     lot.set(doc(db, "budgets", String(b.annee)), { annee: b.annee, lignes: b.lignes, par: uid, le: serverTimestamp() }));
+
+/** Les états de l'année close sont vérifiés par le comptable, puis signés sur papier. */
+export const marquerEtats = (u: Utilisateur, annee: number, etape: EtapeDesEtats): Promise<void> =>
+  ecrireEnLigne({ uid: u.uid, action: etape === "verifies" ? "états annuels vérifiés" : "états annuels signés", objet: `exercices/${annee}` }, (lot, lien) =>
+    lot.set(doc(db, "etats_annuels", `${annee}_${etape}`), { annee, etape, par: u.uid, parNom: auNom(u).nom, le: serverTimestamp(), ...lien }));

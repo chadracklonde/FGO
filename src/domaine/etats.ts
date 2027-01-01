@@ -1,7 +1,9 @@
-import { COMPTES, deviseDuCompte, type CompteDeTresorerie, type CompteId } from "./comptes";
+import type { AuNomDe } from "./assistance";
+import { COMPTES, deviseDuCompte, nomDuCompte, type CompteDeTresorerie, type CompteId } from "./comptes";
 import { parRubrique, soldes, totaux, type Exercice, type LigneDuLivre, type Totaux } from "./livre";
 import { equivalentCents } from "./montants";
 import type { Sens } from "./rubriques";
+import { enTableurCsv } from "./tableur";
 
 /** Poste officiel de chaque rubrique, fourni par un comptable. */
 export type Correspondance = Record<string, string>;
@@ -84,4 +86,103 @@ export function etatAnnuel(d: {
   }
 
   return { annee: d.annee, tresorerie, recettes, depenses, postes: [...postes.values()], sansPoste, ouvertureCents, resultatCents, ecartDeChangeCents: clotureCents - ouvertureCents - resultatCents, clotureCents };
+}
+
+/** Lignes du compte de résultat, système minimal de trésorerie. Source : docs/modeles-comptables.md, 1.5. */
+export const POSTES: { ref: string; sens: Sens; nom: string }[] = [
+  { ref: "KA", sens: "recette", nom: "Revenus encaissés" },
+  { ref: "KB", sens: "recette", nom: "Autres recettes sur activités" },
+  { ref: "JA", sens: "depense", nom: "Dépenses sur achats" },
+  { ref: "JB", sens: "depense", nom: "Dépenses sur loyers" },
+  { ref: "JC", sens: "depense", nom: "Dépenses sur salaires" },
+  { ref: "JD", sens: "depense", nom: "Dépenses sur impôts et taxes" },
+  { ref: "JE", sens: "depense", nom: "Charges d'intérêts" },
+  { ref: "JF", sens: "depense", nom: "Autres dépenses sur activités" },
+];
+
+/** Classement proposé, à confirmer par un comptable. Les rubriques absentes restent à trancher. */
+export const PROPOSITIONS: Correspondance = { cotisation: "KA", don: "KA", loyer: "JB", remuneration: "JC", fournitures: "JA", aide: "JF", transport: "JF", communication: "JF", frais_bancaires: "JF" };
+
+/** Réglages du modèle, dans `parametres/etats`. */
+export interface ReglagesEtats {
+  referentiel: string;
+  titres: { recettes: string; tresorerie: string };
+  /** Libellé de chaque poste, par référence. */
+  postes: Record<string, string>;
+  /** Référence du poste de chaque rubrique. */
+  correspondance: Correspondance;
+  signataires: string[];
+  /** Un comptable a validé ce modèle. */
+  valide: boolean;
+}
+
+export const lireReglagesEtats = (d: Record<string, unknown>): ReglagesEtats => {
+  const r = d as Partial<ReglagesEtats>;
+  return {
+    referentiel: "SYCEBNL, système minimal de trésorerie",
+    correspondance: {},
+    signataires: ["Le Comptable", "Le Directeur Exécutif", "Pour le Conseil d'Administration"],
+    valide: false,
+    ...r,
+    titres: { recettes: "État des recettes et des dépenses", tresorerie: "Situation de trésorerie", ...r.titres },
+    postes: { ...Object.fromEntries(POSTES.map((p) => [p.ref, p.nom])), ...r.postes },
+  };
+};
+
+export type EtapeDesEtats = "verifies" | "signes";
+
+/** Étape faite après la clôture. L'identifiant est « 2026_verifies ». */
+export interface MarqueDesEtats extends AuNomDe {
+  id: string;
+  annee: number;
+  etape: EtapeDesEtats;
+  par: string;
+  parNom: string;
+  le: number;
+}
+
+/** Ce qui empêche une impression officielle. Liste vide : la mention « modèle provisoire » disparaît. */
+export const manquesDesEtats = (d: { clos: boolean; verifie: boolean; sansPoste: string[]; reglages: ReglagesEtats }): string[] => [
+  ...(d.clos ? [] : ["L'année n'est pas close."]),
+  ...(d.sansPoste.length ? [`Rubriques sans poste officiel : ${d.sansPoste.join(", ")}.`] : []),
+  ...(d.reglages.valide ? [] : ["Le modèle n'est pas encore validé par un comptable."]),
+  ...(d.verifie ? [] : ["Les états ne sont pas encore vérifiés par le comptable."]),
+];
+
+export interface LigneDEtat {
+  ref: string;
+  nom: string;
+  cents: number;
+}
+
+/** Recettes et dépenses de l'année, par poste du modèle, dans l'ordre des rubriques. */
+export function lignesDesEtats(livre: LigneDuLivre[], annee: number, rubriques: { id: string; nom: string }[], r: Pick<ReglagesEtats, "correspondance" | "postes">): { recettes: LigneDEtat[]; depenses: LigneDEtat[] } {
+  const rang = (id: string) => (rubriques.findIndex((x) => x.id === id) + 1 || Infinity);
+  const totauxTries = parRubrique(livre.filter((l) => l.annee === annee)).sort((a, b) => rang(a.rubrique) - rang(b.rubrique));
+  const lignes = (sens: Sens) => {
+    const t = new Map<string, LigneDEtat>();
+    for (const x of totauxTries.filter((y) => y.sens === sens)) {
+      const ref = r.correspondance[x.rubrique] ?? "";
+      const nom = ref ? r.postes[ref] ?? ref : rubriques.find((y) => y.id === x.rubrique)?.nom ?? x.rubrique;
+      const l = t.get(ref || nom) ?? { ref, nom, cents: 0 };
+      t.set(ref || nom, { ...l, cents: l.cents + x.cents });
+    }
+    return [...t.values()];
+  };
+  return { recettes: lignes("recette"), depenses: lignes("depense") };
+}
+
+export function etatsEnTableur(e: EtatAnnuel, l: ReturnType<typeof lignesDesEtats>): string {
+  const dollars = (cents: number) => cents / 100;
+  const unite = (compte: CompteId, montant: number) => (deviseDuCompte(compte) === "USD" ? montant / 100 : montant);
+  const vides = ["", "", "", ""];
+  return enTableurCsv(["Partie", "Référence", "Libellé", "Montant (USD)", ...vides], [
+    ...l.recettes.map((x) => ["Recettes", x.ref, x.nom, dollars(x.cents), ...vides]),
+    ["Recettes", "", "Total", dollars(e.recettes.cents), ...vides],
+    ...l.depenses.map((x) => ["Dépenses", x.ref, x.nom, dollars(x.cents), ...vides]),
+    ["Dépenses", "", "Total", dollars(e.depenses.cents), ...vides],
+    ["Résultat", "", e.resultatCents < 0 ? "Déficit" : "Excédent", dollars(e.resultatCents), ...vides],
+    ["Trésorerie", "Devise", "Compte", "Ouverture", "Entrées", "Sorties", "Change et virements", "Clôture"],
+    ...e.tresorerie.map((t) => ["Trésorerie", deviseDuCompte(t.compte), nomDuCompte(t.compte), unite(t.compte, t.ouverture), unite(t.compte, t.entrees), unite(t.compte, t.sorties), unite(t.compte, t.internes), unite(t.compte, t.cloture)]),
+  ]);
 }

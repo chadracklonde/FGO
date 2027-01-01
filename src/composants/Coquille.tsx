@@ -19,6 +19,7 @@ const GROUPES: { nom: string; onglets: [chemin: string, texte: string, ouvert?: 
       ["/parametres", "Identité", peutVoirParametres],
       ["/parametres/categories", "Catégories", peutVoirParametres],
       ["/parametres/devises", "Devises", peutVoirParametres],
+      ["/parametres/modeles", "États, paie et agents", peutRegler],
       ["/parametres/signature", "Signature", ouvreSignature],
       ["/parametres/page-publique", "Page publique", peutVoirParametres],
       ["/parametres/utilisateurs", "Utilisateurs", peutRegler],

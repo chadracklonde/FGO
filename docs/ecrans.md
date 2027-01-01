@@ -89,7 +89,7 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 | 33 | Dépenses à approuver | validé, construit |
 | 34 | Caisses, change et clôture | validé, construit |
 | 35 | Budget annuel | validé, construit |
-| 36 | États annuels | validé |
+| 36 | États annuels | validé, construit |
 
 ### Agents
 
@@ -114,7 +114,7 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 |---|---|---|
 | 42 | Carte de service | validé |
 | 43 | Bulletin de paie | validé |
-| 44 | États annuels | validé |
+| 44 | États annuels | validé, construit |
 
 ## Lot 3
 

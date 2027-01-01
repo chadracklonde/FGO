@@ -98,6 +98,8 @@ export const peutApprouverDepense = (u: Utilisateur, ...auteurs: (string | undef
 
 export const peutCloturer = (u: Utilisateur): boolean => parmi(u, "superadmin");
 
+export const peutVerifierEtats = (u: Utilisateur): boolean => parmi(u, "superadmin", "comptable");
+
 /** Le conseil d'administration ne voit que le total des rémunérations. */
 export const peutVoirAgents = (u: Utilisateur): boolean => parmi(u, "superadmin", "comptable", "directeur", "secretaire_general");
 export const peutGererAgents = (u: Utilisateur): boolean => parmi(u, "superadmin", "comptable");

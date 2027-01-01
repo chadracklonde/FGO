@@ -8,8 +8,8 @@ import { lireComptes } from "../../src/domaine/comptes";
 import { RUBRIQUES_DE_DEPART } from "../../src/domaine/rubriques";
 import { prochainNumero } from "../../src/donnees/appareil";
 import { ecrireEnLigne } from "../../src/donnees/envoi";
-import { cloturer, enregistrerBudget, enregistrerComptage, enregistrerRubrique, initialiserRubriques, reglerCompte } from "../../src/donnees/finances";
-import { APPAREILS, comme, oublier, refusees } from "./application";
+import { cloturer, enregistrerBudget, enregistrerComptage, enregistrerRubrique, initialiserRubriques, marquerEtats, reglerCompte } from "../../src/donnees/finances";
+import { aider, APPAREILS, comme, oublier, refusees } from "./application";
 
 let env: RulesTestEnvironment;
 beforeAll(async () => { env = await ouvrir(); });
@@ -105,4 +105,15 @@ test("le comptage d'une caisse s'ajoute et ne se corrige pas", async () => {
   const d = (await getDocs(collection(en(env, "lecteur"), "comptages"))).docs[0]!;
   await refuse(updateDoc(doc(en(env, "comptable"), `comptages/${d.id}`), { montant: 5 }));
   await refuse(deleteDoc(doc(en(env, "admin"), `comptages/${d.id}`)));
+});
+
+test("états annuels : vérifiés après la clôture par le comptable, puis signés, une fois chacun", async () => {
+  await refuse(marquerEtats(comme(env, "comptable"), anneePassee, "verifies"));
+  await accepte(cloturer(comme(env, "admin"), anneePassee, soldes, 2800, []));
+  await refuse(marquerEtats(comme(env, "comptable"), anneePassee, "signes"));
+  for (const uid of ["directeur", "secretaire", "admin"]) await refuse(marquerEtats(comme(env, uid), anneePassee, "verifies"));
+  await accepte(marquerEtats(aider(env, "comptable"), anneePassee, "verifies"));
+  await refuse(marquerEtats(comme(env, "comptable"), anneePassee, "verifies"));
+  await refuse(marquerEtats(comme(env, "lecteur"), anneePassee, "signes"));
+  await accepte(marquerEtats(comme(env, "comptable"), anneePassee, "signes"));
 });

@@ -26,6 +26,7 @@ import { Refusees } from "./ecrans/Refusees";
 import { AApprouver } from "./ecrans/finances/AApprouver";
 import { Budget } from "./ecrans/finances/Budget";
 import { Caisses } from "./ecrans/finances/Caisses";
+import { EtatsAnnuels } from "./ecrans/finances/Etats";
 import { Operations } from "./ecrans/finances/Operations";
 import { SaisieDepense } from "./ecrans/finances/SaisieDepense";
 import { Appareils } from "./ecrans/parametres/Appareils";
@@ -33,6 +34,7 @@ import { Categories } from "./ecrans/parametres/Categories";
 import { Devises } from "./ecrans/parametres/Devises";
 import { Identite } from "./ecrans/parametres/Identite";
 import { Journal } from "./ecrans/parametres/Journal";
+import { Modeles } from "./ecrans/parametres/Modeles";
 import { PagePublique } from "./ecrans/parametres/PagePublique";
 import { Sauvegarde } from "./ecrans/parametres/Sauvegarde";
 import { Signature } from "./ecrans/parametres/Signature";
@@ -73,6 +75,8 @@ function Ecran() {
   if (chemin === "/finances/approbations") return <AApprouver />;
   if (chemin === "/finances/caisses") return <Caisses />;
   if (chemin === "/finances/budget") return <Budget />;
+  if (chemin === "/finances/etats") return <EtatsAnnuels />;
+  if (chemin === "/parametres/modeles") return <Modeles />;
   return <Accueil />;
 }
 

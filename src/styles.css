@@ -306,3 +306,21 @@ a.tag.bad{color:#8f1f14}a.tag.ok{color:#135c22}
 .liste td:first-child::before,.liste td.boutons::before,.liste td:empty{display:none}
 .liste td.boutons{border:0;padding-top:10px;font-weight:400;text-align:left}
 }
+.a4+.a4{break-before:page}
+.apercu-a4 .a4+.a4{margin-top:24px}
+.document{padding:10mm 13mm;font-size:15px;display:flex;flex-direction:column}
+.document header{display:flex;gap:8mm;align-items:center}
+.document header img,.document header .sigle{width:100px;height:116px;object-fit:contain;flex:none}
+.document header>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.document h1{font-size:22px;color:#1b7a2f;text-align:center;margin-top:7mm}
+.document h2{font-size:17px;margin:7mm 0 1mm}
+.document .sous-titre{text-align:center;font-weight:600;margin:5px 0 4mm}
+.document .corps{flex:1;min-height:0}
+.ligne-a4{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #d3dfdc;padding:7px 0}
+.ligne-a4.fort{font-weight:700}
+.serre h2{margin-top:3mm}.serre .ligne-a4{padding:3px 0;font-size:14px}
+.resultat{margin-top:5mm;font-size:17px}
+.document .pied p{margin:0 0 3mm}
+.document .signatures{gap:3mm}
+.document .signatures div{font-size:13px}
+.provisoire{position:absolute;left:0;right:0;top:135mm;text-align:center;font-size:74px;font-weight:800;color:#083a4c;opacity:.08;transform:rotate(-35deg);white-space:nowrap}

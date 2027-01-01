@@ -48,7 +48,7 @@ const COLLECTIONS_DU_LOT_1 = [
 
 /** Les conversations et les lectures n'y sont pas : le super admin n'y a pas accès. Les réponses du forum suivent chaque sujet. */
 export const COLLECTIONS_DU_LOT_2 = [
-  "comptes", "rubriques", "exercices", "comptages", "budgets", "depenses", "decisions_depenses", "pieces", "mouvements", "demandes_finances", "decisions_finances",
+  "comptes", "rubriques", "exercices", "comptages", "budgets", "depenses", "decisions_depenses", "pieces", "mouvements", "demandes_finances", "decisions_finances", "etats_annuels",
   "agents", "remunerations", "photos_agents", "contrats", "conges", "agents_comptes", "avances", "paies", "approbations_paies", "refus_paies",
   "cartes_service", "validations_service", "impressions_service", "annuaire", "sujets",
 ] as const;

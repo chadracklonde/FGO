@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { lireComptes } from "../../src/domaine/comptes";
-import { etatAnnuel } from "../../src/domaine/etats";
+import { etatAnnuel, etatsEnTableur, lignesDesEtats, lireReglagesEtats, manquesDesEtats, PROPOSITIONS } from "../../src/domaine/etats";
 import { tenirLivre, type Ecriture, type Exercice, type Mouvement } from "../../src/domaine/livre";
 
 const e = (o: Partial<Ecriture>): Ecriture => ({
@@ -42,4 +42,25 @@ test("l'année suivante s'ouvre sur les soldes de clôture", () => {
   const suivante = calcul({ exercices })(2028);
   expect(suivante.tresorerie.find((t) => t.compte === "caisse_cdf")).toMatchObject({ ouverture: 44800, cloture: 44800 });
   expect(suivante).toMatchObject({ ouvertureCents: 4440, resultatCents: 0, ecartDeChangeCents: 0 });
+});
+
+test("les lignes imprimées portent le poste du modèle, ou le nom de la rubrique à défaut, et leurs totaux sont ceux de l'état", () => {
+  const ecritures = [e({}), e({ rubrique: "adhesion", cents: 200, montant: 200 }), e({ rubrique: "don", cents: 50, montant: 50 }), e({ type: "depense", rubrique: "loyer", montant: 300, cents: 300 }), e({ annee: 2026, date: "2026-02-01" })];
+  const { lignes } = tenirLivre({ comptes: [], exercices: [], mouvements: [], annulees: new Map(), ecritures });
+  const rubriques = [{ id: "adhesion", nom: "Adhésions" }, { id: "cotisation", nom: "Cotisations" }, { id: "don", nom: "Dons" }, { id: "loyer", nom: "Loyer" }];
+  const l = lignesDesEtats(lignes, 2027, rubriques, lireReglagesEtats({ correspondance: { cotisation: "KA", adhesion: "KA" } }));
+  expect(l).toEqual({ recettes: [{ ref: "KA", nom: "Revenus encaissés", cents: 1200 }, { ref: "", nom: "Dons", cents: 50 }], depenses: [{ ref: "", nom: "Loyer", cents: 300 }] });
+  const s = calcul({ ecritures })(2027);
+  expect(l.recettes.reduce((t, x) => t + x.cents, 0)).toBe(s.recettes.cents);
+  expect(etatsEnTableur(s, l)).toContain("Recettes;KA;Revenus encaissés;12");
+});
+
+test("les états restent un modèle provisoire tant qu'il manque quelque chose ; rien n'est classé d'avance", () => {
+  const r = lireReglagesEtats({});
+  expect(r).toMatchObject({ valide: false, signataires: ["Le Comptable", "Le Directeur Exécutif", "Pour le Conseil d'Administration"], correspondance: {} });
+  expect(PROPOSITIONS.loyer).toBe("JB");
+  expect(manquesDesEtats({ clos: false, verifie: false, sansPoste: ["Dons"], reglages: r })).toEqual(["L'année n'est pas close.", "Rubriques sans poste officiel : Dons.", "Le modèle n'est pas encore validé par un comptable.", "Les états ne sont pas encore vérifiés par le comptable."]);
+  expect(manquesDesEtats({ clos: true, verifie: true, sansPoste: [], reglages: { ...r, valide: true } })).toEqual([]);
+  expect(lireReglagesEtats({ titres: { recettes: "X" } }).titres).toEqual({ recettes: "X", tresorerie: "Situation de trésorerie" });
+  expect(lireReglagesEtats({ postes: { KA: "Revenus" } }).postes).toMatchObject({ KA: "Revenus", JB: "Dépenses sur loyers" });
 });

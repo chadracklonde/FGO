@@ -706,6 +706,20 @@ service cloud.firestore {
         && request.resource.data.le == request.time;
     }
 
+    // États annuels : le comptable les vérifie après la clôture, puis note qu'ils sont signés.
+    match /etats_annuels/{id} {
+      allow read: if voitFinances();
+      allow create: if agitAvecNom(request.resource.data, ['comptable'], request.resource.data.parNom)
+        && request.resource.data.keys().hasOnly(['annee', 'etape', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.le == request.time
+        && request.resource.data.etape in ['verifies', 'signes']
+        && request.resource.data.annee is int
+        && id == string(request.resource.data.annee) + '_' + request.resource.data.etape
+        && anneeClose(request.resource.data.annee)
+        && (request.resource.data.etape == 'verifies' || exists(chemin('etats_annuels', string(request.resource.data.annee) + '_verifies')));
+    }
+
     // Argent compté à la main. L'application le compare au solde avant la clôture.
     match /comptages/{id} {
       allow read: if voitFinances();

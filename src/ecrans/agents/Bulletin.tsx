@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { Lien } from "../../composants/Route";
 import { restesDesAvances } from "../../domaine/paie";
+import { peutVoirPaie } from "../../domaine/roles";
 import { lireReglagesRetenues } from "../../domaine/retenues";
 import { useMagasin } from "../../donnees/magasin";
 import { useParametre } from "../../donnees/reglages";
@@ -11,7 +12,7 @@ import { CadreAgents, type Agents } from "./commun";
 import { ecrituresDePaie } from "./Paie";
 
 export const Bulletin = ({ paieId, agentId }: { paieId: string | null; agentId: string | null }) => (
-  <CadreAgents titre="Bulletin de paie" chemin="/agents/paie">{(a) => <Contenu a={a} paieId={paieId} agentId={agentId} />}</CadreAgents>
+  <CadreAgents titre="Bulletin de paie" chemin="/agents/paie" ouvert={peutVoirPaie}>{(a) => <Contenu a={a} paieId={paieId} agentId={agentId} />}</CadreAgents>
 );
 
 function Contenu({ a, paieId, agentId }: { a: Agents; paieId: string | null; agentId: string | null }) {

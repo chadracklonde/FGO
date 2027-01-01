@@ -23,9 +23,9 @@ Formule gratuite Spark, sans moyen de paiement.
 3. Firestore Database : créer la base en mode production.
 4. Copier `.env.example` en `.env.local` et y mettre la configuration de l'application web. Ce fichier n'est pas versionné.
 
-## Créer le premier super admin
+## Créer le premier super administrateur
 
-Les règles réservent la création des comptes au super admin. Le premier se crée donc dans la console.
+Les règles réservent la création des comptes au super administrateur et à l'administrateur technique. Le premier compte se crée donc dans la console.
 
 1. Authentication > Utilisateurs > Ajouter un utilisateur : adresse et mot de passe. Copier l'UID affiché.
 2. Firestore > Commencer une collection `utilisateurs`, avec l'UID comme identifiant du document et ces champs :
@@ -38,13 +38,15 @@ Les règles réservent la création des comptes au super admin. Le premier se cr
 | actif | boolean | `true` |
 | remplacantJusquau | null | |
 
-3. Se connecter dans l'application. À la première connexion en ligne du super admin, les cinq catégories de départ et l'identité de la fondation (à compléter) sont créées.
+3. Se connecter dans l'application. À la première connexion en ligne du super administrateur, les cinq catégories de départ et l'identité de la fondation (à compléter) sont créées.
 
-Le super admin crée ensuite les autres comptes dans Paramètres > Utilisateurs, et complète l'adresse, le téléphone et l'e-mail de la fondation dans Paramètres > Identité. Ils apparaissent sur les cartes, les tickets et la fiche d'adhésion.
+Le super administrateur est un compte de secours : il peut tout faire, y compris supprimer, et chaque geste demande un motif et reste au journal. Il crée d'abord un compte « Administrateur technique » pour la gestion courante : comptes, paramètres, appareils, journal, sauvegarde. Ce profil ne saisit et n'approuve rien, et ne peut pas donner le rôle de super administrateur.
+
+L'un ou l'autre crée ensuite les autres comptes dans Paramètres > Utilisateurs, et complète l'adresse, le téléphone et l'e-mail de la fondation dans Paramètres > Identité. Ils apparaissent sur les cartes, les tickets et la fiche d'adhésion.
 
 ## Régler la date de mise en service
 
-Le super admin règle cette date avant toute reprise des anciens membres. Elle se règle dans Paramètres > Identité.
+Le super administrateur ou l'administrateur technique règle cette date avant toute reprise des anciens membres. Elle se règle dans Paramètres > Identité.
 
 - Un ancien membre doit avoir une date d'adhésion antérieure à cette date. L'application et les règles de sécurité refusent les autres, pour tous les rôles.
 - Tant qu'elle n'est pas réglée, aucun ancien membre ne peut être enregistré. Les nouveaux membres ne sont pas concernés.

@@ -38,7 +38,7 @@ function Contenu({ a }: { a: Agents }) {
           { titre: "Carte", valeur: (x) => { const [texte, cls] = ETATS_SERVICE[carteEtEtat(a, x.id).etat]; return <span className={`tag ${cls}`}>{texte}</span>; } },
         ]} actions={(x) => <Lien a={`/agents/fiche?agent=${x.id}`} className="btn s">Fiche</Lien>} />
       )}
-      <p className="note">Fiches et montants réservés au comptable, au Directeur exécutif et au secrétaire général.</p>
+      <p className="note">Le secrétaire administratif tient les fiches. Les rémunérations sont réservées au comptable, au Directeur exécutif, au Trésorier général, au Président et au secrétaire général.</p>
     </>
   );
 }

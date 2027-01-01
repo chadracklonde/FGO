@@ -3,7 +3,7 @@ import { Coquille } from "../../composants/Coquille";
 import { aller } from "../../composants/Route";
 import type { Agent } from "../../domaine/agents";
 import { nomComplet } from "../../domaine/membre";
-import { peutVoirAgents } from "../../domaine/roles";
+import { peutVoirAgents, type Utilisateur } from "../../domaine/roles";
 import { carteDeLAgent, etatService } from "../../domaine/service";
 import { lireImageAgent } from "../../donnees/agents";
 import { useMagasin } from "../../donnees/magasin";
@@ -11,8 +11,8 @@ import { useAgents } from "../../donnees/suivi";
 
 export type Agents = NonNullable<ReturnType<typeof useAgents>>;
 
-export function CadreAgents({ titre, chemin, children }: { titre: string; chemin: string; children: (a: Agents) => ReactNode }) {
-  const permis = peutVoirAgents(useMagasin().utilisateur);
+export function CadreAgents({ titre, chemin, ouvert = peutVoirAgents, children }: { titre: string; chemin: string; ouvert?: (u: Utilisateur) => boolean; children: (a: Agents) => ReactNode }) {
+  const permis = ouvert(useMagasin().utilisateur);
   const a = useAgents(permis);
   return (
     <Coquille titre={titre} chemin={chemin}>

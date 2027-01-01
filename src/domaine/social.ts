@@ -148,6 +148,7 @@ export function indicateursSociaux(d: DonneesSociales, de: string, a: string): R
     "Femmes accompagnées": somme(d.accompagnements.filter((x) => dans(x.date)), (x) => x.participantes),
     "Associations actives": d.associations.filter((x) => x.active).length,
     "Participants aux formations": somme(d.formations.filter((x) => dans(x.date)), (x) => x.femmes + x.hommes),
+    "Dont femmes": somme(d.formations.filter((x) => dans(x.date)), (x) => x.femmes),
     "Dossiers de protection suivis": d.dossiers.filter((x) => x.ouvertLe <= a && (!x.closLe || x.closLe >= de)).length,
   };
 }

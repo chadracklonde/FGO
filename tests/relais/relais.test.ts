@@ -21,7 +21,7 @@ beforeEach(() => {
   base = {
     "annuaire/comptable": personne("comptable"), "annuaire/directeur": personne("directeur"), "annuaire/sg": personne("secretaire_general"),
     "annuaire/ca": personne("ca_ecriture"), "annuaire/parti": personne("directeur", false),
-    ...Object.fromEntries(["comptable", "directeur", "sg", "ca"].map((u) => [`utilisateurs/${u}`, { actif: true }])),
+    ...Object.fromEntries(["comptable", "directeur", "sg", "ca", "president", "tresorier", "projets", "genre"].map((u) => [`utilisateurs/${u}`, { actif: true }])),
     "depenses/d1": { libelle: "Loyer secret", montant: 12345, saisiPar: "comptable" },
     "annulations/v1": { rang: 1, motif: "Motif secret" },
     "conversations/c1": { membres: ["comptable", "directeur"], titre: "Titre secret" },
@@ -119,4 +119,24 @@ test("les envois notés depuis plus de 90 jours s'effacent", () => {
   proprietes.set("fait:depense:recent:1", String(Date.now()));
   g.resumer();
   expect([...proprietes.keys()].filter((k) => k.startsWith("fait:"))).toEqual(["fait:depense:recent:1"]);
+});
+
+test("chaque étape prévient la personne qui doit agir, et elle seule", () => {
+  const personne = (role: string) => ({ nom: role, email: `${role}@exemple.org`, role, actif: true });
+  Object.assign(base, {
+    "annuaire/president": personne("president"), "annuaire/tresorier": personne("tresorier"),
+    "avis_depenses/d1": { favorable: true }, "demandes_financement/f1": { objet: "Objet secret" }, "budgets/2027": { annee: 2027, rang: 2 }, "transmissions_budgets/2027_2": { par: "directeur" },
+    "avis_budgets/2027_2": { favorable: true }, "actes/a1": { titre: "Titre secret" }, "activites/v1": { rang: 1 }, "accompagnements/x1": { rang: 1 }, "formations/y1": { rang: 1 },
+  });
+  const attendus: [uid: string, type: string, id: string, roles: string[]][] = [
+    ["directeur", "avis_depense", "d1", ["president"]], ["projets", "financement", "f1", ["directeur", "secretaire_general"]], ["comptable", "budget", "2027_2", ["directeur"]],
+    ["directeur", "budget_transmis", "2027_2", ["tresorier"]], ["tresorier", "budget_avis", "2027_2", ["president"]], ["sg", "acte", "a1", ["president"]],
+    ["projets", "activite", "v1", ["directeur", "secretaire_general"]], ["genre", "accompagnement", "x1", ["directeur"]], ["genre", "formation", "y1", ["directeur"]],
+  ];
+  for (const [uid, type, id, roles] of attendus) {
+    courriels = [];
+    expect(signal(uid, type, id)).toEqual({ etat: "envoye" });
+    expect(destinataires()).toEqual(roles.map((r) => `${r}@exemple.org`));
+    expect(JSON.stringify(courriels)).not.toMatch(/Objet secret|Titre secret/);
+  }
 });

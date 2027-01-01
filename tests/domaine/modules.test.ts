@@ -77,7 +77,7 @@ describe("bénéficiaires", () => {
     expect(statistiquesSociales(d, 2026)).toEqual({ annee: 2026, personnes: 2, associations: 1, aides: 1, enfants: 1, familles: 0, dossiersOuverts: 1, femmesAccompagnees: 25, femmesFormees: 22, hommesFormes: 2 });
   });
   test("indicateurs d'une période", () => {
-    expect(indicateursSociaux(d, "2026-10-01", "2026-12-31")).toEqual({ "Femmes accompagnées": 20, "Associations actives": 1, "Participants aux formations": 24, "Dossiers de protection suivis": 1 });
+    expect(indicateursSociaux(d, "2026-10-01", "2026-12-31")).toEqual({ "Femmes accompagnées": 20, "Associations actives": 1, "Participants aux formations": 24, "Dont femmes": 22, "Dossiers de protection suivis": 1 });
     expect(indicateursSociaux(d, "2026-01-01", "2026-12-31")["Dossiers de protection suivis"]).toBe(2);
   });
 });

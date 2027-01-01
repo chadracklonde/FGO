@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 2.0, 1er janvier 2027. Nom de la plateforme à choisir.
+Version 2.1, 1er janvier 2027. Nom de la plateforme à choisir.
 
 Cette version reprend tout le document sur la base des orientations du Président du conseil d'administration. En cas de contradiction avec ce qui était décidé ou construit, les orientations du Président l'emportent ; la section 13 donne la liste des points remplacés. Les décisions prises ensuite sur les comptes d'administration sont à la section 8.
 
@@ -151,7 +151,7 @@ La RDC est membre de l'OHADA. Le référentiel applicable est donc le SYCEBNL (s
 
 - Comptes de trésorerie : caisse, banque, monnaie mobile, en dollars et en francs.
 - Saisie des recettes (cotisations automatiques, dons, autres) et des dépenses, avec la photo du justificatif. Seul le comptable saisit.
-- Rapprochements par le comptable, pour les six comptes : il compte la caisse, ou relève le solde de la banque et de la monnaie mobile, et l'application le compare au solde des écritures. Un écart est gardé avec son explication.
+- Rapprochements par le comptable, pour les six comptes : il compte la caisse, ou relève le solde de la banque et de la monnaie mobile, et l'application le compare au solde des écritures. Il joint la photo du relevé ou du comptage, et coche les écritures absentes du relevé. Un écart est gardé avec son explication.
 - Rapports : journal, solde par compte, recettes et dépenses par rubrique sur une période, budget comparé au réalisé, membres en retard.
 - Export en PDF et en tableur.
 - Clôture annuelle par le comptable : l'année close n'est plus modifiable et les soldes sont reportés.
@@ -289,6 +289,7 @@ Le chargé des projets tient ce module.
 - Il élabore le budget prévisionnel, par ligne.
 - Il enregistre les activités réalisées. Le Directeur exécutif les valide ou les renvoie avec un motif.
 - Il suit les indicateurs et les résultats : valeur visée, valeurs mesurées avec leur date.
+- En l'absence du Directeur exécutif, le secrétaire général valide les activités des projets. Une activité renvoyée se corrige et repart ; une activité validée ne change plus.
 - Il rédige les rapports techniques, les télécharge et les transmet au Directeur exécutif. Le Trésorier général et le Président les lisent et les téléchargent aussi.
 - Il consulte les dépenses imputées à ses projets, sans accès au reste des finances. Le comptable choisit le projet quand il saisit la dépense.
 - Il soumet les demandes de financement. Elles suivent le circuit des dépenses. Une demande approuvée autorise le budget ; chaque dépense est ensuite demandée, approuvée et payée selon ce circuit.
@@ -302,13 +303,15 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 - Associations féminines : nom, nombre de membres, activité, référente, activités d'accompagnement.
 - Protection de l'enfant et familles : dossiers sensibles (voir ci-dessous).
 - Formations et actions de sensibilisation : thème, date, lieu, nombre de femmes et d'hommes.
-- Rapports périodiques, et indicateurs de genre et de protection : femmes accompagnées, associations appuyées, enfants et familles suivis, part des femmes dans les formations.
+- Validation : le Directeur exécutif valide les accompagnements, les formations et les actions de sensibilisation, ou les renvoie avec un motif. Il ne lit à cette occasion que ce que son profil lit déjà. Le secrétaire général n'a pas accès à ce module et ne le remplace pas ici. Une activité renvoyée ne compte pas dans les chiffres tant qu'elle n'est pas corrigée.
+- Rapports périodiques, et indicateurs de genre et de protection : femmes accompagnées, associations appuyées, dossiers de protection suivis, participants aux formations, dont les femmes. Le rapport ne contient que des totaux.
 
 ### Dossiers sensibles des enfants et des familles
 
 - Seuls la chargée genre et le Directeur exécutif les lisent. Ils sont fermés à tous les autres profils, y compris le Président et les deux profils d'administration.
 - Le Président voit des chiffres, sans noms.
-- Ils ne contiennent pas de photo. Chaque ouverture est inscrite au journal, avec le numéro du dossier seulement.
+- Ils ne contiennent pas de photo. Chaque ouverture est inscrite au journal, avec le numéro du dossier seulement, et demande une connexion.
+- La copie gardée sur l'appareil s'efface quand la personne se déconnecte, si plus aucune saisie n'attend et si l'application n'est pas ouverte dans un autre onglet.
 - Ils ne figurent sur aucune page publique, dans aucun rapport, ni dans la sauvegarde d'un profil qui ne peut pas les lire. Il n'en existe donc pas de copie téléchargée.
 - La personne qui administre le projet Firebase garde un accès technique à toute la base. La fondation limite cet accès et le connaît.
 
@@ -316,20 +319,21 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 
 ### Procès-verbaux et actes
 
-- Le secrétaire général tient les procès-verbaux : date, lieu, présences, ordre du jour, résolutions. Une fois adopté, un procès-verbal ne change plus.
-- Il tient le registre des actes et des décisions. Une décision stratégique attend la validation du Président, qui l'approuve ou la rejette avec un motif.
+- Le secrétaire général tient les procès-verbaux : réunion, date, présents, décisions. Le projet se corrige jusqu'à l'ajout de la photo de la copie signée ; ensuite, il ne change plus.
+- Il tient le registre des actes et des décisions. Un acte enregistré ne change plus.
+- Décisions stratégiques : le secrétaire général les soumet, le Président les valide ou les renvoie avec un motif. Par délégation expresse, le secrétaire général peut valider, sauf une décision qu'il a soumise. Une décision renvoyée se soumet de nouveau sous un autre numéro.
 - Le conseil, le Président et le Trésorier général lisent ces documents. Le Directeur exécutif lit les actes, pour les exécuter.
 
 ### Délégation
 
 - Le Président délègue des prérogatives au secrétaire général par un acte enregistré : prérogatives (approbation des dépenses, des budgets, des décisions), dates de début et de fin, motif.
-- Aucun plafond n'est imposé. La délégation s'arrête à sa date de fin, ou quand le Président la retire.
+- Le Président peut fixer un plafond par dépense ; rien ne l'y oblige. La délégation s'arrête à sa date de fin, ou quand le Président la retire.
 - Sans délégation en cours, le secrétaire général n'exerce aucune prérogative du Président. Une décision prise par délégation le dit.
 - Le remplacement du Directeur exécutif absent est une règle distincte et ne demande pas de délégation.
 
 ### Courrier
 
-- Le secrétaire administratif enregistre le courrier reçu et envoyé : numéro, date, correspondant, objet, suite à donner, photo du document.
+- Le secrétaire administratif enregistre le courrier reçu et envoyé : numéro, date, correspondant, objet, personne à qui il est orienté, photo du document. Un courrier reçu est à traiter, puis traité, puis archivé avec une cote.
 
 ### Archives
 
@@ -367,7 +371,7 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 
 ### Notifications par e-mail (avec la messagerie et le forum)
 
-- Envoi immédiat à qui doit agir : dépense à approuver (Directeur exécutif, puis Président après l'avis), annulation de reçu à approuver, carte à valider.
+- Envoi immédiat à qui doit agir : dépense à approuver (Directeur exécutif, puis Président après l'avis), annulation de reçu à approuver, carte à valider, budget à transmettre, à examiner ou à approuver, décision stratégique à valider, activité à valider.
 - Une fois par jour : un résumé des messages et des sujets non lus.
 - L'e-mail part quand l'appareil de l'auteur est connecté. Il ne reprend pas le contenu du message ni de montant.
 - Envoi par un relais Google Apps Script depuis un compte de la fondation, sans frais. Un compte Google ordinaire écrit à 100 destinataires par jour, un compte Google Workspace à 1 500 ([quotas](https://developers.google.com/apps-script/guides/services/quotas)). À essayer avant de s'y engager.
@@ -556,6 +560,7 @@ Si l'association dispose plus tard d'un budget, les photos pourront passer dans 
 | beneficiaires, aides | Personnes aidées et aides remises | identité, situation, nature, valeur, projet, décharge |
 | associations_feminines, accompagnements, formations | Programmes | membres, activité, participants |
 | dossiers_sensibles | Enfants et familles, accès restreint | numéro, motif, responsable, suivi |
+| validations_activites, validations_sociales | Validation des activités par le Directeur | activité, décision, motif |
 | statistiques_sociales | Chiffres sans noms | totaux par période |
 | dons | Dons et donateurs | donateur, date, montant ou bien, devise, projet |
 | inventaire | Biens | numéro, bien, acquisition, valeur, détenteur, état |

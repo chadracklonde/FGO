@@ -4,6 +4,8 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 
 « construit » : l'écran est dans l'application et a été essayé sur les émulateurs, pas encore sur le projet réel.
 
+Les écrans des lots 1 et 2 suivent les orientations du Président depuis le 1er janvier 2027 : profils, circuit d'approbation, seuil, budget. L'écran de suppression et de remise à zéro (Paramètres) a été construit sans maquette ; il reste à valider.
+
 ## Lot 1
 
 ### Accès et navigation
@@ -90,6 +92,15 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 | 34 | Caisses, change et clôture | validé, construit |
 | 35 | Budget annuel | validé, construit |
 | 36 | États annuels | validé, construit |
+| 70 | Circuit du budget annuel | validé, construit |
+| 71 | Rapprochements de caisse, de banque et de monnaie mobile | validé, construit |
+
+### Contrôle financier
+
+| N° | Écran | État |
+|---|---|---|
+| 67 | Contrôle du Trésorier général | validé, construit |
+| 68 | Approbation au-dessus du seuil | validé, construit |
 
 ### Agents
 
@@ -122,16 +133,37 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 
 | N° | Écran | État |
 |---|---|---|
-| 45 | Liste des bénéficiaires | à maquetter |
-| 46 | Fiche d'un bénéficiaire | à maquetter |
-| 47 | Remise d'une aide | à maquetter |
+| 45 | Liste des bénéficiaires | validé, construit |
+| 46 | Fiche d'un bénéficiaire | validé, construit |
+| 47 | Remise d'une aide | validé, construit |
+| 60 | Accompagnement des associations et des familles | validé, construit |
+| 61 | Dossiers sensibles des enfants et des familles | validé, construit |
+| 62 | Formations et sensibilisation | validé, construit |
+| 63 | Rapports périodiques et indicateurs | validé, construit |
+
+Sur les écrans 60 et 62, le Directeur exécutif valide ou renvoie chaque activité. Il n'y lit rien de plus que ce que son profil lit déjà.
 
 ### Projets
 
 | N° | Écran | État |
 |---|---|---|
-| 48 | Liste des projets | à maquetter |
-| 49 | Fiche et clôture d'un projet | à maquetter |
+| 48 | Liste des projets | validé, construit |
+| 49 | Fiche d'un projet | validé, construit |
+
+### Conseil d'administration
+
+| N° | Écran | État |
+|---|---|---|
+| 64 | Procès-verbaux et actes | validé, construit |
+| 69 | Délégation du Président | validé, construit |
+| 72 | Décisions stratégiques à valider | validé, construit |
+
+### Courrier et archives
+
+| N° | Écran | État |
+|---|---|---|
+| 65 | Courrier reçu et envoyé | validé, construit |
+| 66 | Archives | validé, construit |
 
 ### Dons
 

@@ -7,11 +7,23 @@
  */
 
 var DIRECTION = ["directeur", "secretaire_general"];
-var APPROBATION = ["comptable", "directeur", "secretaire_general"];
+var PRESIDENCE = ["president"];
 
 var IMMEDIATS = {
-  depense: { collection: "depenses", roles: APPROBATION, texte: "Une dépense attend une approbation" },
-  paie: { collection: "paies", roles: APPROBATION, texte: "Une liste de paie attend une approbation" },
+  depense: { collection: "depenses", roles: DIRECTION, texte: "Une dépense attend une approbation" },
+  paie: { collection: "paies", roles: DIRECTION, texte: "Une liste de paie attend une approbation" },
+  financement: { collection: "demandes_financement", roles: DIRECTION, texte: "Une demande de financement attend une approbation" },
+  avis_depense: { collection: "avis_depenses", roles: PRESIDENCE, texte: "Une dépense attend la décision du Président" },
+  avis_paie: { collection: "avis_paies", roles: PRESIDENCE, texte: "Une liste de paie attend la décision du Président" },
+  avis_financement: { collection: "avis_financements", roles: PRESIDENCE, texte: "Une demande de financement attend la décision du Président" },
+  // L'identifiant du signal porte le rang, « 2027_2 » ; celui du budget, l'année seule.
+  budget: { collection: "budgets", roles: ["directeur"], texte: "Un budget attend sa transmission", parAnnee: true },
+  budget_transmis: { collection: "transmissions_budgets", roles: ["tresorier"], texte: "Un budget attend l'avis du Trésorier général" },
+  budget_avis: { collection: "avis_budgets", roles: PRESIDENCE, texte: "Un budget attend la décision du Président" },
+  acte: { collection: "actes", roles: PRESIDENCE, texte: "Une décision stratégique attend une validation" },
+  activite: { collection: "activites", roles: DIRECTION, texte: "Une activité de projet attend une validation" },
+  accompagnement: { collection: "accompagnements", roles: ["directeur"], texte: "Une activité d'accompagnement attend une validation" },
+  formation: { collection: "formations", roles: ["directeur"], texte: "Une formation ou une sensibilisation attend une validation" },
   annulation: { collection: "annulations", roles: DIRECTION, texte: "Une annulation de reçu attend une décision" },
   annulation_finance: { collection: "demandes_finances", roles: DIRECTION, texte: "Une annulation attend une décision" },
   carte: { collection: "cartes_membres", roles: DIRECTION, texte: "Une carte de membre attend une validation" },
@@ -58,7 +70,7 @@ function traiter(e) {
 /** Écrit tout de suite aux personnes qui doivent agir, une fois par objet et par demande. */
 function prevenir(s, auteur) {
   var genre = IMMEDIATS[s.type];
-  var objet = lire(s.jeton, genre.collection + "/" + s.id);
+  var objet = lire(s.jeton, genre.collection + "/" + (genre.parAnnee ? s.id.split("_")[0] : s.id));
   if (!objet.donnees) return objet.code >= 500 ? "plus_tard" : "introuvable";
   var proprietes = PropertiesService.getScriptProperties();
   var cle = "fait:" + s.type + ":" + s.id + ":" + (objet.donnees.rang || 1);

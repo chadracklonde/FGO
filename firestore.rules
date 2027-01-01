@@ -422,10 +422,20 @@ service cloud.firestore {
         && get(chemin('cartes_membres', code)).data.active == true;
     }
 
-    // Dernière impression d'une carte validée. Chaque impression va aussi au journal.
+    // Impressions d'une carte validée : la dernière, et la liste de toutes. Chaque impression va aussi au journal.
     match /impressions_cartes/{code} {
       allow read: if actif();
-      allow create, update: if request.resource.data.keys().hasOnly(['par', 'le', 'signee'])
+      function ajouteUnTirage() {
+        let avant = resource == null ? [] : resource.data.tirages;
+        let apres = request.resource.data.tirages;
+        return apres is list && apres.size() == avant.size() + 1
+          && apres.hasAll(avant)
+          && apres[avant.size()].keys().hasOnly(['le', 'signee'])
+          && apres[avant.size()].le is int
+          && apres[avant.size()].signee == request.resource.data.signee;
+      }
+      allow create, update: if request.resource.data.keys().hasOnly(['par', 'le', 'signee', 'tirages'])
+        && ajouteUnTirage()
         && request.resource.data.par == request.auth.uid
         && request.resource.data.le == request.time
         && request.resource.data.signee is bool

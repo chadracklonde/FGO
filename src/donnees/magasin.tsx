@@ -6,7 +6,7 @@ import { copiePublique, historiquePublic, type CarteMembre, type CartePublique }
 import { etatDuMembre, type EtatDuMembre } from "../domaine/cotisant";
 import type { Membre } from "../domaine/membre";
 import { aujourdhui, moisDe } from "../domaine/mois";
-import { motifDuRecu } from "../domaine/recu";
+import { motifDuRecu, reconstruireRecu, type DonneesRecu } from "../domaine/recu";
 import { categorieDuMois } from "../domaine/repartition";
 import type { Utilisateur } from "../domaine/roles";
 import type { Categorie } from "../domaine/types";
@@ -50,7 +50,7 @@ interface Collections {
   ecarts: Controle[];
   cartes_membres: CarteMembre[];
   validations_cartes: ({ code: string } & Partial<Decision>)[];
-  impressions_cartes: { code: string; le: number; signee: boolean }[];
+  impressions_cartes: { code: string; le: number; signee: boolean; tirages?: { le: number; signee: boolean }[] }[];
 }
 
 export interface Magasin extends Collections {
@@ -68,6 +68,8 @@ export interface Magasin extends Collections {
   /** `enMoins` : reçus à ignorer, pour prévoir une annulation. */
   etat: (m: Membre, enPlus?: Versement[], enMoins?: string[]) => EtatDuMembre;
   motifDe: (m: Membre, recuId: string) => string;
+  /** Contenu complet d'un reçu déjà enregistré, pour le réimprimer. */
+  recuDe: (m: Membre, recuId: string) => DonneesRecu | null;
   categorieDe: (m: Membre) => Categorie | undefined;
   copieDe: (m: Membre, photo: string | null, enPlus?: Versement[], enMoins?: string[], publique?: Association["publique"]) => CartePublique;
   carteActive: (m: Membre) => CarteMembre | undefined;
@@ -181,6 +183,7 @@ export function FournisseurDeDonnees({ utilisateur: u, children }: { utilisateur
       annules,
       etat,
       motifDe: (m, recuId) => motifDuRecu(m, versementsDe(m, []), annules, tarifs, moisCourant, recuId, categorieDe(m)?.nom ?? ""),
+      recuDe: (m, recuId) => reconstruireRecu(m, versementsDe(m, []), annules, tarifs, recuId, categorieDe(m)?.nom ?? ""),
       categorieDe,
       carteActive: (m) => donnees.cartes_membres.find((c) => c.membreId === m.id && c.active),
       copieDe: (m, photo, enPlus = [], enMoins = [], publique = association.publique) => {

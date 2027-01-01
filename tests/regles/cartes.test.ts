@@ -1,6 +1,6 @@
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { deleteDoc, deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
-import { afterAll, beforeAll, beforeEach, test } from "vitest";
+import { arrayUnion, deleteDoc, deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { accepte, en, ficheTest, lotDeVersement, ouvrir, refuse, semer } from "./outils";
 
 const code = "c".repeat(32);
@@ -106,7 +106,8 @@ test("le plus gros encaissement passe en une opération : deux parts, carnet, ph
 
 test("l'impression d'une carte validée : avec signature pour le directeur et le super admin, sans pour le secrétaire général", async () => {
   await accepte(preparer("comptable"));
-  const noter = (uid: string, signee: boolean, o = {}) => setDoc(doc(en(env, uid), "impressions_cartes", code), { par: uid, le: serverTimestamp(), signee, ...o });
+  let instant = 0;
+  const noter = (uid: string, signee: boolean, o = {}) => setDoc(doc(en(env, uid), "impressions_cartes", code), { par: uid, le: serverTimestamp(), signee, tirages: arrayUnion({ le: ++instant, signee }), ...o }, { merge: true });
   await refuse(noter("directeur", true));
   await accepte(setDoc(doc(en(env, "directeur"), "validations_cartes", code), { par: "directeur", le: serverTimestamp(), absenceDirecteur: false }));
   for (const uid of ["comptable", "secretaire", "ca", "lecteur"]) await refuse(noter(uid, false));
@@ -115,6 +116,10 @@ test("l'impression d'une carte validée : avec signature pour le directeur et le
   await accepte(noter("sg", false));
   await accepte(noter("directeur", true));
   await accepte(noter("admin", true));
+  const s = await getDoc(doc(en(env, "ca"), "impressions_cartes", code));
+  expect(s.data()!.tirages).toEqual([false, true, true].map((signee) => ({ le: expect.any(Number), signee })));
+  await refuse(noter("admin", true, { tirages: [] }));
+  await refuse(noter("admin", true, { tirages: arrayUnion({ le: 99, signee: false }) }));
 });
 
 test("une carte perdue est remplacée en une opération", async () => {

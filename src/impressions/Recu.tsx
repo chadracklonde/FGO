@@ -3,25 +3,8 @@ import { Logo } from "../composants/Logo";
 import type { Association } from "../domaine/association";
 import { formatDate, nomLong } from "../domaine/mois";
 import { formatCdf, formatMontant, formatUsd } from "../domaine/montants";
+import type { DonneesRecu } from "../domaine/recu";
 import type { PartDeMois } from "../domaine/repartition";
-import type { Devise } from "../domaine/types";
-
-/** Contenu d'un reçu, figé au moment du versement. */
-export interface DonneesRecu {
-  numero: string;
-  codePublic: string;
-  recuDe: string;
-  montant: number;
-  devise: Devise;
-  taux: number;
-  cents: number;
-  motif: string;
-  surplus: { adhesionCents: number; cotisationsCents: number; parts: PartDeMois[] } | null;
-  resteLibelle: string;
-  resteCents: number;
-  date: string;
-  encaissePar: string;
-}
 
 export const detailDuMois = (p: PartDeMois) =>
   `${formatUsd(p.verseCents)}${p.resteCents ? ` · reste ${formatUsd(p.resteCents)}` : " · soldé"}${p.tolere ? " (petit reste toléré)" : ""}`;

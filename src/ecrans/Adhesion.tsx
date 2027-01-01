@@ -76,6 +76,7 @@ export function Adhesion() {
           <p className="note">{cree.ancien ? "Membre déjà enregistré avant la mise en service : l'adhésion est notée comme payée, sans reçu ni recette." : "La carte de membre sera délivrée quand l'adhésion sera entièrement payée."}</p>
           <div className="row">
             {peutEncaisser(d.utilisateur, jour) && <Lien a={`/encaisser?membre=${cree.id}`} className="btn">Encaisser l'adhésion</Lien>}
+            <Lien a={`/fiche-adhesion?membre=${cree.id}`} className="btn s">Imprimer la fiche à signer</Lien>
             <button type="button" className="btn s" onClick={() => { setF(neuve()); setPhoto(null); setCree(null); }}>Saisir une autre fiche</button>
           </div>
         </div>
@@ -168,7 +169,7 @@ export function Adhesion() {
           </div>
         </div>
         {erreur && <div className="al bad" role="alert">{erreur}</div>}
-        <div className="row"><button type="submit" className="btn">Enregistrer la fiche</button></div>
+        <div className="row"><button type="submit" className="btn">Enregistrer la fiche</button><Lien a="/fiche-adhesion" className="btn s">Imprimer une fiche vierge</Lien></div>
       </form>
     </Coquille>
   );

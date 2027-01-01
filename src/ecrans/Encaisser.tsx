@@ -9,7 +9,7 @@ import { civilite, initiales, nomComplet, numeroDeFiche, type Membre } from "../
 import { aujourdhui, finDuMois, formatDate, moisDe, nomCourt, nomLong } from "../domaine/mois";
 import { ecartDeTaux, equivalentCents, formatCdf, formatMontant, formatUsd, lireMontant } from "../domaine/montants";
 import { formatNumero } from "../domaine/numeros";
-import { apercu, libelleDuMotif, resumeDesMois } from "../domaine/recu";
+import { apercu, libelleDuMotif, libelleDuReste, resumeDesMois, type DonneesRecu } from "../domaine/recu";
 import { resteDuMois } from "../domaine/repartition";
 import { peutEncaisser, peutPreparerCarte } from "../domaine/roles";
 import { tarifDuMois } from "../domaine/tarifs";
@@ -24,7 +24,7 @@ import { ajouterSouche, passerAuCarnet } from "../donnees/souches";
 import { encaisser, type RecuEmis } from "../donnees/versements";
 import { Carte } from "../impressions/Carte";
 import { imprimer } from "../impressions/imprimer";
-import { detailDuMois, Recu, texteDuRecu, type DonneesRecu } from "../impressions/Recu";
+import { detailDuMois, Recu, texteDuRecu } from "../impressions/Recu";
 import { COULEURS } from "./Membres";
 
 type Etape = "saisie" | "question" | "electronique" | "carnet";
@@ -98,7 +98,7 @@ function Versement({ m, recommencer }: { m: Membre; recommencer: () => void }) {
   const cotisation = categorie ? tarifDuMois(categorie.tarifs, mois).cotisationCents : 0;
   const statut = statutDeCotisation(m, avant, mois);
   const fin = formatDate(finDuMois(mois));
-  const resteLibelle = estAdh ? "Reste sur l'adhésion" : `Reste dû au ${fin}`;
+  const resteLibelle = libelleDuReste(estAdh, mois);
   const resteCents = estAdh ? a.resteAdhesionCents : apres.resteCents;
   const touches = resumeDesMois(a.parts);
   const surplus = estAdh && a.surplusCents > 0;
@@ -127,7 +127,7 @@ function Versement({ m, recommencer }: { m: Membre; recommencer: () => void }) {
         numero: recu.numero, codePublic: recu.codePublic, recuDe: civilite(m) + nomComplet(m), montant: montant!, devise, taux: t, cents,
         motif: libelleDuMotif(a, estAdh, categorie?.nom ?? ""),
         surplus: surplus ? { adhesionCents: a.partAdhesionCents, cotisationsCents: a.surplusCents, parts: a.parts } : null,
-        resteLibelle, resteCents, date, encaissePar: u.nom,
+        parts: a.parts, resteLibelle, resteCents, date, encaissePar: u.nom,
       },
     });
     return recu;
@@ -246,7 +246,7 @@ function Versement({ m, recommencer }: { m: Membre; recommencer: () => void }) {
               </div>
             </div>
           )}
-          {etape === "electronique" && emis && <RecuElectronique donnees={emis.donnees} titre={estAdh ? "Reçu électronique d'adhésion" : "Reçu électronique"} versCarnet={() => setEtape("carnet")}>{suite}</RecuElectronique>}
+          {etape === "electronique" && emis && <RecuElectronique donnees={emis.donnees} recuId={emis.recu.recuId} titre={estAdh ? "Reçu électronique d'adhésion" : "Reçu électronique"} versCarnet={() => setEtape("carnet")}>{suite}</RecuElectronique>}
           {etape === "carnet" && <RecuDuCarnet emis={emis?.recu ?? null} prochain={formatNumero(appareil.serie, appareil.recu + 1)} emettre={emettre} corriger={() => setEtape("saisie")}>{suite}</RecuDuCarnet>}
         </div>
       </div>
@@ -254,7 +254,7 @@ function Versement({ m, recommencer }: { m: Membre; recommencer: () => void }) {
   );
 }
 
-function RecuElectronique({ donnees, titre, versCarnet, children }: { donnees: DonneesRecu; titre: string; versCarnet: () => void; children: React.ReactNode }) {
+function RecuElectronique({ donnees, recuId, titre, versCarnet, children }: { donnees: DonneesRecu; recuId: string; titre: string; versCarnet: () => void; children: React.ReactNode }) {
   const { association } = useMagasin();
   const ref = useRef<HTMLDivElement>(null);
   const [message, setMessage] = useState<Message | null>(null);
@@ -275,6 +275,7 @@ function RecuElectronique({ donnees, titre, versCarnet, children }: { donnees: D
       <div className="row" style={{ justifyContent: "center" }}>
         <button type="button" className="btn" onClick={() => imprimer(ref.current!.firstElementChild as HTMLElement, "margin:3mm")}>Imprimer (ticket)</button>
         <button type="button" className="btn" onClick={() => void envoyer()}>Envoyer</button>
+        <Lien a={`/ticket?recu=${recuId}`} className="btn s">Petite imprimante, 58 ou 80 mm</Lien>
         <button type="button" className="btn s" onClick={versCarnet}>Impression impossible : reçu du carnet</button>
       </div>
       {message && <div className={`al ${message.cls}`} role="status">{message.texte}</div>}

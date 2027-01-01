@@ -14,7 +14,9 @@ import { Compte } from "./ecrans/Compte";
 import { Cotisations } from "./ecrans/Cotisations";
 import { Encaisser } from "./ecrans/Encaisser";
 import { Fiche } from "./ecrans/Fiche";
+import { FicheImprimee } from "./ecrans/FicheImprimee";
 import { Import } from "./ecrans/Import";
+import { Impression } from "./ecrans/Impression";
 import { Membres } from "./ecrans/Membres";
 import { MotDePasseOublie } from "./ecrans/MotDePasseOublie";
 import { Refusees } from "./ecrans/Refusees";
@@ -27,6 +29,7 @@ import { PagePublique } from "./ecrans/parametres/PagePublique";
 import { Sauvegarde } from "./ecrans/parametres/Sauvegarde";
 import { Signature } from "./ecrans/parametres/Signature";
 import { Utilisateurs } from "./ecrans/parametres/Utilisateurs";
+import { TicketDeCaisse } from "./ecrans/TicketDeCaisse";
 import { Souches } from "./ecrans/Souches";
 import { Versements } from "./ecrans/Versements";
 
@@ -41,6 +44,9 @@ function Ecran() {
   if (chemin === "/encaisser") return <Encaisser key={parametres.get("membre")} membreId={parametres.get("membre")} />;
   if (chemin === "/souches") return <Souches />;
   if (chemin === "/import") return <Import />;
+  if (chemin === "/impression") return <Impression key={parametres.get("membre")} membreId={parametres.get("membre")} />;
+  if (chemin === "/fiche-adhesion") return <FicheImprimee key={parametres.get("membre")} membreId={parametres.get("membre")} />;
+  if (chemin === "/ticket") return <TicketDeCaisse key={parametres.get("recu")} recuId={parametres.get("recu")} />;
   if (chemin === "/refusees") return <Refusees />;
   if (chemin === "/compte") return <Compte />;
   if (chemin === "/parametres") return <Identite />;

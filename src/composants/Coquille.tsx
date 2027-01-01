@@ -64,7 +64,7 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
   const famille = FAMILLE.includes(chemin);
   const groupe = GROUPES.find((g) => g.onglets.some(([a]) => a === chemin));
   const onglets = ongletsDe(chemin, utilisateur);
-  const actif = (a: string) => a === chemin || (a === "/membres" && ["/import", "/fiche"].includes(chemin)) || onglets.some(([o]) => o === a);
+  const actif = (a: string) => a === chemin || (a === "/membres" && ["/import", "/fiche", "/fiche-adhesion"].includes(chemin)) || onglets.some(([o]) => o === a);
 
   async function quitter() {
     const n = saisies.filter((s) => s.etat === "attente").length;

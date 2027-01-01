@@ -1,4 +1,5 @@
-import { useEffect, useState, type HTMLInputTypeAttribute, type ReactNode } from "react";
+import { useState, type HTMLInputTypeAttribute, type ReactNode } from "react";
+import { usePhoto } from "../composants/photo";
 import { Coquille } from "../composants/Coquille";
 import { GrilleDesMois } from "../composants/GrilleDesMois";
 import { Lien } from "../composants/Route";
@@ -53,12 +54,7 @@ function Detail({ m }: { m: Membre }) {
   const [depart, setDepart] = useState<SaisieModification | null>(null);
   const [f, setF] = useState<SaisieModification>(() => champsModifiables(m));
   const [message, setMessage] = useState<{ cls: string; texte: string } | null>(null);
-  const [photo, setPhoto] = useState<string | null>(null);
-  useEffect(() => {
-    let actuel = true;
-    lirePhoto(m.id).then((x) => { if (actuel) setPhoto(x); }, () => {});
-    return () => { actuel = false; };
-  }, [m.id, d.enLigne]);
+  const photo = usePhoto(m.id, d.enLigne).photo ?? null;
 
   function editer() {
     setMessage(null);
@@ -109,6 +105,7 @@ function Detail({ m }: { m: Membre }) {
             <div className="row">
               {peutEncaisser(u, jour) && <Lien a={`/encaisser?membre=${m.id}`} className="btn">Encaisser</Lien>}
               {peutEditerFiches(u) && <button type="button" className="btn s" onClick={editer}>{depart ? "Enregistrer la modification" : "Modifier"}</button>}
+              {!depart && <Lien a={`/fiche-adhesion?membre=${m.id}`} className="btn s">Imprimer la fiche</Lien>}
               {depart && <button type="button" className="chip" onClick={() => { setDepart(null); setMessage(null); }}>Abandonner</button>}
             </div>
             {message && <div className={`al ${message.cls}`} role={message.cls === "bad" ? "alert" : "status"}>{message.texte}</div>}

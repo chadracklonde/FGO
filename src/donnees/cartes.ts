@@ -1,4 +1,4 @@
-import { doc, getDoc, serverTimestamp, type WriteBatch } from "firebase/firestore";
+import { arrayUnion, doc, getDoc, serverTimestamp, type WriteBatch } from "firebase/firestore";
 import type { CarteMembre, CartePublique } from "../domaine/carte";
 import type { Membre } from "../domaine/membre";
 import { aujourdhui } from "../domaine/mois";
@@ -44,7 +44,7 @@ export function remplacerCarte(u: Utilisateur, perdue: CarteMembre, m: Membre, c
 export function noterImpression(u: Utilisateur, c: CarteMembre, numero: string, signee: boolean, validee: boolean): void {
   void envoyerLot(
     { uid: u.uid, action: signee ? "carte imprimée avec signature et sceau" : validee ? "carte imprimée sans signature" : "carte imprimée sans validation", objet: `membres/${c.membreId}`, resume: `Impression de la carte ${numero}` },
-    (lot) => { if (validee) lot.set(doc(db, "impressions_cartes", c.code), { par: u.uid, le: serverTimestamp(), signee }); },
+    (lot) => { if (validee) lot.set(doc(db, "impressions_cartes", c.code), { par: u.uid, le: serverTimestamp(), signee, tirages: arrayUnion({ le: Date.now(), signee }) }, { merge: true }); },
   );
 }
 

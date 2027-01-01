@@ -51,6 +51,7 @@ export function Versements({ recherche = "" }: { recherche?: string }) {
   const souche = (r: Recu) => { const [texte, cls] = r.souche ? ETATS[r.souche] : ["envoyé ou imprimé", ""]; return <span className={`tag ${cls}`}>{texte}</span>; };
   const annulation = (r: Recu) => `Annulé : ${r.demande!.motif}. Demandé par ${auteur(r)}, approuvé ${signataire(r.decision)}.`;
   const refus = (r: Recu) => `Demande d'annulation refusée ${signataire(r.decision)}.`;
+  const ticket = (r: Recu) => r.carnet === null && r.etat !== "annule" && <Lien a={`/ticket?recu=${r.recuId}`}>Ticket</Lien>;
   const barre = (r: Recu) => (r.etat === "annule" ? "raye" : "");
 
   return (
@@ -102,7 +103,7 @@ export function Versements({ recherche = "" }: { recherche?: string }) {
             {r.etat === "annule" && <div className="al bad" style={{ fontSize: 14 }}>{annulation(r)}</div>}
             {r.etat === "refus" && <div className="note">{refus(r)}</div>}
             {r.etat === "demande" && <div className="al warn" style={{ fontSize: 14 }}>Annulation demandée : {r.demande!.motif}. {auteur(r)}. Le versement compte encore.</div>}
-            {r.etat !== "annule" && <div className="row" style={{ justifyContent: "space-between" }}>{souche(r)}{demandable(r) && <button type="button" className="chip" onClick={() => ouvrir(r)}>Demander l'annulation</button>}</div>}
+            {r.etat !== "annule" && <div className="row" style={{ justifyContent: "space-between" }}>{souche(r)}<span className="row" style={{ gap: 6 }}>{ticket(r)}{demandable(r) && <button type="button" className="chip" onClick={() => ouvrir(r)}>Demander l'annulation</button>}</span></div>}
           </div>
         ))}
       </div>
@@ -129,7 +130,7 @@ export function Versements({ recherche = "" }: { recherche?: string }) {
                 </td>
                 <td className={`num ${barre(r)}`}>{r.somme}</td>
                 <td><span className={barre(r)}>{mode(r)}</span>{r.etat !== "annule" && <div>{souche(r)}</div>}</td>
-                <td>{demandable(r) && <button type="button" className="chip" aria-label={`Demander l'annulation du reçu ${r.v.numero}`} onClick={() => ouvrir(r)}>Demander</button>}</td>
+                <td><span className="row" style={{ gap: 6 }}>{demandable(r) && <button type="button" className="chip" aria-label={`Demander l'annulation du reçu ${r.v.numero}`} onClick={() => ouvrir(r)}>Demander</button>}{ticket(r)}</span></td>
               </tr>
             ))}
           </tbody>

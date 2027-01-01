@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { usePhoto } from "../composants/photo";
 import { Coquille } from "../composants/Coquille";
 import { Lien } from "../composants/Route";
 import { signataire } from "../domaine/annulations";
@@ -8,7 +9,6 @@ import { formatUsd } from "../domaine/montants";
 import { peutImprimerSignee, peutValiderCarte, peutVoirCartes } from "../domaine/roles";
 import { lireSignatures, noterImpression, remplacerCarte, validerCarte } from "../donnees/cartes";
 import { useMagasin } from "../donnees/magasin";
-import { lirePhoto } from "../donnees/membres";
 import { Carte } from "../impressions/Carte";
 import { imprimer } from "../impressions/imprimer";
 
@@ -72,20 +72,13 @@ function Detail({ l: { c, m, etat }, message, suivre }: { l: Ligne; message: str
   const d = useMagasin();
   const u = d.utilisateur;
   const ref = useRef<HTMLDivElement>(null);
-  const [photo, setPhoto] = useState<string | null | undefined>(undefined);
-  const [photoAbsente, setPhotoAbsente] = useState(false);
+  const { photo, absente: photoAbsente } = usePhoto(m.id, d.enLigne);
   const [tirage, setTirage] = useState<{ signature?: string; sceau?: string; fonction?: string } | null>(null);
   const [confirme, setConfirme] = useState(false);
   const [erreur, setErreur] = useState("");
   const soldee = d.etat(m).adhesion.soldee;
   const validation = d.validations_cartes.find((v) => v.code === c.code);
   const pret = photo !== undefined && !tirage;
-
-  useEffect(() => {
-    let actuel = true;
-    lirePhoto(m.id).then((x) => { if (actuel) { setPhoto(x); setPhotoAbsente(false); } }, () => { if (actuel) setPhotoAbsente(true); });
-    return () => { actuel = false; };
-  }, [m.id, d.enLigne]);
 
   // La carte est redessinée avec ou sans signature, puis imprimée quand ses images sont prêtes.
   useEffect(() => {
@@ -139,6 +132,7 @@ function Detail({ l: { c, m, etat }, message, suivre }: { l: Ligne; message: str
           <p className="note">Les images de la signature et du sceau sont réservées au Directeur exécutif et au super admin.</p>
         </>
       ))}
+      {soldee && <Lien a={`/impression?membre=${m.id}`}>Aperçu et impression, carte ou feuille A4</Lien>}
       {soldee && !confirme && <button type="button" className={etat === "imprimee" ? "btn s" : "chip"} disabled={!pret} onClick={() => setConfirme(true)}>Déclarer perdue et remplacer</button>}
       {confirme && (
         <div className="al bad">

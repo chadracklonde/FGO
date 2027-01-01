@@ -190,3 +190,42 @@ a.tag.bad{color:#8f1f14}a.tag.ok{color:#135c22}
 .verdict{text-align:center}
 .photo-publique{width:120px;height:150px;object-fit:cover;border-radius:8px;align-self:center}
 .entree{border-bottom:1px solid #e6eeec;padding:10px 0}
+.apercu-ticket{zoom:1.35;display:flex;justify-content:center}
+.ticket{background:#fff;color:#000;font-size:11px;line-height:1.35;display:flex;flex-direction:column;gap:2px;box-sizing:content-box}
+.apercu-ticket .ticket{padding:5mm;border:1px solid #93aaa6}
+.ticket>*{align-self:stretch;text-align:center}
+.ticket>img{align-self:center;width:36px;height:43px;object-fit:contain}
+.ticket>svg{align-self:center;margin-top:8px}
+.ticket small{font-size:10px}
+.ticket .numero{border-top:1px dashed #555;padding-top:5px;margin-top:3px}
+.ticket .dl{padding:2px 0;gap:8px;text-align:left;border-bottom:1px dotted #999}
+.ticket .dl>span{overflow-wrap:anywhere;min-width:0}
+.apercu-a4{zoom:.43;overflow:hidden}
+@media(min-width:900px){.apercu-a4{zoom:.62}}
+@media(max-width:379px){.apercu-a4{zoom:.37}}
+.a4{width:210mm;height:296mm;background:#fff;color:#10242c;position:relative;overflow:hidden;margin:0 auto;box-sizing:border-box;box-shadow:0 0 0 1px #93aaa6;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.feuille{display:flex;flex-direction:column;align-items:center;padding-top:25mm;gap:10mm}
+.feuille .carte-faces{zoom:.37795!important;display:flex;flex-direction:column;gap:80px;overflow:visible}
+.feuille .face{border-radius:0;box-shadow:none!important;outline:3px dashed #555;outline-offset:3px;break-after:auto!important}
+.feuille p{font-size:13px}
+.fiche-adhesion{padding:10mm 13mm 24mm;display:flex;flex-direction:column;font-size:15px}
+.fiche-adhesion p{margin:0 0 5mm;line-height:1.55}
+.sigle-fond{position:absolute;left:0;right:0;top:110mm;text-align:center;font-size:190px;font-weight:800;color:#083a4c;opacity:.06;transform:rotate(-32deg)}
+.fiche-adhesion header{display:flex;gap:8mm;align-items:center}
+.fiche-adhesion header img,.fiche-adhesion header .sigle{width:112px;height:130px;object-fit:contain}
+.fiche-adhesion header>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.nom-fondation{font-size:23px;color:#083a4c;font-weight:800}
+.fiche-adhesion .titre{font-size:22px;color:#1b7a2f;margin-top:12px}
+.haut{display:flex;gap:8mm;margin-top:5mm}
+.noms{flex:1;min-width:0}
+.photo-a4{width:106px;height:132px;border:1px solid #5d7d84;display:flex;align-items:center;justify-content:center;color:#5d7d84;font-size:13px;flex:none}
+.photo-a4 img{width:100%;height:100%;object-fit:cover}
+.champ{display:flex;gap:4mm;align-items:flex-end;min-height:9mm}
+.champ b{width:30mm;flex:none;font-size:14px}
+.champs .champ b{width:48mm}
+.champ span{flex:1;border-bottom:1px dashed #8ba39f;min-height:5.5mm;overflow-wrap:anywhere}
+.champs{margin:3mm 0 8mm}
+.signatures{display:flex;gap:14mm}
+.signatures div{flex:1;height:28mm;border:1px solid #5d7d84;padding:3mm;font-weight:600;font-size:14px}
+.fiche-adhesion footer{position:absolute;left:0;right:0;bottom:0;min-height:17mm;background:#083a4c;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;gap:3px}
+@media print{.a4{box-shadow:none;margin:0}.ticket{padding:0}}

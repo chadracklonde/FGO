@@ -98,10 +98,15 @@ export function Carte(carte: DonneesCarte) {
             <div className="tx val" style={{ left: 366, top: 275 }}>{m.dateNaissance && formatDate(m.dateNaissance)}</div>
           </>
         )}
-        <div className="tx lab" style={{ left: 264, top: 312 }}>Fonction</div>
-        <Ajuste className="tx val" style={{ left: 366, top: 309, width: 246, height: 28 }}>{m.qualite || categorie}</Ajuste>
-        <div className="tx lab" style={{ left: 264, top: 346 }}>Adresse</div>
-        <Ajuste className="val" style={{ left: 366, top: 343, width: 246, height: 58, fontSize: 22, lineHeight: 1.25 }}>{m.adresse}</Ajuste>
+        {/* Une fonction longue passe à la ligne et repousse l'adresse : rien ne glisse sous le code QR. */}
+        <div className="pile" style={{ left: 264, top: 309, width: 348 }}>
+          {([["Fonction", m.qualite || categorie], ["Adresse", m.adresse]] as const).map(([titre, valeur]) => (
+            <div key={titre}>
+              <span className="lab">{titre}</span>
+              <Ajuste className="val" style={{ width: 246, maxHeight: 50, fontSize: 21, lineHeight: 1.18 }}>{valeur}</Ajuste>
+            </div>
+          ))}
+        </div>
 
         {delivree && (
           <>

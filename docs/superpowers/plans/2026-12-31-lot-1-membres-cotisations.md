@@ -236,9 +236,9 @@ expect(tarifDuMois(t, "2027-03").cotisationCents).toBe(700);
 
 **Interfaces:**
 - Consumes: `adhesionSoldee`, `estMineur`, `peutValiderCarte`, `Association.publique`.
-- Produces: `copiePublique(m: Membre, a: Association, historique: {date: string; cents: number}[], photo: string | null, aujourdhui: string): CartePublique` avec `CartePublique { numero: string; nom?: string; photo?: string; dateAdhesion?: string; historique?: {date: string; cents: number}[]; active: boolean }`
+- Produces: `copiePublique(m: Membre, a: Association, historique: {date: string; cents: number}[], photo: string | null, aujourdhui: string): CartePublique` avec `CartePublique { numero: string; nom?: string; photo?: string; dateAdhesion?: string; categorie?: string; historique?: {date: string; cents: number}[]; resteCents?: number; active: boolean }`
 
-- [ ] **Step 1: Tests** : la copie d'un mineur n'a ni `photo` ni `historique` ; aucune copie ne contient « situations », « veuve » ou « orphelin » ; une information masquée est absente. Règles : `signatures/{id}` lisible par `superadmin` et `directeur` seulement.
+- [ ] **Step 1: Tests** : la copie d'un mineur n'a ni `photo`, ni `historique`, ni `resteCents` ; aucune copie ne contient « situations », « veuve » ou « orphelin » ; une information masquée est absente. Règles : `signatures/{id}` lisible par `superadmin` et `directeur` seulement.
 - [ ] **Step 2:** Les tests échouent.
 - [ ] **Step 3:** Montrer à l'utilisateur une maquette recto et verso (85,6 × 54 mm) et attendre son accord.
 - [ ] **Step 4:** Implémenter : carte proposée quand l'adhésion est soldée, validation avant signature et sceau, sinon impression sans eux ; code aléatoire de 128 bits ; désactivation et remplacement.

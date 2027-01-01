@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.10, 1er janvier 2027. Nom de la plateforme à choisir.
+Version 1.11, 1er janvier 2027. Nom de la plateforme à choisir.
 
 La version 1.2 est validée, avec les points qu'elle marquait « proposition ». Les ajouts suivants viennent des demandes et réponses données depuis.
 
@@ -247,7 +247,7 @@ La fiche est créée dès le premier versement. La carte est délivrée quand l'
 - Verso : « Laissez-passer », avec la demande d'assistance aux autorités civiles et militaires.
 - Ajouts validés avec la maquette : numéro de membre et QR code.
 
-La carte porte un QR code qui ouvre une page publique : nom, photo, date d'adhésion, historique des cotisations.
+La carte porte un QR code qui ouvre une page publique : nom, photo, date d'adhésion, historique des cotisations, numéro de carte, catégorie, mention « Carte valable » et reste à payer.
 
 Propositions :
 

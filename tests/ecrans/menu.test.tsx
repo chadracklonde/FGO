@@ -29,6 +29,19 @@ test("onglets des finances selon le rôle", () => {
   expect(onglets()).not.toContain("Dépense");
 });
 
+test("dons, inventaire et communication selon le rôle", () => {
+  const modules = (role: Role) => menu(role).filter((x) => ["Dons", "Inventaire", "Communication"].includes(x!));
+  expect(modules("comptable")).toEqual(["Dons", "Inventaire", "Communication"]);
+  expect(modules("secretaire")).toEqual(["Inventaire", "Communication"]);
+  expect(modules("secretaire_general")).toEqual(["Dons", "Inventaire"]);
+  for (const r of ["ca_lecture", "charge_projets", "chargee_genre", "admin_technique"] as const) expect(modules(r)).toEqual([]);
+  menu("directeur", "/inventaire");
+  expect(onglets()).toEqual(["Biens", "Fiche et sortie"]);
+  menu("secretaire", "/inventaire");
+  expect(onglets()).toEqual(["Biens", "Fiche et sortie", "Étiquettes"]);
+  expect([...document.querySelectorAll(".bnav a")].map((a) => a.textContent)).toEqual(["Accueil", "Inventaire", "Envois"]);
+});
+
 test("sur téléphone, les écrans du deuxième lot ont leur propre barre", () => {
   menu("comptable", "/finances");
   expect([...document.querySelectorAll(".bnav a")].map((a) => a.textContent)).toEqual(["Accueil", "Bord", "Finances", "Agents", "Messages"]);

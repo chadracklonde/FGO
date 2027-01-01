@@ -361,3 +361,34 @@ table.depenses{font-size:12px;width:100%}
 table.depenses thead{display:table-header-group}
 table.depenses tr{break-inside:avoid}
 .defile{overflow-x:auto}.defile table.depenses{min-width:720px}
+/* Reçu de don */
+.recu-don{background:#fff;border:1px solid #93aaa6;padding:20px;max-width:720px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:14px;color:#10242c}
+.recu-don header{display:flex;gap:16px;align-items:center}
+.recu-don header img,.recu-don header .sigle{width:72px;height:84px;object-fit:contain;flex:none}
+.recu-don header>div{flex:1;display:flex;flex-direction:column;gap:4px;text-align:center}
+.recu-don h1{font-size:19px;color:#1b7a2f;text-align:center}
+.recu-don .bas{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+.recu-don .qr{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+@media(max-width:599px){.recu-don{padding:14px}.recu-don .nom-fondation{font-size:17px}}
+@media print{.recu-don{border:0;padding:0;max-width:none}}
+/* Étiquettes d'inventaire. --mm : un millimètre, sur le papier ou à l'échelle de l'aperçu. */
+.feuille-etiquettes,.etiquette-seule{--mm:1mm;background:#fff;overflow:hidden;box-sizing:border-box}
+.feuille-etiquettes{width:calc(var(--mm)*210);height:calc(var(--mm)*297);display:grid;grid-template-columns:repeat(4,calc(var(--mm)*52.5));grid-template-rows:repeat(10,calc(var(--mm)*29.7))}
+.feuille-etiquettes>div{--u:var(--mm);outline:1px dashed #b9c8cd;outline-offset:-1px;min-width:0;min-height:0;overflow:hidden}
+.feuille-etiquettes>.prise{background:repeating-linear-gradient(45deg,#fff,#fff 4px,#e4ebea 4px,#e4ebea 8px)}
+.feuille-etiquettes button{width:100%;height:100%;border:0;background:none;padding:0;cursor:pointer;color:#46616b;font:inherit;font-size:calc(var(--mm)*5)}
+.etiquette-seule{width:calc(var(--mm)*var(--l));height:calc(var(--mm)*var(--h));--u:calc(var(--mm)*var(--k))}
+.etq{display:flex;gap:calc(var(--u)*2);align-items:center;padding:calc(var(--u)*4.5);height:100%;color:#000;line-height:1.15;font-family:'Source Sans 3',sans-serif;box-sizing:border-box}
+.etiquette-seule .etq{padding:calc(var(--u)*2.5)}
+.etq>svg{width:calc(var(--u)*18);height:calc(var(--u)*18);flex:none}
+.etiquette-seule .etq>svg{width:calc(var(--u)*21);height:calc(var(--u)*21)}
+.etq .texte{display:flex;flex-direction:column;gap:calc(var(--u)*.6);min-width:0;flex:1}
+.etq .nom{display:flex;gap:calc(var(--u)*1);align-items:center;font-size:calc(var(--u)*2.1);font-weight:700}
+.etq .nom img{width:calc(var(--u)*4);height:calc(var(--u)*4.8);object-fit:contain;flex:none}
+.etq strong{font-size:calc(var(--u)*3.3);white-space:nowrap}
+.etq .designation{font-size:calc(var(--u)*2.6);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+.apercu-etiquettes{container-type:inline-size;width:100%;max-width:794px;margin:0 auto;box-shadow:0 2px 10px rgba(6,34,45,.25)}
+.apercu-etiquettes>*{--mm:calc(100cqw/210)}
+.apercu-etiquettes.une>*{--mm:calc(100cqw/var(--l))}
+.apercu-etiquettes.une{max-width:400px;margin:0}
+@media print{.feuille-etiquettes,.etiquette-seule{break-after:page;break-inside:avoid}.feuille-etiquettes:last-child,.etiquette-seule:last-child{break-after:auto}}

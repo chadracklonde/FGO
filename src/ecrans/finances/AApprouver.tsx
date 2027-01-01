@@ -4,12 +4,14 @@ import { ActionsDuCircuit, Equivalence, EtapesDuCircuit, SuiteDuCircuit, texteDe
 import { auDessus } from "../../domaine/circuit";
 import { deviseDuCompte, nomDuCompte, type CompteId } from "../../domaine/comptes";
 import { controlerPaiement, decouvert, ETATS_DEPENSE, type Depense, type EtatDepense } from "../../domaine/depenses";
+import { nomDuDonateur, numeroDeDon, texteDuDon, type Don } from "../../domaine/dons";
 import { soldes } from "../../domaine/livre";
 import { aujourdhui, formatDate } from "../../domaine/mois";
 import { formatMontant } from "../../domaine/montants";
 import { etatDemande } from "../../domaine/operations";
 import { nomComplet } from "../../domaine/membre";
-import { peutApprouverAnnulation, peutSaisirFinances, peutVoirPaie, type Utilisateur } from "../../domaine/roles";
+import { peutApprouverAnnulation, peutSaisirFinances, peutVoirDons, peutVoirPaie, type Utilisateur } from "../../domaine/roles";
+import { useListe } from "../../donnees/administration";
 import { agir } from "../../donnees/assistance";
 import { ajouterPiece, lirePiece, payerDepense, type NatureDePiece } from "../../donnees/depenses";
 import { reduireSouche } from "../../donnees/images";
@@ -40,10 +42,13 @@ function Contenu({ f }: { f: Finances }) {
   const aPayer = lignes.filter((l) => l.etat === "approuvee");
   const faites = [...lignes.filter((l) => l.etat === "a_regulariser" && l.decision), ...lignes.filter((l) => ["payee", "rejetee", "annulee"].includes(l.etat)).slice(0, TRAITEES)];
   const demandes = f.demandes_finances.filter((x) => etatDemande(x, f.decisions_finances.find((y) => y.id === x.id)) === "demande");
+  const { liste: dons } = useListe<Don>(peutVoirDons(u) && demandes.some((x) => x.cible === "dons") ? "dons" : null);
+  const don = (x: { id: string; cible: string }) => (x.cible === "dons" ? dons?.find((y) => y.id === x.id) : undefined);
   const detail = (d: Depense) => [nomDeRubrique(f, d.rubrique), d.devise === "USD" ? "dollars" : "francs", beneficiaire(d) && `payé à ${beneficiaire(d)}`].filter(Boolean).join(" · ");
   const objet = (id: string, cible: string) => {
     if (cible === "depenses") { const d = f.depenses.find((x) => x.id === id); return d && `${d.libelle}, ${formatMontant(d.montant, d.devise)}`; }
     if (cible === "mouvements") { const m = f.mouvements.find((x) => x.id === id); return m && `${nomDuCompte(m.de)} vers ${nomDuCompte(m.vers).toLowerCase()}, ${formatMontant(m.montantDe, deviseDuCompte(m.de))}`; }
+    if (cible === "dons") { const d = don({ id, cible }); return d ? `Don ${numeroDeDon(d)}, ${nomDuDonateur(d)}, ${texteDuDon(d)}` : "Don"; }
     const e = f.ecritures.find((x) => x.id === id);
     return e && `${e.libelle}, ${formatMontant(e.montant, e.devise)}`;
   };
@@ -96,9 +101,10 @@ function Contenu({ f }: { f: Finances }) {
                 <h3>{objet(x.id, x.cible) ?? "Opération"}</h3>
                 <p>Motif : {x.motif}</p>
                 <p className="note">Demandée par {x.demandeeParNom}, le {formatDate(aujourdhui(new Date(x.le)))}.</p>
-                {peutApprouverAnnulation(u, x.demandeePar, x.pour) && (
+                {/* Sans le don, son reçu public ne serait pas marqué annulé. */}
+                {(x.cible !== "dons" || don(x)) && peutApprouverAnnulation(u, x.demandeePar, x.pour) && (
                   <div className="row" style={{ gap: 8 }}>
-                    <button type="button" className="btn" onClick={() => agir(u, (y) => peutApprouverAnnulation(y, x.demandeePar, x.pour), () => deciderAnnulationFinance(u, x, true))}>Approuver l'annulation</button>
+                    <button type="button" className="btn" onClick={() => agir(u, (y) => peutApprouverAnnulation(y, x.demandeePar, x.pour), () => x.cible === "dons" ? deciderAnnulationFinance(u, x, true, don(x)!.codePublic) : deciderAnnulationFinance(u, x, true))}>Approuver l'annulation</button>
                     <button type="button" className="btn s" onClick={() => agir(u, (y) => peutApprouverAnnulation(y, x.demandeePar, x.pour), () => deciderAnnulationFinance(u, x, false))}>Refuser l'annulation</button>
                   </div>
                 )}

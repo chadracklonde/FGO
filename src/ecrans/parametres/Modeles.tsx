@@ -8,13 +8,20 @@ import { lireReglagesAgents, type ReglagesAgents } from "../../domaine/service";
 import { useListe } from "../../donnees/administration";
 import { useMagasin } from "../../donnees/magasin";
 import { enregistrerParametre, useParametre } from "../../donnees/reglages";
+import { lireTaille } from "../../domaine/inventaire";
+import { ReglerLaTaille } from "../inventaire/Etiquettes";
 import { Cadre } from "./Cadre";
 
 export const Modeles = () => (
   <Cadre titre="États, paie et agents" chemin="/parametres/modeles" ouvert={peutRegler}>
-    {() => <div className="cote"><div className="col"><ModeleDesEtats /></div><div className="col"><ReglagesDesRetenues /><ReglagesDesAgents /></div></div>}
+    {() => <div className="cote"><div className="col"><ModeleDesEtats /></div><div className="col"><ReglagesDesRetenues /><ReglagesDesAgents /><TailleDesEtiquettes /></div></div>}
   </Cadre>
 );
+
+function TailleDesEtiquettes() {
+  const t = useParametre("etiquettes", lireTaille);
+  return <div className="card"><h2>Étiquettes d'inventaire</h2>{t ? <ReglerLaTaille key={`${t.largeur}x${t.hauteur}`} t={t} /> : <p role="status">Chargement…</p>}</div>;
+}
 
 /** Modèle des états annuels : textes, postes et correspondance des rubriques. */
 export function ModeleDesEtats() {

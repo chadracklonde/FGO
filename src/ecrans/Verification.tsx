@@ -3,6 +3,7 @@ import { Logo } from "../composants/Logo";
 import { Mention } from "../composants/Mention";
 import { VueCarte } from "../composants/VueCarte";
 import type { CartePublique } from "../domaine/carte";
+import { numeroDeDon } from "../domaine/dons";
 import { formatDate } from "../domaine/mois";
 import { formatMontant } from "../domaine/montants";
 import type { RecuPublic } from "../domaine/publique";
@@ -67,11 +68,11 @@ export function VerificationRecu({ code }: { code: string }) {
         <>
           {lu.annule ? <Verdict cls="bad" titre="Reçu annulé">Ce reçu n'a plus de valeur.</Verdict> : <Verdict cls="ok" titre="Reçu enregistré">Ce reçu figure dans la base de la fondation.</Verdict>}
           <div className="card"><div>
-            {[["Numéro du reçu", lu.numero], ["Date", formatDate(lu.date)], ["Montant", formatMontant(lu.montant, lu.devise)], ["Annulé", lu.annule ? "oui" : "non"]].map(([k, v]) => <div className="dl" key={k}><span>{k}</span><span className="num">{v}</span></div>)}
+            {[["Numéro du reçu", lu.don ? numeroDeDon(lu) : lu.numero], ...(lu.don ? [["Objet", lu.don === "argent" ? "Don en argent" : "Don en nature"]] : []), ["Date", formatDate(lu.date)], [lu.don === "nature" ? "Valeur estimée" : "Montant", formatMontant(lu.montant, lu.devise)], ["Annulé", lu.annule ? "oui" : "non"]].map(([k, v]) => <div className="dl" key={k}><span>{k}</span><span className="num">{v}</span></div>)}
           </div></div>
         </>
       ))}
-      <p className="note">Cette page ne montre ni le nom du membre ni le motif.</p>
+      <p className="note">Cette page ne nomme ni le membre ni le donateur, et ne donne pas le motif.</p>
     </Page>
   );
 }

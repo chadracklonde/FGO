@@ -7,7 +7,7 @@ import { totaux, type LigneDuLivre } from "../../domaine/livre";
 import { aujourdhui, formatDate, moisDe, nomLong } from "../../domaine/mois";
 import { formatUsd, lireMontant } from "../../domaine/montants";
 import { controlerRecette } from "../../domaine/operations";
-import { peutSaisirFinances } from "../../domaine/roles";
+import { peutSaisirFinances, peutVoirDons } from "../../domaine/roles";
 import { rubriquesASaisir, type Sens } from "../../domaine/rubriques";
 import { enTableurCsv } from "../../domaine/tableur";
 import { useMagasin } from "../../donnees/magasin";
@@ -41,7 +41,7 @@ function Contenu({ f }: { f: Finances }) {
   const libelle = (l: LigneDuLivre) => `${l.annulation ? "Annulation : " : ""}${l.libelle}${rejetees.has(l.id) ? " (rejetée, à régulariser)" : ""}`;
   const piece = (l: LigneDuLivre) => {
     const e = ecriture.get(l.id);
-    return e?.recuId ? "Reçu" : e?.paieId ? "Liste de paie" : e?.depenseId ? (rejetees.has(l.id) ? "Justificatif · rejetée" : "Justificatif") : "";
+    return e?.donId ? "Reçu de don" : e?.recuId ? "Reçu" : e?.paieId ? "Liste de paie" : e?.depenseId ? (rejetees.has(l.id) ? "Justificatif · rejetée" : "Justificatif") : "";
   };
   const nom = `ecritures-${periode}`;
   const exporter = () => telecharger(`${nom}.csv`, enTableurCsv(
@@ -52,6 +52,7 @@ function Contenu({ f }: { f: Finances }) {
   const actions = (l: LigneDuLivre) => {
     const e = ecriture.get(l.id)!;
     if (l.annulation) return null;
+    if (e.donId) return peutVoirDons(u) ? <Lien a={`/dons/recu?don=${e.donId}`} className="chip" titre={`Voir le don : ${l.libelle}`}>Voir le don</Lien> : null;
     if (e.recuId) return <Lien a="/versements" className="chip">Voir les reçus</Lien>;
     if (e.depenseId) return <Lien a="/finances/approbations" className="chip">Voir la dépense</Lien>;
     return <DemanderAnnulation f={f} cible="ecritures" id={l.id} resume={l.libelle} />;
@@ -134,7 +135,7 @@ function Recette({ f, fini }: { f: Finances; fini: () => void }) {
   return (
     <div className="card">
       <h2>Nouvelle recette</h2>
-      <p className="note">Les cotisations arrivent ici à l'encaissement. Ce formulaire sert aux dons et aux autres recettes.</p>
+      <p className="note">Les cotisations arrivent ici à l'encaissement. Un don s'enregistre dans Dons, avec son reçu. Ce formulaire sert aux autres recettes.</p>
       {!rubriques.length && <div className="al warn">Aucune rubrique de recette. Le comptable les crée dans Caisses, sous « Rubriques ».</div>}
       <div className="g2 large">
         <label className="f">Rubrique<select aria-label="Rubrique de la recette" value={rubrique} onChange={(e) => setRubrique(e.target.value)}>{rubriques.map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}</select></label>

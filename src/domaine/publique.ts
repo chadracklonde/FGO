@@ -1,3 +1,4 @@
+import type { NatureDeDon } from "./dons";
 import type { Devise } from "./types";
 
 export interface RecuPublic {
@@ -6,6 +7,8 @@ export interface RecuPublic {
   montant: number;
   devise: Devise;
   annule: boolean;
+  /** Présent pour un reçu de don. */
+  don?: NatureDeDon;
 }
 
 /** Lien d'un code QR : /c/CODE pour une carte, /r/CODE pour un reçu. Un code mal formé est rendu vide. */

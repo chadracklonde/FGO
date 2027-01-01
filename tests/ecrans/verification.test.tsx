@@ -44,6 +44,14 @@ test("carte désactivée : rien sur le membre, même si la copie en contient enc
   expect(screen.queryByText(/ESSAI/)).toBeNull();
 });
 
+test("reçu de don : numéro complet, nature et montant, sans donateur", async () => {
+  lirePublic.mockResolvedValue({ numero: "A-000001", date: "2027-01-02", montant: 25000, devise: "USD", annule: false, don: "nature" });
+  render(<VerificationRecu code={code} />);
+  expect(await screen.findByText("DON-A-000001/2027")).toBeTruthy();
+  expect(screen.getByText("Don en nature")).toBeTruthy();
+  expect(screen.getByText("Valeur estimée")).toBeTruthy();
+});
+
 test("code inconnu, code mal formé et panne de réseau ne se confondent pas", async () => {
   lirePublic.mockResolvedValue(null);
   render(<VerificationCarte code={code} />);

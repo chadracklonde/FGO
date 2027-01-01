@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { aujourdhui } from "../domaine/mois";
-import { ouvreSignature, partieDuTableau, peutEditerFiches, peutEncaisser, peutRegler, peutSaisirFinances, peutSupprimer, peutVoirActes, peutVoirAgents, peutVoirBeneficiaires, peutVoirCartes, peutVoirChiffresSociaux, peutVoirComptes, peutVoirConseil, peutVoirControle, peutVoirCourrier, peutVoirDevises, peutVoirDossiersSensibles, peutVoirFinances, peutVoirMembres, peutVoirPaie, peutVoirProjets, peutVoirSouches, type Utilisateur } from "../domaine/roles";
+import { ouvreSignature, partieDuTableau, peutEditerFiches, peutEncaisser, peutRegler, peutSaisirFinances, peutSupprimer, peutTenirDons, peutTenirInventaire, peutVoirActes, peutVoirAgents, peutVoirBeneficiaires, peutVoirCartes, peutVoirChiffresSociaux, peutVoirComptes, peutVoirConseil, peutVoirControle, peutVoirCourrier, peutVoirDevises, peutVoirDons, peutVoirEnvois, peutVoirInventaire, peutVoirDossiersSensibles, peutVoirFinances, peutVoirMembres, peutVoirPaie, peutVoirProjets, peutVoirSouches, type Utilisateur } from "../domaine/roles";
 import { seDeconnecter } from "../donnees/compte";
 import { useMagasin } from "../donnees/magasin";
 import { BandeAssistance } from "./Assistance";
@@ -91,12 +91,29 @@ const GROUPES: { nom: string; onglets: [chemin: string, texte: string, ouvert?: 
       ["/courrier/archives", "Archives", peutVoirCourrier],
     ],
   },
+  {
+    nom: "Dons",
+    onglets: [
+      ["/dons", "Registre", peutVoirDons],
+      ["/dons/nouveau", "Nouveau don", peutTenirDons],
+      ["/dons/donateur", "Donateur", peutVoirDons],
+      ["/dons/recu", "Reçu", peutVoirDons],
+    ],
+  },
+  {
+    nom: "Inventaire",
+    onglets: [
+      ["/inventaire", "Biens", peutVoirInventaire],
+      ["/inventaire/bien", "Fiche et sortie", peutVoirInventaire],
+      ["/inventaire/etiquettes", "Étiquettes", peutTenirInventaire],
+    ],
+  },
   { nom: "Messagerie", onglets: [["/messages", "Messages"], ["/forum", "Forum"]] },
   { nom: "Mon compte", onglets: [["/refusees", "Saisies refusées"], ["/compte", "Mon compte"]] },
 ];
 
 /** Sur téléphone, chaque groupe d'écrans a sa propre barre du bas. */
-const BARRES = [["/tableau", "/finances", "/agents", "/messages", "/forum"], ["/projets", "/beneficiaires", "/conseil", "/courrier", "/controle"]];
+const BARRES = [["/tableau", "/finances", "/agents", "/messages", "/forum"], ["/projets", "/beneficiaires", "/conseil", "/courrier", "/controle"], ["/dons", "/inventaire", "/communication"]];
 const barreDe = (chemin: string) => BARRES.findIndex((b) => b.some((a) => chemin === a || chemin.startsWith(`${a}/`)));
 
 export const ongletsDe = (chemin: string, u: Utilisateur) =>
@@ -123,6 +140,9 @@ function useMenu() {
     { a: "/beneficiaires", court: "Bénéf.", long: "Bénéficiaires", visible: peutVoirChiffresSociaux(u), trace: <><circle cx="9" cy="8" r="3" /><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6" /></> },
     { a: "/conseil", court: "Conseil", long: "Conseil", visible: peutVoirActes(u), trace: <path d="M3 10h18M5 10v9M10 10v9M14 10v9M19 10v9M3 20h18M12 3l9 5H3z" /> },
     { a: "/courrier", court: "Courrier", long: "Courrier et archives", visible: peutVoirCourrier(u), trace: <path d="M3 6h18v12H3zM3 7l9 6 9-6" /> },
+    { a: "/dons", court: "Dons", long: "Dons", visible: peutVoirDons(u), trace: <path d="M4 10h16v10H4zM3 6h18v4H3zM12 6v14M12 6c-3 0-5-1-5-2.5S10 2 12 6c2-4 5-4 5-2.5S15 6 12 6" /> },
+    { a: "/inventaire", court: "Inventaire", long: "Inventaire", visible: peutVoirInventaire(u), trace: <path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10" /> },
+    { a: "/communication", court: "Envois", long: "Communication", visible: peutVoirEnvois(u), trace: <path d="M4 10v4h3l8 5V5l-8 5zM18 9c1 2 1 4 0 6" /> },
     { a: "/controle", court: "Contrôle", long: "Contrôle", visible: peutVoirControle(u), trace: <path d="M4 12l5 5L20 6" /> },
     { a: "/messages", court: "Messages", long: "Messages", visible: true, trace: <path d="M4 5h16v11H9l-5 4z" /> },
     { a: entreeDesParametres(u) ?? "", court: "Paramètres", long: "Paramètres", visible: !!entreeDesParametres(u), trace: null },

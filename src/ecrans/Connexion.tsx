@@ -43,7 +43,7 @@ export function Connexion({ motif }: { motif?: string }) {
           {photo && (
             <picture>
               <source media="(max-width:899.98px)" srcSet="/photos/connexion-telephone.webp" />
-              <img src="/photos/connexion-ordinateur.webp" alt="Des femmes assises lèvent des enveloppes au siège de la fondation" onError={() => setPhoto(false)} />
+              <img src="/photos/connexion-ordinateur.webp" alt="Des membres assis devant le portrait de Georges Okanda, au siège de la fondation" onError={() => setPhoto(false)} />
             </picture>
           )}
         </div>
@@ -78,7 +78,7 @@ export function Connexion({ motif }: { motif?: string }) {
         </div>
         <p className="chapo">Les adhésions, les cotisations, les reçus et les cartes de membre sont réunis au même endroit.</p>
         <div className="pied">
-          {photo && <p className="legende">Kindu, siège de la fondation : les enveloppes reçues, levées.</p>}
+          {photo && <p className="legende">Kindu, siège de la fondation : une rencontre devant le portrait de Georges Okanda.</p>}
           <p>Accès réservé aux personnes autorisées par la fondation.</p>
         </div>
       </main>

@@ -9,8 +9,8 @@ vi.mock("../../src/donnees/firebase", () => ({ auth: {} }));
 beforeEach(() => { entrer.mockReset().mockResolvedValue(undefined); });
 afterEach(cleanup);
 
-const LEGENDE = "Kindu, siège de la fondation : les enveloppes reçues, levées.";
-const photo = () => screen.queryByRole("img", { name: /lèvent des enveloppes/ });
+const LEGENDE = "Kindu, siège de la fondation : une rencontre devant le portrait de Georges Okanda.";
+const photo = () => screen.queryByRole("img", { name: /portrait de Georges Okanda/ });
 
 test("la page présente le logiciel, la photo et l'accès réservé", () => {
   render(<Connexion />);

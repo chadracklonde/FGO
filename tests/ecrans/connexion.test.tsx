@@ -14,7 +14,7 @@ const photo = () => screen.queryByRole("img", { name: /lèvent des enveloppes/ }
 
 test("la page présente le logiciel, la photo et l'accès réservé", () => {
   render(<Connexion />);
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Le logiciel de gestion de la fondation");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("HUB FGO");
   screen.getByText("Les adhésions, les cotisations, les reçus et les cartes de membre sont réunis au même endroit.");
   screen.getByText("Accès réservé aux personnes autorisées par la fondation.");
   screen.getByText(LEGENDE);

@@ -10,10 +10,10 @@ export default defineConfig({
       includeAssets: ["logo.png", "symbole.png", "symbole-blanc.png"],
       workbox: { globPatterns: ["**/*.{js,css,html,woff2}", "photos/*.webp"], maximumFileSizeToCacheInBytes: 4_000_000 },
       manifest: {
-        name: "Fondation Georges Okanda",
-        short_name: "FGO",
+        name: "HUB FGO",
+        short_name: "HUB FGO",
         id: "/",
-        description: "Membres, cotisations, reçus et cartes de la Fondation Georges Okanda.",
+        description: "La gestion de la fondation",
         lang: "fr",
         display: "standalone",
         start_url: "/",

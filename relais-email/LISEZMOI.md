@@ -1,4 +1,4 @@
-# Relais d'e-mails
+# HUB FGO : relais d'e-mails
 
 Script Google Apps Script qui prévient par e-mail les personnes qui doivent agir, et résume une fois par jour les messages non lus. Il n'est pas déployé, et il n'a été essayé qu'avec de faux services Google (`tests/relais`).
 

@@ -53,7 +53,8 @@ a.btn.s,a.btn.s:hover{color:#083a4c}
 .connexion p{margin:0}
 .connexion .photo img{display:block;width:100%;height:auto;aspect-ratio:9/4;object-fit:cover}
 .connexion .titre{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:4px solid #1b7a2f}
-.connexion .titre h1{color:#fff;font-size:20px;line-height:1.2}
+.connexion .titre h1{color:#fff;font-size:22px;line-height:1.2}
+.connexion .titre p{color:#fff;font-size:15px;line-height:1.3}
 .connexion .plaque{background:#fff;border-radius:8px;padding:4px 6px;flex:none;display:flex}
 .connexion .plaque img{width:46px;height:54px;object-fit:contain}
 .connexion .acces{background:#fff;color:#10242c;padding:14px 18px}
@@ -72,7 +73,8 @@ a.btn.s,a.btn.s:hover{color:#083a4c}
 .connexion .photo img{position:absolute;inset:0;height:100%;aspect-ratio:auto;object-position:50% 100%}
 .connexion .photo picture::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(8,58,76,.96) 0,rgba(8,58,76,.9) 22%,rgba(8,58,76,0) 40%,rgba(8,58,76,0) 85%,rgba(8,58,76,.92) 93%,rgba(8,58,76,.96) 100%)}
 .connexion .titre{grid-row:1;border:0;padding:24px 48px 10px 40px}
-.connexion .titre h1{font-size:36px;line-height:1.15}
+.connexion .titre h1{font-size:40px;line-height:1.1}
+.connexion .titre p{font-size:20px;margin-top:4px}
 .connexion .plaque{display:none}
 .connexion .chapo{grid-row:2;font-size:17px;padding:0 48px 0 40px}
 .connexion .pied{grid-row:4;gap:2px;padding:0 48px 10px 40px}
@@ -90,10 +92,12 @@ a.btn.s,a.btn.s:hover{color:#083a4c}
 .side .enseigne img{width:34px;height:41px;object-fit:contain}
 .side button{font:inherit;font-size:15px;text-align:left;color:#fff;background:none;border:0;border-radius:7px;padding:9px 12px;cursor:pointer}
 .side button:hover{background:#0e5069}
+.side .enseigne small{display:block;font-size:12px;font-weight:400}
+.top .marque{display:block;font-size:12px;line-height:1.2;color:#1b7a2f;font-weight:700}
 .top h1{font-size:18px}
 .top img{width:28px;height:34px;object-fit:contain}
 .top .quitter .chip{min-height:36px;padding:4px 8px;border:0}
-.top h1+.quitter{margin-left:auto}
+.top div+.quitter{margin-left:auto}
 .bnav{position:sticky;bottom:0;z-index:2}
 .dl.gros{font-size:18px}
 .etiquette{font-size:14px;font-weight:600;color:#36525c}

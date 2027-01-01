@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.13, 1er janvier 2027. Nom de la plateforme à choisir.
+Version 1.14, 1er janvier 2027. Nom de la plateforme à choisir.
 
 La version 1.2 est validée, avec les points qu'elle marquait « proposition ». Les ajouts suivants viennent des demandes et réponses données depuis.
 
@@ -250,6 +250,13 @@ La liste à payer approuvée vaut approbation de la dépense.
 - Un message envoyé ne se modifie pas.
 - Proposition : l'équipe dirigeante réunit le conseil d'administration, le Directeur exécutif, le secrétaire général, le secrétaire, le comptable et le super admin.
 - Images et sonnerie : à réexaminer plus tard.
+
+### Notifications par e-mail (avec la messagerie et le forum)
+
+- Envoi immédiat à qui doit agir : dépense à approuver, annulation de reçu à approuver, carte à valider.
+- Une fois par jour : un résumé des messages et des sujets non lus.
+- L'e-mail part quand l'appareil de l'auteur est connecté. Il ne reprend pas le contenu du message ni de montant.
+- Envoi par un relais Google Apps Script depuis un compte de la fondation, sans frais. Un compte Google ordinaire écrit à 100 destinataires par jour, un compte Google Workspace à 1 500 ([quotas](https://developers.google.com/apps-script/guides/services/quotas)). À essayer avant de s'y engager.
 
 ## 7. Cartes de membre et QR code
 

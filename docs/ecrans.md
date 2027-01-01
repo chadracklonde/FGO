@@ -8,9 +8,9 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 
 | N° | Écran | État |
 |---|---|---|
-| 1 | Connexion | à maquetter |
+| 1 | Connexion | validé |
 | 2 | Mot de passe oublié | à maquetter |
-| 3 | Accueil et menu (selon le rôle, état de la synchronisation) | à maquetter |
+| 3 | Accueil et menu (selon le rôle, état de la synchronisation) | validé |
 | 4 | Saisies refusées | à maquetter |
 | 5 | Mon compte | à maquetter |
 
@@ -32,16 +32,16 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 
 | N° | Écran | État |
 |---|---|---|
-| 15 | Liste des membres | à maquetter |
+| 15 | Liste des membres | validé |
 | 16 | Fiche d'un membre | à maquetter |
-| 17 | Formulaire d'adhésion | à maquetter |
+| 17 | Formulaire d'adhésion | validé |
 | 18 | Import de la liste existante | à maquetter |
 
 ### Cotisations et reçus
 
 | N° | Écran | État |
 |---|---|---|
-| 19 | Encaisser | à maquetter |
+| 19 | Encaisser | validé |
 | 20 | État des cotisations et retards | à maquetter |
 | 21 | Historique des versements et annulation | à maquetter |
 | 22 | Souches à photographier et à vérifier | à maquetter |
@@ -65,7 +65,7 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 | N° | Écran | État |
 |---|---|---|
 | 27 | Fiche d'adhésion | à maquetter |
-| 28 | Carte de membre | à maquetter |
+| 28 | Carte de membre | validé |
 | 29 | Reçu pour petite imprimante | à maquetter |
 
 ## Lot 2

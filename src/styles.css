@@ -73,7 +73,7 @@ a.btn.s,a.btn.s:hover{color:#083a4c}
 .side button:hover{background:#0e5069}
 .top h1{font-size:18px}
 .top img{width:28px;height:34px;object-fit:contain}
-.top .quitter{min-height:36px;padding:4px 8px;border:0}
+.top .quitter .chip{min-height:36px;padding:4px 8px;border:0}
 .top h1+.quitter{margin-left:auto}
 .bnav{position:sticky;bottom:0;z-index:2}
 .dl.gros{font-size:18px}
@@ -172,4 +172,11 @@ a.nom:hover{text-decoration:underline}
 a.chip{display:inline-flex;align-items:center;text-decoration:none}
 a.nom.leger{font-weight:400}
 .detail{font-size:13.5px}
-@media(min-width:900px){.onglets{display:none}}
+@media(min-width:900px){.onglets:not(.fixes){display:none}}
+a.tag{text-decoration:none}
+a.tag.ok:hover{text-decoration:underline}
+a.tag.bad{color:#8f1f14}a.tag.ok{color:#135c22}
+
+.seul{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:16px;max-width:460px;width:100%;margin:0 auto}
+.seul img.grand{width:130px;height:150px;object-fit:contain;align-self:center}
+.coupe{overflow-wrap:anywhere}

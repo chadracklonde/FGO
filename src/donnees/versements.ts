@@ -2,7 +2,7 @@ import { doc, serverTimestamp, type WriteBatch } from "firebase/firestore";
 import { partVivante, type CartePublique } from "../domaine/carte";
 import type { Utilisateur } from "../domaine/roles";
 import { controlerAnnulation, preparerVersements, type SaisieVersement, type Versement } from "../domaine/versement";
-import { prochainNumero } from "./appareil";
+import { prochainNumero, reserverNumero } from "./appareil";
 import { codeAleatoire, envoyerLot, nouvelId } from "./envoi";
 import { db } from "./firebase";
 import { poserCarnet } from "./souches";
@@ -28,15 +28,18 @@ function actualiserCarte(lot: WriteBatch, carte: MajCarte | null) {
 /**
  * Écrit en une seule opération le versement (deux si l'adhésion laisse un surplus), la recette,
  * le numéro et la copie publique du reçu. N'attend pas le serveur. La saisie a déjà été contrôlée.
+ * `repris` garde l'identité d'un reçu déjà remis, quand sa saisie refusée est renvoyée.
  */
-export function encaisser(u: Utilisateur, membreId: string, s: SaisieVersement & { montant: number }, resteAdhesionCents: number, seuilResteCdf: number, souche: string | null, carte: MajCarte | null): RecuEmis {
-  const recuId = nouvelId();
-  const codePublic = codeAleatoire();
+export function encaisser(u: Utilisateur, membreId: string, s: SaisieVersement & { montant: number }, resteAdhesionCents: number, seuilResteCdf: number, souche: string | null, carte: MajCarte | null, repris?: Pick<RecuEmis, "recuId" | "codePublic"> & { numero: string | null }): RecuEmis {
+  const recuId = repris?.recuId ?? nouvelId();
+  const codePublic = repris?.codePublic ?? codeAleatoire();
   let recu!: RecuEmis;
-  const trace = { uid: u.uid, action: "versement", objet: `versements/${recuId}`, resume: "", donnees: { membreId, ...s } };
+  const trace = { uid: u.uid, action: "versement", objet: `versements/${recuId}`, resume: "", donnees: {}, image: souche };
   void envoyerLot(trace, (lot) => {
-    const numero = prochainNumero(lot, u.uid, "recu", recuId);
+    const numero = repris?.numero ?? prochainNumero(lot, u.uid, "recu", recuId);
+    if (repris?.numero) reserverNumero(lot, "recu", numero, recuId);
     trace.resume = `Versement ${numero}`;
+    trace.donnees = { membreId, ...s, recuId, numero, codePublic };
     const versements = preparerVersements(s, membreId, resteAdhesionCents, seuilResteCdf, { recuId, numero, encaissePar: u.uid, encaisseParNom: u.nom, codePublic });
     for (const { id, ...v } of versements) {
       lot.set(doc(db, "versements", id), { ...v, creeLe: serverTimestamp() });

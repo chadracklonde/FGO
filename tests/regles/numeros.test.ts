@@ -63,6 +63,8 @@ test("le journal s'ajoute au nom de son auteur et ne se réécrit pas", async ()
   const ligne = { auteur: "comptable", action: "versement", objet: "versements/v1", date: serverTimestamp() };
   await accepte(getDoc(doc(db, "journal/j1")));
   await accepte(setDoc(doc(db, "journal/j1"), ligne));
+  await accepte(setDoc(doc(db, "journal/j3"), { ...ligne, detail: "Versement A-000001" }));
+  await refuse(setDoc(doc(db, "journal/j4"), { ...ligne, detail: "x".repeat(301) }));
   await refuse(setDoc(doc(db, "journal/j2"), { ...ligne, auteur: "admin" }));
   await refuse(updateDoc(doc(db, "journal/j1"), { action: "x" }));
   await refuse(deleteDoc(doc(en(env, "admin"), "journal/j1")));

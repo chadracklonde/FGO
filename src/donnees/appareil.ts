@@ -1,4 +1,4 @@
-import { doc, runTransaction, serverTimestamp, type WriteBatch } from "firebase/firestore";
+import { doc, getDocFromServer, runTransaction, serverTimestamp, type WriteBatch } from "firebase/firestore";
 import { formatNumero, serieSuivante } from "../domaine/numeros";
 import { configuration, db } from "./firebase";
 
@@ -39,6 +39,16 @@ export function prochainNumero(lot: WriteBatch, uid: string, type: "recu" | "mem
   a[type]++;
   localStorage.setItem(cle(uid), JSON.stringify(a));
   const numero = formatNumero(a.serie, a[type]);
-  lot.set(doc(db, "numeros", `${type}_${numero}`), { type, numero, serie: a.serie, pour });
+  reserverNumero(lot, type, numero, pour);
   return numero;
+}
+
+/** Réserve un numéro déjà attribué, quand une saisie refusée est renvoyée. */
+export function reserverNumero(lot: WriteBatch, type: "recu" | "membre", numero: string, pour: string): void {
+  lot.set(doc(db, "numeros", `${type}_${numero}`), { type, numero, serie: numero.split("-")[0], pour });
+}
+
+/** Vrai si le serveur connaît déjà ce numéro. Hors ligne, il est supposé libre : le serveur tranchera. */
+export async function numeroPris(type: "recu" | "membre", numero: string): Promise<boolean> {
+  return (await getDocFromServer(doc(db, "numeros", `${type}_${numero}`)).catch(() => null))?.exists() ?? false;
 }

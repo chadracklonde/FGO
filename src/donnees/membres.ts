@@ -5,22 +5,29 @@ import type { LigneImportee } from "../domaine/import";
 import { aujourdhui, moisDe } from "../domaine/mois";
 import { tarifDuMois } from "../domaine/tarifs";
 import type { Categorie } from "../domaine/types";
-import { prochainNumero } from "./appareil";
+import { prochainNumero, reserverNumero } from "./appareil";
 import { envoyerLot, exigerConnexion, nouvelId } from "./envoi";
 import { db } from "./firebase";
 
-function enregistrer(uid: string, sansNumero: Omit<Membre, "id" | "numero" | "creePar">, photo: string | null): Membre {
-  const id = nouvelId();
+function enregistrer(uid: string, sansNumero: Omit<Membre, "id" | "numero" | "creePar">, photo: string | null, repris?: { id: string; numero: string | null }): Membre {
+  const id = repris?.id ?? nouvelId();
   let membre!: Membre;
-  const trace = { uid, action: "fiche créée", objet: `membres/${id}`, resume: "", donnees: sansNumero };
+  const trace = { uid, action: "fiche créée", objet: `membres/${id}`, resume: "", donnees: {}, image: photo };
   void envoyerLot(trace, (lot) => {
-    const donnees = { ...sansNumero, numero: prochainNumero(lot, uid, "membre", id), creePar: uid };
+    const donnees = { ...sansNumero, numero: repris?.numero ?? prochainNumero(lot, uid, "membre", id), creePar: uid };
+    if (repris?.numero) reserverNumero(lot, "membre", repris.numero, id);
     membre = { id, ...donnees };
+    trace.donnees = membre;
     trace.resume = `Fiche ${numeroDeFiche(membre)}`;
     lot.set(doc(db, "membres", id), donnees);
     if (photo) lot.set(doc(db, "photos", id), { image: photo });
   });
   return membre;
+}
+
+/** Renvoie une fiche refusée, avec son identifiant, et son numéro s'il est encore libre. */
+export function reprendreMembre(uid: string, { id, numero, creePar: _, ...donnees }: Membre, photo: string | null, numeroLibre: boolean): Membre {
+  return enregistrer(uid, donnees, photo, { id, numero: numeroLibre ? numero : null });
 }
 
 export function creerMembre(uid: string, f: SaisieFiche, categorie: Categorie, photo: string | null): Membre {

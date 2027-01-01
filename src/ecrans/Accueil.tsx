@@ -2,8 +2,8 @@ import { Coquille } from "../composants/Coquille";
 import { Lien } from "../composants/Route";
 import { carteAProposer } from "../domaine/carte";
 import { statutDeCotisation } from "../domaine/cotisant";
-import { aujourdhui, formatDate, moisDe } from "../domaine/mois";
-import { MODULES_DISPONIBLES, modulesDuRole, peutApprouverAnnulation, peutEditerFiches, peutEncaisser, peutValiderCarte } from "../domaine/roles";
+import { aujourdhui, formatInstant, moisDe } from "../domaine/mois";
+import { ECRANS_DES_MODULES, modulesDuRole, peutApprouverAnnulation, peutEditerFiches, peutEncaisser, peutValiderCarte } from "../domaine/roles";
 import { useMagasin } from "../donnees/magasin";
 
 function useTaches(): { nom: string; n: number }[] {
@@ -36,11 +36,6 @@ function useTaches(): { nom: string; n: number }[] {
   return taches;
 }
 
-const heure = (iso: string) => {
-  const d = new Date(iso);
-  return `${formatDate(aujourdhui(d))} à ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lubumbashi" })}`;
-};
-
 export function Accueil() {
   const { utilisateur: u, enLigne, saisies, derniereSynchro, serie } = useMagasin();
   const attente = saisies.filter((s) => s.etat === "attente");
@@ -56,16 +51,15 @@ export function Accueil() {
           {attente.length
             ? `${attente.length} saisie${pluriel ? "s" : ""} en attente. ${pluriel ? "Elles n'existent" : "Elle n'existe"} que sur cet appareil tant qu'${pluriel ? "elles ne sont pas envoyées" : "elle n'est pas envoyée"}.`
             : "Tout est envoyé."}
-          {derniereSynchro && ` Dernière synchronisation : ${heure(derniereSynchro)}.`}
+          {derniereSynchro && ` Dernière synchronisation : ${formatInstant(derniereSynchro)}.`}
         </p>
         {attente.length > 0 && (
           <div>{attente.map((s) => <div className="dl" key={s.id}><span>{s.resume}</span><span>en attente</span></div>)}</div>
         )}
         <div className="row">
-          {refusees.length > 0 && <span className="tag bad">{refusees.length} saisie{refusees.length > 1 ? "s" : ""} refusée{refusees.length > 1 ? "s" : ""}</span>}
+          {refusees.length > 0 && <Lien a="/refusees" className="tag bad module">{refusees.length} saisie{refusees.length > 1 ? "s" : ""} refusée{refusees.length > 1 ? "s" : ""} à traiter</Lien>}
           <span className="note">{serie ? `Série de cet appareil : ${serie}` : "Cet appareil n'a pas encore de série de numéros."}</span>
         </div>
-        {refusees.map((s) => <div className="al bad" key={s.id}><strong>{s.resume}</strong><br />{s.motif}</div>)}
       </div>
       <h2>Bonjour, {u.nom}</h2>
       <div className="g3 fixe">
@@ -81,7 +75,7 @@ export function Accueil() {
         <div className="card">
           <h3>Modules de votre rôle</h3>
           <div className="row" style={{ gap: 8 }}>
-            {modulesDuRole(u).map((m) => <span key={m} className={`tag module ${MODULES_DISPONIBLES.includes(m) ? "ok" : ""}`}>{m}</span>)}
+            {modulesDuRole(u).map((m) => (ECRANS_DES_MODULES[m] ? <Lien key={m} a={ECRANS_DES_MODULES[m]} className="tag module ok">{m}</Lien> : <span key={m} className="tag module">{m}</span>))}
           </div>
           <p className="note">Vert : disponible. Gris : à venir.</p>
         </div>

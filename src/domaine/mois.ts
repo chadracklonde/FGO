@@ -28,3 +28,9 @@ export const aujourdhui = (maintenant: Date = new Date()): string =>
 export const formatDate = (date: string): string => date.split("-").reverse().join("/");
 export const nomLong = (m: Mois): string => `${LONGS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 export const nomCourt = (m: Mois): string => COURTS[Number(m.slice(5, 7)) - 1]!;
+
+/** « 31/12/2026 à 09:42 », à l'heure de Kindu. */
+export const formatInstant = (t: string | number): string => {
+  const d = new Date(new Date(t).getTime() + 2 * 3600_000).toISOString();
+  return `${formatDate(d.slice(0, 10))} à ${d.slice(11, 16)}`;
+};

@@ -1,15 +1,19 @@
-import { signOut } from "firebase/auth";
 import type { ReactNode } from "react";
 import { aujourdhui } from "../domaine/mois";
 import { peutEditerFiches, peutEncaisser, peutVoirCartes, peutVoirSouches } from "../domaine/roles";
-import { auth } from "../donnees/firebase";
+import { seDeconnecter } from "../donnees/compte";
 import { useMagasin } from "../donnees/magasin";
 import { Logo } from "./Logo";
 import { Mention } from "./Mention";
-import { aller, Lien } from "./Route";
+import { Lien } from "./Route";
 
 /** Sur téléphone, ces écrans partagent une entrée du bas et se choisissent par des onglets. */
 const FAMILLE = ["/cotisations", "/versements", "/souches", "/cartes"];
+
+/** Écrans groupés sous une entrée du menu : leurs onglets s'affichent partout. */
+const GROUPES: { nom: string; onglets: [chemin: string, texte: string][] }[] = [
+  { nom: "Mon compte", onglets: [["/refusees", "Saisies refusées"], ["/compte", "Mon compte"]] },
+];
 
 function useMenu() {
   const { utilisateur: u } = useMagasin();
@@ -22,6 +26,7 @@ function useMenu() {
     { a: "/versements", court: "Versements", long: "Versements", visible: true, trace: null },
     { a: "/souches", court: "Souches", long: "Souches", visible: peutVoirSouches(u), trace: null },
     { a: "/cartes", court: "Cartes", long: "Cartes de membre", visible: peutVoirCartes(u), trace: null },
+    { a: "/compte", court: "Compte", long: "Mon compte", visible: true, trace: null },
   ].filter((x) => x.visible);
 }
 
@@ -36,12 +41,14 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
   const menu = useMenu();
   const { saisies } = useMagasin();
   const famille = FAMILLE.includes(chemin);
+  const groupe = GROUPES.find((g) => g.onglets.some(([a]) => a === chemin));
+  const onglets = groupe?.onglets ?? [];
+  const actif = (a: string) => a === chemin || onglets.some(([o]) => o === a);
 
   async function quitter() {
     const n = saisies.filter((s) => s.etat === "attente").length;
     if (n && !confirm(`${n} saisie(s) n'ont pas encore été envoyées. Elles partiront à votre prochaine connexion sur cet appareil. Se déconnecter ?`)) return;
-    await signOut(auth);
-    aller("/");
+    await seDeconnecter();
   }
 
   return (
@@ -52,7 +59,7 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
             <span><Logo /></span>
             <strong>Fondation<br />Georges Okanda</strong>
           </div>
-          {menu.map((x) => <Lien key={x.a} a={x.a} courant={x.a === chemin} className={x.a === chemin ? "cur" : ""}>{x.long}</Lien>)}
+          {menu.map((x) => <Lien key={x.a} a={x.a} courant={x.a === chemin} className={actif(x.a) ? "cur" : ""}>{x.long}</Lien>)}
           <button type="button" onClick={quitter}>Se déconnecter</button>
         </nav>
         <div className="page">
@@ -60,12 +67,11 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
             <Logo alt="Fondation Georges Okanda" className="mobile" />
             <h1>{titre}</h1>
             {synchro && <PastilleSynchro />}
-            <button type="button" className="chip mobile quitter" onClick={quitter} aria-label="Se déconnecter">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" /></svg>
-            </button>
+            <span className="mobile quitter"><Lien a="/compte" className="chip" courant={chemin === "/compte"}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" role="img" aria-label="Mon compte"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-5 4-7 8-7s8 2 8 7" /></svg></Lien></span>
           </header>
           <main className="contenu">
             {famille && <nav className="onglets" aria-label="Cotisations et cartes">{menu.filter((x) => FAMILLE.includes(x.a)).map((x) => <Lien key={x.a} a={x.a} courant={x.a === chemin} className={x.a === chemin ? "on" : ""}>{x.court}</Lien>)}</nav>}
+            {groupe && <nav className="onglets fixes" aria-label={groupe.nom}>{onglets.map(([a, t]) => <Lien key={a} a={a} courant={a === chemin} className={a === chemin ? "on" : ""}>{t}</Lien>)}</nav>}
             {children}
           </main>
         </div>

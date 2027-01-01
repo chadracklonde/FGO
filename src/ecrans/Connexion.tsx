@@ -1,14 +1,10 @@
-import { sendPasswordResetEmail, signInWithEmailAndPassword } from "firebase/auth";
+import { signInWithEmailAndPassword } from "firebase/auth";
 import { useState, type FormEvent } from "react";
 import { Logo } from "../composants/Logo";
 import { Mention } from "../composants/Mention";
+import { Lien } from "../composants/Route";
+import { adresseValide, ERREUR_ADRESSE } from "../donnees/adresse";
 import { auth } from "../donnees/firebase";
-
-const DOMAINE: string = import.meta.env.VITE_DOMAINE_COMPTES ?? "";
-
-function adresseValide(mail: string): boolean {
-  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail) && (!DOMAINE || mail.toLowerCase().endsWith("@" + DOMAINE));
-}
 
 const MESSAGES: Record<string, string> = {
   "auth/network-request-failed": "Pas de connexion internet. La première connexion sur un appareil en demande une.",
@@ -21,15 +17,11 @@ export function Connexion({ motif }: { motif?: string }) {
   const [mdp, setMdp] = useState("");
   const [voir, setVoir] = useState(false);
   const [erreur, setErreur] = useState("");
-  const [info, setInfo] = useState("");
   const [attente, setAttente] = useState(false);
-
-  const erreurAdresse = DOMAINE ? `Saisissez une adresse qui finit par @${DOMAINE}.` : "Saisissez une adresse e-mail valide.";
 
   async function connecter(e: FormEvent) {
     e.preventDefault();
-    setInfo("");
-    if (!adresseValide(mail.trim())) return setErreur(erreurAdresse);
+    if (!adresseValide(mail.trim())) return setErreur(ERREUR_ADRESSE);
     if (mdp.length < 6) return setErreur("Le mot de passe doit avoir au moins 6 caractères.");
     setErreur("");
     setAttente(true);
@@ -40,19 +32,6 @@ export function Connexion({ motif }: { motif?: string }) {
     } finally {
       setAttente(false);
     }
-  }
-
-  async function oublie() {
-    setInfo("");
-    if (!adresseValide(mail.trim())) return setErreur(erreurAdresse);
-    setErreur("");
-    try {
-      await sendPasswordResetEmail(auth, mail.trim());
-    } catch (err) {
-      const code = (err as { code?: string }).code ?? "";
-      if (code !== "auth/user-not-found") return setErreur(MESSAGES[code] ?? "Le lien n'a pas pu être envoyé. Réessayez plus tard.");
-    }
-    setInfo("Si un compte existe pour cette adresse, le lien de réinitialisation part vers sa boîte.");
   }
 
   return (
@@ -81,8 +60,7 @@ export function Connexion({ motif }: { motif?: string }) {
               </label>
               {erreur && <div className="al bad" role="alert">{erreur}</div>}
               <button type="submit" className="btn" disabled={attente}>Se connecter</button>
-              <button type="button" className="chip lien" onClick={oublie}>Mot de passe oublié</button>
-              {info && <div className="al warn" role="status">{info}</div>}
+              <Lien a="/mot-de-passe-oublie" className="chip lien">Mot de passe oublié</Lien>
             </form>
             <div className="al info">La première connexion sur un appareil demande internet. Ensuite, la saisie fonctionne hors ligne.</div>
           </div>

@@ -10,10 +10,13 @@ import { Accueil } from "./ecrans/Accueil";
 import { Adhesion } from "./ecrans/Adhesion";
 import { Connexion } from "./ecrans/Connexion";
 import { Cartes } from "./ecrans/Cartes";
+import { Compte } from "./ecrans/Compte";
 import { Cotisations } from "./ecrans/Cotisations";
 import { Encaisser } from "./ecrans/Encaisser";
 import { Fiche } from "./ecrans/Fiche";
 import { Membres } from "./ecrans/Membres";
+import { MotDePasseOublie } from "./ecrans/MotDePasseOublie";
+import { Refusees } from "./ecrans/Refusees";
 import { Souches } from "./ecrans/Souches";
 import { Versements } from "./ecrans/Versements";
 
@@ -27,10 +30,13 @@ function Ecran() {
   if (chemin === "/adhesion") return <Adhesion />;
   if (chemin === "/encaisser") return <Encaisser key={parametres.get("membre")} membreId={parametres.get("membre")} />;
   if (chemin === "/souches") return <Souches />;
+  if (chemin === "/refusees") return <Refusees />;
+  if (chemin === "/compte") return <Compte />;
   return <Accueil />;
 }
 
 export function App() {
+  const { chemin } = useRoute();
   const [compte, setCompte] = useState<User | null | undefined>(undefined);
   const [utilisateur, setUtilisateur] = useState<Utilisateur | null>(null);
   const [motif, setMotif] = useState("");
@@ -62,7 +68,7 @@ export function App() {
   }, [uid]);
 
   if (compte === undefined) return null;
-  if (!compte) return <Connexion motif={motif} />;
+  if (!compte) return chemin === "/mot-de-passe-oublie" ? <MotDePasseOublie /> : <Connexion motif={motif} />;
   if (!utilisateur)
     return (
       <div className="r">

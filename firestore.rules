@@ -89,7 +89,8 @@ service cloud.firestore {
       allow get: if administre() || actif() && (resource == null || resource.data.auteur == request.auth.uid);
       allow list: if administre();
       allow create: if actif()
-        && request.resource.data.keys().hasOnly(['auteur', 'action', 'objet', 'date', 'avant'])
+        && request.resource.data.keys().hasOnly(['auteur', 'action', 'objet', 'date', 'avant', 'detail'])
+        && request.resource.data.get('detail', '') is string && request.resource.data.get('detail', '').size() <= 300
         && request.resource.data.auteur == request.auth.uid
         && request.resource.data.date == request.time;
     }

@@ -17,15 +17,15 @@ export interface Trace {
   /** Texte court affiché dans la liste des saisies en attente. */
   resume: string;
   donnees?: unknown;
+  /** Image à garder avec la saisie tant qu'elle n'est pas acceptée. */
+  image?: string | null;
+  /** Précision écrite au journal. */
+  detail?: string;
   /** Anciennes valeurs, pour une modification. */
   avant?: Record<string, unknown>;
 }
 
-/**
- * Enregistre un lot sur l'appareil et l'envoie dès que possible, sans attendre le serveur.
- * La ligne de journal part dans le même lot : elle sert de témoin après un rechargement.
- */
-export function envoyerLot(trace: Trace, remplir: (lot: WriteBatch) => void): Promise<void> {
+function preparerLot(trace: Omit<Trace, "resume">, remplir: (lot: WriteBatch) => void) {
   const id = nouvelId();
   const lot = writeBatch(db);
   remplir(lot);
@@ -35,8 +35,24 @@ export function envoyerLot(trace: Trace, remplir: (lot: WriteBatch) => void): Pr
     objet: trace.objet,
     date: serverTimestamp(),
     ...(trace.avant ? { avant: trace.avant } : {}),
+    ...(trace.detail ? { detail: trace.detail.slice(0, 300) } : {}),
   });
-  ajouterSaisie({ id, uid: trace.uid, resume: trace.resume, donnees: trace.donnees ?? null });
+  return { id, lot };
+}
+
+/** Écriture qui demande une connexion (paramètres, comptes) : attend la réponse du serveur et la note au journal. */
+export async function ecrireEnLigne(trace: Omit<Trace, "resume">, remplir: (lot: WriteBatch) => void): Promise<void> {
+  exigerConnexion();
+  await preparerLot(trace, remplir).lot.commit();
+}
+
+/**
+ * Enregistre un lot sur l'appareil et l'envoie dès que possible, sans attendre le serveur.
+ * La ligne de journal part dans le même lot : elle sert de témoin après un rechargement.
+ */
+export function envoyerLot(trace: Trace, remplir: (lot: WriteBatch) => void): Promise<void> {
+  const { id, lot } = preparerLot(trace, remplir);
+  ajouterSaisie({ id, uid: trace.uid, resume: trace.resume, action: trace.action, objet: trace.objet, donnees: trace.donnees ?? null, ...(trace.image ? { image: trace.image } : {}) });
   return lot.commit().then(
     () => retirerSaisie(id),
     (e: { code?: string; message?: string }) =>

@@ -65,7 +65,11 @@ const MODULES: Record<Role, string[]> = {
   secretaire_general: ["Finances", "Agents", "Bénéficiaires"],
 };
 
-/** Modules déjà utilisables dans cette version. */
-export const MODULES_DISPONIBLES = ["Membres", "Cotisations et reçus"];
+/** Modules déjà utilisables dans cette version, avec leur écran d'entrée. */
+export const ECRANS_DES_MODULES: Record<string, string> = {
+  Membres: "/membres",
+  "Cotisations et reçus": "/cotisations",
+  "Cartes et QR": "/cartes",
+};
 
-export const modulesDuRole = (u: Utilisateur): string[] => [...MODULES_DISPONIBLES, ...MODULES[u.role]];
+export const modulesDuRole = (u: Utilisateur): string[] => ["Membres", "Cotisations et reçus", ...MODULES[u.role]];

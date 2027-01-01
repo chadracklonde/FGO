@@ -1,12 +1,13 @@
-import { collection, doc, getDocFromServer, serverTimestamp, waitForPendingWrites, writeBatch, type Transaction, type WriteBatch } from "firebase/firestore";
+import { collection, doc, getDocFromCache, getDocFromServer, serverTimestamp, waitForPendingWrites, writeBatch, type Transaction, type WriteBatch } from "firebase/firestore";
 import { typeDAction } from "../domaine/administration";
 import { porteeDe, type AuNomDe } from "../domaine/assistance";
 import type { Utilisateur } from "../domaine/roles";
 import { assistanceDe, auNom, motifDIntervention } from "./assistance";
 import { db } from "./firebase";
-import { ajouterSaisie, lireSaisies, refuserSaisie, retirerSaisie } from "./rejets";
+import { ajouterSaisie, garderSaisie, lireSaisies, refuserSaisie, retirerSaisie } from "./rejets";
 
 const MOTIF_REFUS = "Refusée par les règles d'accès : droits, date ou numéro déjà utilisé.";
+const MOTIF_INTERRUPTION = "La page s'est fermée pendant l'enregistrement : la saisie n'est pas arrivée au serveur. Refaites-la.";
 
 export const nouvelId = (): string => doc(collection(db, "journal")).id;
 
@@ -86,13 +87,33 @@ export async function ecrireEnLigne(trace: Omit<Trace, "resume">, remplir: Rempl
 }
 
 /**
+ * Firestore écrit un lot sur l'appareil quelques millisecondes après l'envoi. Une page rechargée avant le perd.
+ * Jusque-là, le navigateur demande confirmation avant de fermer la page.
+ */
+const enEcriture = new Set<string>();
+const retenir = (e: BeforeUnloadEvent) => e.preventDefault();
+function surveiller(id: string): void {
+  if (typeof window === "undefined") return;
+  enEcriture.add(id);
+  addEventListener("beforeunload", retenir);
+  const fini = () => {
+    enEcriture.delete(id);
+    if (!enEcriture.size) removeEventListener("beforeunload", retenir);
+  };
+  // Cette lecture passe après l'écriture locale. Elle échoue si le serveur a déjà refusé le lot : l'attente est finie aussi.
+  void getDocFromCache(doc(db, "journal", id)).then(() => garderSaisie(id), () => {}).finally(fini);
+}
+
+/**
  * Enregistre un lot sur l'appareil et l'envoie dès que possible, sans attendre le serveur.
  * La ligne de journal part dans le même lot : elle sert de témoin après un rechargement.
  */
 export function envoyerLot(trace: Trace, remplir: Remplir): Promise<void> {
   const { id, lot } = preparerLot(trace, remplir);
   ajouterSaisie({ id, uid: trace.uid, resume: trace.resume, action: trace.action, objet: trace.objet, donnees: trace.donnees ?? null, ...(trace.image ? { image: trace.image } : {}) });
-  return lot.commit().then(
+  const envoi = lot.commit();
+  surveiller(id);
+  return envoi.then(
     () => retirerSaisie(id),
     (e: { code?: string; message?: string }) =>
       refuserSaisie(id, e.code === "permission-denied" ? MOTIF_REFUS : `Refusée par le serveur : ${e.message ?? "motif inconnu"}`),
@@ -108,7 +129,7 @@ export async function verifierEnvois(uid: string): Promise<void> {
     if (!lireSaisies(uid).some((x) => x.id === s.id && x.etat === "attente")) continue;
     try {
       if ((await getDocFromServer(doc(db, "journal", s.id))).exists()) retirerSaisie(s.id);
-      else refuserSaisie(s.id, MOTIF_REFUS);
+      else refuserSaisie(s.id, s.gardee ? MOTIF_REFUS : MOTIF_INTERRUPTION);
     } catch {
       // Hors ligne ou serveur indisponible : la saisie reste en attente.
     }

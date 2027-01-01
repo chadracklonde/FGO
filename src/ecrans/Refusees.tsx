@@ -28,7 +28,7 @@ export function Refusees() {
       <div className={`al ${n ? "warn" : "ok"}`}>{n ? `${n} saisie${n > 1 ? "s refusées" : " refusée"} à traiter.` : "Aucune saisie refusée à traiter."}</div>
       {message && <div className="al ok" role="status">{message}</div>}
       {refusees.map((s) => <Refusee key={s.id} s={s} fini={setMessage} />)}
-      <p className="note">Une saisie refusée reste sur cet appareil jusqu'à sa correction ou son abandon. Elle ne compte dans aucun total.</p>
+      <p className="note">Une saisie refusée ou interrompue reste sur cet appareil jusqu'à sa correction ou son abandon. Elle ne compte dans aucun total.</p>
     </Coquille>
   );
 }

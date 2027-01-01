@@ -13,6 +13,8 @@ export interface Saisie {
   image?: string;
   creeLe: string;
   etat: "attente" | "refusee";
+  /** Firestore l'a écrite sur l'appareil : elle partira même après un rechargement. */
+  gardee?: boolean;
   motif?: string;
 }
 
@@ -43,6 +45,8 @@ export const ajouterSaisie = (s: Omit<Saisie, "creeLe" | "etat" | "motif">): voi
   ecrire([...toutes(), { ...s, creeLe: new Date().toISOString(), etat: "attente" }]);
 
 export const retirerSaisie = (id: string): void => ecrire(toutes().filter((s) => s.id !== id));
+
+export const garderSaisie = (id: string): void => ecrire(toutes().map((s) => (s.id === id ? { ...s, gardee: true } : s)));
 
 export const refuserSaisie = (id: string, motif: string): void =>
   ecrire(toutes().map((s) => (s.id === id ? { ...s, etat: "refusee", motif } : s)));

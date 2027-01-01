@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.20, 1er janvier 2027. Nom de la plateforme à choisir.
+Version 1.21, 1er janvier 2027. Nom de la plateforme à choisir.
 
 La version 1.2 est validée, avec les points qu'elle marquait « proposition ». Les ajouts suivants viennent des demandes et réponses données depuis.
 
@@ -265,6 +265,8 @@ La liste à payer approuvée vaut approbation de la dépense.
 - Envoi par un relais Google Apps Script depuis un compte de la fondation, sans frais. Un compte Google ordinaire écrit à 100 destinataires par jour, un compte Google Workspace à 1 500 ([quotas](https://developers.google.com/apps-script/guides/services/quotas)). À essayer avant de s'y engager.
 
 ## 7. Cartes de membre et QR code
+
+La fiche d'un membre montre un aperçu de sa carte, même si l'adhésion n'est pas soldée. L'aperçu porte en travers la mention « APERÇU, non valable », n'a ni code QR, ni signature, ni sceau, ne s'imprime pas, et le montant restant à payer figure à côté.
 
 La fiche est créée dès le premier versement. La carte est délivrée quand l'adhésion est entièrement payée. Le système génère alors la carte de membre à partir du modèle actuel, avec un design amélioré, au format horizontal (85,6 × 54 mm). La maquette de cette carte est validée (recto : photo, numéro, code QR ; verso : laissez-passer).
 

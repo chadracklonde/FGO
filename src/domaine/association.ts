@@ -19,6 +19,11 @@ export interface Association {
   copiesARefaire?: boolean;
 }
 
+export const ELEMENTS_PUBLICS: Record<keyof Association["publique"], string> = {
+  nom: "Nom", photo: "Photo", date: "Date d'adhésion", historique: "Historique des cotisations", numero: "Numéro de carte",
+  categorie: "Catégorie", valable: "Mention « Carte valable »", reste: "Reste à payer",
+};
+
 export const ASSOCIATION_DE_DEPART: Association = {
   nom: "Fondation Georges Okanda",
   sousTitre: "FGO asbl, Direction Exécutive",

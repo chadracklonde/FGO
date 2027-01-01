@@ -21,6 +21,8 @@ export const configuration = {
 const application = initializeApp(configuration);
 
 export const auth = getAuth(application);
+// Langue des e-mails de mot de passe.
+auth.languageCode = "fr";
 export const db = initializeFirestore(application, {
   localCache:
     typeof indexedDB === "undefined"

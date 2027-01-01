@@ -2,71 +2,73 @@
 
 Chaque écran est maquetté puis validé avant d'être construit. Les maquettes montrent le téléphone et l'ordinateur, avec des données fictives.
 
+« construit » : l'écran est dans l'application et a été essayé sur les émulateurs, pas encore sur le projet réel.
+
 ## Lot 1
 
 ### Accès et navigation
 
 | N° | Écran | État |
 |---|---|---|
-| 1 | Connexion | validé |
-| 2 | Mot de passe oublié | validé |
-| 3 | Accueil et menu (selon le rôle, état de la synchronisation) | validé |
-| 4 | Saisies refusées | validé |
-| 5 | Mon compte | validé |
+| 1 | Connexion | validé, construit |
+| 2 | Mot de passe oublié | validé, construit |
+| 3 | Accueil et menu (selon le rôle, état de la synchronisation) | validé, construit |
+| 4 | Saisies refusées | validé, construit |
+| 5 | Mon compte | validé, construit |
 
 ### Paramètres et utilisateurs
 
 | N° | Écran | État |
 |---|---|---|
-| 6 | Identité de la fondation et signataires | validé |
-| 7 | Catégories et tarifs | validé |
-| 8 | Devises et taux | validé |
-| 9 | Signature et sceau | validé |
-| 10 | Informations publiques des cartes | validé |
-| 11 | Utilisateurs et rôles | validé |
-| 12 | Appareils et séries de numéros | validé |
-| 13 | Journal des actions | validé |
-| 14 | Sauvegarde | validé |
+| 6 | Identité de la fondation et signataires | validé, construit |
+| 7 | Catégories et tarifs | validé, construit |
+| 8 | Devises et taux | validé, construit |
+| 9 | Signature et sceau | validé, construit |
+| 10 | Informations publiques des cartes | validé, construit |
+| 11 | Utilisateurs et rôles | validé, construit |
+| 12 | Appareils et séries de numéros | validé, construit |
+| 13 | Journal des actions | validé, construit |
+| 14 | Sauvegarde | validé, construit |
 
 ### Membres
 
 | N° | Écran | État |
 |---|---|---|
-| 15 | Liste des membres | validé |
-| 16 | Fiche d'un membre | validé |
-| 17 | Formulaire d'adhésion | validé |
-| 18 | Import de la liste existante | validé |
+| 15 | Liste des membres | validé, construit |
+| 16 | Fiche d'un membre | validé, construit |
+| 17 | Formulaire d'adhésion | validé, construit |
+| 18 | Import de la liste existante | validé, construit |
 
 ### Cotisations et reçus
 
 | N° | Écran | État |
 |---|---|---|
-| 19 | Encaisser | validé |
-| 20 | État des cotisations et retards | validé |
-| 21 | Historique des versements et annulation | validé |
-| 22 | Souches à photographier et à vérifier | validé |
+| 19 | Encaisser | validé, construit |
+| 20 | État des cotisations et retards | validé, construit |
+| 21 | Historique des versements et annulation | validé, construit |
+| 22 | Souches à photographier et à vérifier | validé, construit |
 
 ### Cartes de membre
 
 | N° | Écran | État |
 |---|---|---|
-| 23 | Cartes à valider et à imprimer | validé |
-| 24 | Aperçu et impression d'une carte | validé |
+| 23 | Cartes à valider et à imprimer | validé, construit |
+| 24 | Aperçu et impression d'une carte | validé, construit |
 
 ### Pages publiques (code QR)
 
 | N° | Écran | État |
 |---|---|---|
-| 25 | Vérification d'une carte de membre | validé |
-| 26 | Vérification d'un reçu | validé |
+| 25 | Vérification d'une carte de membre | validé, construit |
+| 26 | Vérification d'un reçu | validé, construit |
 
 ### Documents imprimés
 
 | N° | Écran | État |
 |---|---|---|
-| 27 | Fiche d'adhésion | validé |
-| 28 | Carte de membre | validé |
-| 29 | Reçu pour petite imprimante | validé |
+| 27 | Fiche d'adhésion | validé, construit |
+| 28 | Carte de membre | validé, construit |
+| 29 | Reçu pour petite imprimante | validé, construit |
 
 ## Lot 2
 

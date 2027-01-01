@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAction } from "../../composants/action";
 import { VueCarte } from "../../composants/VueCarte";
-import { ASSOCIATION_DE_DEPART, type Association } from "../../domaine/association";
+import { ASSOCIATION_DE_DEPART, ELEMENTS_PUBLICS, type Association } from "../../domaine/association";
 import { copiePublique, estProtege, type CartePublique } from "../../domaine/carte";
 import type { Membre } from "../../domaine/membre";
 import { aujourdhui, suiteDeMois } from "../../domaine/mois";
@@ -14,10 +14,7 @@ import { Cadre } from "./Cadre";
 export const PagePublique = () => <Cadre titre="Page publique des cartes" chemin="/parametres/page-publique">{() => <Reglages />}</Cadre>;
 
 type Publique = Association["publique"];
-const OPTIONS: [keyof Publique, string][] = [
-  ["nom", "Nom"], ["photo", "Photo"], ["date", "Date d'adhésion"], ["historique", "Historique des cotisations"], ["numero", "Numéro de carte"],
-  ["categorie", "Catégorie"], ["valable", "Mention « Carte valable »"], ["reste", "Reste à payer"],
-];
+const OPTIONS = Object.entries(ELEMENTS_PUBLICS) as [keyof Publique, string][];
 
 const SILHOUETTE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 94 118"><rect width="94" height="118" fill="#cfdedb"/><circle cx="47" cy="44" r="22" fill="#5d7d84"/><path d="M10 118c2-30 18-44 37-44s35 14 37 44z" fill="#5d7d84"/></svg>')}`;
 

@@ -12,6 +12,8 @@ export default defineConfig({
       manifest: {
         name: "Fondation Georges Okanda",
         short_name: "FGO",
+        id: "/",
+        description: "Membres, cotisations, reçus et cartes de la Fondation Georges Okanda.",
         lang: "fr",
         display: "standalone",
         start_url: "/",

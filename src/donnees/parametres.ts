@@ -1,5 +1,5 @@
 import { doc, runTransaction, updateDoc, writeBatch } from "firebase/firestore";
-import { ASSOCIATION_DE_DEPART, type Association } from "../domaine/association";
+import { ELEMENTS_PUBLICS, ASSOCIATION_DE_DEPART, type Association } from "../domaine/association";
 import type { CartePublique } from "../domaine/carte";
 import { CATEGORIES_DE_DEPART } from "../domaine/tarifs";
 import type { Categorie } from "../domaine/types";
@@ -26,7 +26,6 @@ export async function enregistrerAssociation(uid: string, avant: Association, ch
       action: "paramètres modifiés",
       objet: "parametres/association",
       avant: Object.fromEntries(change.filter((k) => k !== "logo").map((k) => [k, avant[k] ?? null])),
-      detail: change.join(", "),
     },
     (lot) => lot.set(doc(db, "parametres", "association"), Object.fromEntries(change.map((k) => [k, champs[k]])), { merge: true }),
   );
@@ -49,7 +48,7 @@ const CARTES_PAR_LOT = 5;
 export async function enregistrerPublique(uid: string, publique: Association["publique"], copies: { code: string; copie: CartePublique }[], avant: Association): Promise<void> {
   const association = doc(db, "parametres", "association");
   await ecrireEnLigne(
-    { uid, action: "page publique réglée", objet: "parametres/association", avant: { publique: avant.publique }, detail: `Masqué : ${Object.entries(publique).filter(([, v]) => !v).map(([k]) => k).join(", ") || "rien"}` },
+    { uid, action: "page publique réglée", objet: "parametres/association", avant: { publique: avant.publique }, detail: `Masqué : ${Object.entries(publique).filter(([, v]) => !v).map(([k]) => ELEMENTS_PUBLICS[k as keyof Association["publique"]].toLowerCase()).join(", ") || "rien"}` },
     (lot) => lot.set(association, { publique, copiesARefaire: true }, { merge: true }),
   );
   for (let i = 0; i < copies.length; i += CARTES_PAR_LOT) {

@@ -3,8 +3,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const faux = vi.hoisted(() => ({
   listes: {} as Record<string, unknown[]>, lues: [] as string[], enregistrerProjet: vi.fn(), enregistrerActivite: vi.fn(), validerActivite: vi.fn(), enregistrerIndicateur: vi.fn(), ajouterMesure: vi.fn(),
-  demanderFinancement: vi.fn(), transmettreRapport: vi.fn(), recevoirRapport: vi.fn(), donnerAvis: vi.fn(), decider: vi.fn(), telecharger: vi.fn(),
+  demanderFinancement: vi.fn(), transmettreRapport: vi.fn(), recevoirRapport: vi.fn(), donnerAvis: vi.fn(), decider: vi.fn(), telecharger: vi.fn(), imprimer: vi.fn(),
 }));
+vi.mock("../../src/impressions/imprimer", () => faux);
 vi.mock("../../src/donnees/circuit", () => faux);
 vi.mock("../../src/donnees/projets", () => faux);
 vi.mock("../../src/composants/partage", () => faux);
@@ -120,4 +121,54 @@ test("le rapport technique reprend les chiffres, se télécharge et se transmet"
   expect(faux.telecharger.mock.calls[0]![1]).toContain("120,00 $");
   clic("Transmettre au Directeur");
   expect(faux.transmettreRapport.mock.calls[0]![1]).toMatchObject({ type: "projet", projetId: "p1", texte: "Objectif en bonne voie", chiffres: { "Budget prévu": "500,00 $", "Dépenses imputées": "120,00 $" } });
+});
+
+test("les dépenses du projet s'exportent en tableur et s'impriment, sur la période choisie", () => {
+  faux.listes.depenses = [{ id: "e1", rubrique: "fournitures", beneficiaire: "École d'essai" }];
+  (faux.listes.ecritures as object[]).push({ id: "e3", type: "depense", projetId: "p1", cents: 500, montant: 500, devise: "USD", taux: 2800, compte: "caisse_usd", date: "2026-10-01", libelle: "Cahiers" });
+  Object.assign(faux.listes.ecritures![0]!, { compte: "caisse_usd", taux: 2800, depenseId: "e1" });
+  afficher(<FicheProjet id="p1" />, "charge_projets");
+  clic("Dépenses");
+  expect(screen.getAllByText("125,00 $")).toHaveLength(2);
+  ecrire("Du", "2026-11-01");
+  expect(screen.queryByText("Cahiers")).toBeNull();
+  clic("Exporter vers un tableur");
+  expect(faux.telecharger.mock.calls[0]![1]).toContain("01/12/2026;Minerval;École d'essai;120;USD;2800;120;Caisse, dollars;Oui");
+  clic("Document à imprimer (PDF)");
+  const papier = faux.imprimer.mock.calls[0]![0] as HTMLElement;
+  expect(papier.textContent).toMatch(/Scolarité[\s\S]*À partir du 01\/11\/2026[\s\S]*Minerval[\s\S]*120,00 \$/);
+  expect(papier.textContent).not.toContain("Cahiers");
+});
+
+test("sans droit sur les dépenses, ni onglet ni export ni liste dans les rapports", () => {
+  faux.listes.rapports = [{ id: "r1", type: "projet", projetId: "p1", periode: "Année 2026", texte: "Fait", chiffres: {}, ...signe }];
+  afficher(<FicheProjet id="p1" />, "chargee_genre");
+  expect(screen.queryByRole("button", { name: "Dépenses" })).toBeNull();
+  clic("Rapport technique");
+  clic("Lire le rapport");
+  for (const nom of ["ecritures", "depenses", "depenses_rapports"]) expect(faux.lues).not.toContain(nom);
+});
+
+test("le rapport joint les dépenses de sa période ; une fois transmis, il garde la liste d'alors", () => {
+  faux.listes.ecritures = [["2026-12-01", "Minerval"], ["2020-01-01", "Ancienne"]].map(([date, libelle], i) => ({ id: `e${i}`, type: "depense", projetId: "p1", cents: 12000, montant: 12000, devise: "USD", taux: 2800, compte: "caisse_usd", date, libelle }));
+  const vue = afficher(<FicheProjet id="p1" />, "charge_projets");
+  clic("Rapport technique");
+  const choix = [...(screen.getByLabelText("Période") as HTMLSelectElement).options].map((o) => o.value).find((x) => x === "Année 2026")!;
+  ecrire("Période", choix);
+  expect(screen.getByText("Minerval")).toBeTruthy();
+  expect(screen.queryByText("Ancienne")).toBeNull();
+  ecrire("Résultats et difficultés", "Fait");
+  clic("Télécharger le rapport");
+  expect(faux.telecharger.mock.calls[0]![1]).toMatch(/Dépenses de la période[\s\S]*Minerval/);
+  clic("Transmettre au Directeur");
+  expect(faux.transmettreRapport.mock.calls[0]![2]).toMatchObject({ cents: 12000, lignes: [{ libelle: "Minerval" }] });
+  vue.unmount();
+  faux.listes.rapports = [{ id: "r1", type: "projet", projetId: "p1", periode: "Année 2026", texte: "Fait", chiffres: {}, ...signe }];
+  faux.listes.depenses_rapports = [{ id: "r1", cents: 700, lignes: [{ date: "2026-12-01", libelle: "Ligne gardée", beneficiaire: "", montant: 700, devise: "USD", taux: 2800, cents: 700, compte: "Caisse, dollars", justificatif: true }] }];
+  afficher(<FicheProjet id="p1" />, "tresorier");
+  clic("Rapport technique");
+  clic("Lire le rapport");
+  expect(screen.getByText("Ligne gardée")).toBeTruthy();
+  clic("Télécharger");
+  expect(faux.telecharger.mock.calls[1]![1]).toContain("Ligne gardée");
 });

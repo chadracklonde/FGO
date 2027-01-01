@@ -1,4 +1,5 @@
 import type { AuNomDe } from "./assistance";
+import { echapper, pageDesDepenses, type ListeDeDepenses } from "./depenses-projet";
 import { ajouterMois, finDuMois, formatDate } from "./mois";
 
 /** Rapport technique d'un projet, ou rapport périodique de la chargée genre. Il ne contient que des totaux. */
@@ -33,12 +34,13 @@ export function periodesDeRapport(jour: string): Periode[] {
   return [...trimestres, ...[annee, annee - 1].map((a) => ({ nom: `Année ${a}`, de: `${a}-01-01`, a: `${a}-12-31` }))];
 }
 
-const echapper = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** Dépenses de la période, gardées telles qu'elles étaient à la transmission du rapport d'un projet. Même identifiant que lui. */
+export type DepensesDuRapport = ListeDeDepenses & { id: string };
 
 /** Page autonome : elle s'ouvre et s'imprime depuis tout navigateur ou traitement de texte. */
-export function pageDuRapport(r: { titre: string; periode: string; auteur: string; date: string; chiffres: Record<string, number | string>; texte: string }): string {
+export function pageDuRapport(r: { titre: string; periode: string; auteur: string; date: string; chiffres: Record<string, number | string>; texte: string; depenses?: ListeDeDepenses }): string {
   const e = echapper;
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${e(r.titre)}, ${e(r.periode)}</title><style>body{font-family:Arial,sans-serif;max-width:720px;margin:32px auto;line-height:1.5;color:#10242c}h1{font-size:22px;color:#083a4c}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ccc;padding:6px 0}td+td{text-align:right;font-weight:bold}</style></head><body><p>Fondation Georges Okanda</p><h1>${e(r.titre)}</h1><p>${e(r.periode)}</p><table>${Object.entries(r.chiffres).map(([k, v]) => `<tr><td>${e(k)}</td><td>${e(String(v))}</td></tr>`).join("")}</table>${r.texte.split("\n").filter((x) => x.trim()).map((x) => `<p>${e(x)}</p>`).join("")}<p>Établi par ${e(r.auteur)}, le ${formatDate(r.date)}.</p></body></html>`;
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${e(r.titre)}, ${e(r.periode)}</title><style>body{font-family:Arial,sans-serif;max-width:720px;margin:32px auto;line-height:1.5;color:#10242c}h1{font-size:22px;color:#083a4c}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ccc;padding:6px 0}td+td{text-align:right;font-weight:bold}.depenses{font-size:12px}.depenses td,.depenses th{text-align:left;font-weight:normal;padding:5px 6px 5px 0;vertical-align:top}.depenses th{font-weight:bold}</style></head><body><p>Fondation Georges Okanda</p><h1>${e(r.titre)}</h1><p>${e(r.periode)}</p><table>${Object.entries(r.chiffres).map(([k, v]) => `<tr><td>${e(k)}</td><td>${e(String(v))}</td></tr>`).join("")}</table>${r.texte.split("\n").filter((x) => x.trim()).map((x) => `<p>${e(x)}</p>`).join("")}${r.depenses ? pageDesDepenses(r.depenses) : ""}<p>Établi par ${e(r.auteur)}, le ${formatDate(r.date)}.</p></body></html>`;
 }
 
 export const nomDeFichier = (titre: string, periode: string): string => `${`${titre} ${periode}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.html`;

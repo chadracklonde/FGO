@@ -30,7 +30,7 @@ const LIENS: Record<string, (id: string, d: Donnees) => Lien[]> = {
   activites: (id) => memes(id, "validations_activites"),
   accompagnements: (id) => memes(id, "validations_sociales"),
   formations: (id) => memes(id, "validations_sociales"),
-  rapports: (id) => [...memes(id, "receptions_rapports"), ...controles(id)],
+  rapports: (id) => [...memes(id, "receptions_rapports", "depenses_rapports"), ...controles(id)],
   demandes_financement: (id) => [...memes(id, "avis_financements", "decisions_financements"), ...controles(id)],
   beneficiaires: (id) => lies("beneficiaireId", id, "suivis", "aides"),
   aides: (id) => memes(id, "decharges", "depenses"),

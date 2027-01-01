@@ -132,6 +132,18 @@ test("rapports : chacun le sien ; le Directeur accuse réception, le trésorier 
   }
 });
 
+test("la liste des dépenses part avec le rapport, ne change plus et reste fermée à la chargée genre", async () => {
+  const r = { type: "projet" as const, projetId: "p0", periode: "Année 2026", texte: "Résultats", chiffres: {} };
+  const liste = { cents: 700, lignes: [{ date, libelle: "Cahiers", beneficiaire: "", montant: 700, devise: "USD" as const, taux: 2800, cents: 700, compte: "Caisse, dollars", justificatif: true }] };
+  transmettreRapport(comme(env, "projets"), r, liste); await ok();
+  transmettreRapport(comme(env, "admin"), r, liste); await ok();
+  const [un] = await lire<Rapport>("depenses_rapports");
+  await refuse(updateDoc(doc(en(env, "projets"), "depenses_rapports", un!.id), { cents: 1 }));
+  await refuse(setDoc(doc(en(env, "projets"), "depenses_rapports/seule"), liste));
+  transmettreRapport(comme(env, "genre"), { ...r, type: "social", projetId: null }, liste); await non();
+  await lisent("depenses_rapports", TOUS.filter((x) => x !== "genre" && x !== "secretaire"));
+});
+
 // --- Bénéficiaires
 
 const fiche = { nom: "Exemple", situation: "Autre", dateNaissance: null, sexe: "" as const, adresse: "", telephone: "", associationId: null, membreId: null, besoins: "" };

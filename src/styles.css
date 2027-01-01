@@ -356,3 +356,8 @@ textarea{resize:vertical;min-height:88px}
 .etapes{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
 .etapes li{display:flex;gap:10px;justify-content:space-between;align-items:baseline;border-left:4px solid #93aaa6;padding:4px 0 4px 10px}
 .etapes li.fait{border-color:#1b7a2f}.etapes li>span:last-child{text-align:right}
+.document.suite{display:block;padding:0;background:#fff;color:#10242c}
+table.depenses{font-size:12px;width:100%}
+table.depenses thead{display:table-header-group}
+table.depenses tr{break-inside:avoid}
+.defile{overflow-x:auto}.defile table.depenses{min-width:720px}

@@ -1,6 +1,7 @@
 import { doc, serverTimestamp } from "firebase/firestore";
 import { totalEnCents, type Qualite } from "../domaine/circuit";
 import type { Activite, DemandeDeFinancement, Indicateur, Mesure, Projet } from "../domaine/projets";
+import type { ListeDeDepenses } from "../domaine/depenses-projet";
 import type { Rapport } from "../domaine/rapports";
 import type { Utilisateur } from "../domaine/roles";
 import { auNom } from "./assistance";
@@ -54,9 +55,13 @@ export function demanderFinancement(u: Utilisateur, d: Pick<DemandeDeFinancement
 }
 
 /** Rapport technique d'un projet ou rapport périodique de la chargée genre. Une fois transmis, il ne change plus. */
-export function transmettreRapport(u: Utilisateur, r: Pick<Rapport, "type" | "projetId" | "periode" | "texte" | "chiffres">): void {
+export function transmettreRapport(u: Utilisateur, r: Pick<Rapport, "type" | "projetId" | "periode" | "texte" | "chiffres">, depenses?: ListeDeDepenses): void {
   const id = nouvelId();
-  void envoyerLot({ uid: u.uid, action: "rapport transmis", objet: `rapports/${id}`, resume: r.periode, donnees: r }, (lot) => lot.set(doc(db, "rapports", id), { ...r, ...signe(u) }));
+  void envoyerLot({ uid: u.uid, action: "rapport transmis", objet: `rapports/${id}`, resume: r.periode, donnees: r }, (lot) => {
+    lot.set(doc(db, "rapports", id), { ...r, ...signe(u) });
+    // À part : la chargée genre lit les rapports, mais pas les dépenses des projets.
+    if (depenses) lot.set(doc(db, "depenses_rapports", id), depenses);
+  });
 }
 
 export function recevoirRapport(u: Utilisateur, r: Rapport, qualite: Qualite): void {

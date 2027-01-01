@@ -1,14 +1,17 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { telecharger } from "../../composants/partage";
 import { texteDesSeuils, useSeuils } from "../../composants/Circuit";
 import { Lien } from "../../composants/Route";
 import type { Avis, DecisionDuCircuit, Delegation } from "../../domaine/circuit";
 import type { Controle } from "../../domaine/controle";
+import type { Depense } from "../../domaine/depenses";
+import { depensesDuProjet, nomDePeriode, tableurDesDepenses } from "../../domaine/depenses-projet";
 import type { Ecriture } from "../../domaine/livre";
 import { aujourdhui, formatDate } from "../../domaine/mois";
 import { formatMontant, formatUsd, lireMontant } from "../../domaine/montants";
 import { equivalent, lireNombre } from "../finances/commun";
 import { controlerProjet, etatActivite, ETATS_PROJET, lireBudgetProjet, resultat, totalPrevu, type Activite, type DemandeDeFinancement, type EtatProjet, type Indicateur, type Mesure, type Projet, type ValidationActivite } from "../../domaine/projets";
-import { periodesDeRapport, type Rapport, type Reception } from "../../domaine/rapports";
+import { nomDeFichier, periodesDeRapport, type Rapport, type Reception } from "../../domaine/rapports";
 import { peutTenirProjets, peutVoirControle, peutVoirProjets } from "../../domaine/roles";
 import { lireEntier } from "../../domaine/social";
 import type { Devise } from "../../domaine/types";
@@ -16,8 +19,10 @@ import { useListe } from "../../donnees/administration";
 import { agir, auNom } from "../../donnees/assistance";
 import { useMagasin } from "../../donnees/magasin";
 import { ajouterMesure, demanderFinancement, enregistrerActivite, enregistrerIndicateur, enregistrerProjet, transmettreRapport, validerActivite } from "../../donnees/projets";
+import { DepensesImprimees, TableDesDepenses } from "../../impressions/Depenses";
+import { imprimer } from "../../impressions/imprimer";
 import { Cadre, EtatDeValidation, leJour, Ligne, Puces, SuiteDeValidation, useChamps, useMessage, Valider } from "../modules/commun";
-import { Chiffrage, RapportsTransmis, telechargerRapport } from "../modules/Rapports";
+import { Chiffrage, DepensesDeLaPeriode, RapportsTransmis, telechargerRapport } from "../modules/Rapports";
 import { Financement } from "./Financement";
 import { CLASSES_PROJET, imputeAu, useImputees, voitDepenses } from "./Projets";
 
@@ -46,6 +51,8 @@ function Contenu({ p }: { p: Projet }) {
   const { liste: validations = [] } = useListe<ValidationActivite>("validations_activites");
   const { liste: indicateurs = [] } = useListe<Indicateur>("indicateurs");
   const { liste: mesures = [] } = useListe<Mesure>("mesures");
+  const { liste: demandees } = useListe<Depense>(voitDepenses(u) ? "depenses" : null, undefined, undefined, "projets");
+  const payees = imputees && demandees ? { imputees, demandees } : null;
   const tient = peutTenirProjets(u);
   const siennes = activites.filter((a) => a.projetId === p.id).sort((a, b) => b.date.localeCompare(a.date));
   const siens = indicateurs.filter((i) => i.projetId === p.id);
@@ -67,9 +74,9 @@ function Contenu({ p }: { p: Projet }) {
       {onglet === "budget" && <Budget key={JSON.stringify(p.budget)} p={p} />}
       {onglet === "activites" && <Activites p={p} liste={siennes} validations={validations} />}
       {onglet === "indicateurs" && <Indicateurs p={p} liste={siens} mesures={mesures} />}
-      {onglet === "depenses" && <Depenses liste={(imputees ?? []).filter((e) => e.projetId === p.id)} />}
+      {onglet === "depenses" && <Depenses p={p} payees={payees} />}
       {onglet === "financement" && <Financements p={p} />}
-      {onglet === "rapport" && <Technique p={p} chiffres={{
+      {onglet === "rapport" && <Technique p={p} payees={payees} chiffres={{
         "Budget prévu": formatUsd(totalPrevu(p.budget)),
         ...(depense !== null ? { "Dépenses imputées": formatUsd(depense) } : {}),
         "Activités validées": siennes.filter((a) => etatActivite(a, validations.find((v) => v.id === a.id)) === "validee").length,
@@ -265,14 +272,45 @@ function NouvelleMesure({ i }: { i: Indicateur }) {
   );
 }
 
-const Depenses = ({ liste }: { liste: Ecriture[] }) => (
-  <div className="card">
-    <h3>Dépenses imputées au projet</h3>
-    {!liste.length && <p>Aucune dépense payée.</p>}
-    {[...liste].sort((a, b) => b.date.localeCompare(a.date)).map((e) => <Ligne key={e.id} nom={<>{e.libelle}<br /><span className="note">{formatDate(e.date)}</span></>}><span className="num">{formatMontant(e.montant, e.devise)}</span></Ligne>)}
-    <p className="note">Consultation seule. Les écritures sont tenues par le comptable.</p>
-  </div>
-);
+interface Payees {
+  imputees: Ecriture[];
+  demandees: Depense[];
+}
+
+function Depenses({ p, payees }: { p: Projet; payees: Payees | null }) {
+  const { association } = useMagasin();
+  const [periode, setPeriode] = useState({ de: "", a: "" });
+  const [impression, setImpression] = useState(false);
+  const papier = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!impression) return;
+    imprimer(papier.current!, "size:A4;margin:12mm");
+    setImpression(false);
+  }, [impression]);
+  if (!payees) return <div className="card">Chargement des dépenses.</div>;
+  const r = depensesDuProjet(p.id, payees.imputees, payees.demandees, periode);
+  const nom = nomDeFichier(`depenses ${p.nom}`, [periode.de, periode.a].filter(Boolean).join(" ")).replace(/html$/, "csv");
+  return (
+    <div className="card">
+      <h3>Dépenses imputées au projet</h3>
+      <div className="g2 large">
+        <label className="f">Du<input type="date" max={periode.a || undefined} value={periode.de} onChange={(e) => setPeriode({ ...periode, de: e.target.value })} /></label>
+        <label className="f">Au<input type="date" min={periode.de || undefined} value={periode.a} onChange={(e) => setPeriode({ ...periode, a: e.target.value })} /></label>
+      </div>
+      <p className="note">Sans date, toutes les dépenses payées.</p>
+      {r.lignes.length ? <div className="defile"><TableDesDepenses r={r} /></div> : <p>Aucune dépense payée.</p>}
+      <div className="dl"><b>Total</b><b className="num">{formatUsd(r.cents)}</b></div>
+      {r.lignes.length > 0 && (
+        <div className="row" style={{ gap: 8 }}>
+          <button type="button" className="btn s" onClick={() => telecharger(nom, tableurDesDepenses(r), "text/csv;charset=utf-8")}>Exporter vers un tableur</button>
+          <button type="button" className="btn s" onClick={() => setImpression(true)}>Document à imprimer (PDF)</button>
+        </div>
+      )}
+      {impression && <div hidden><div ref={papier}><DepensesImprimees association={association} projet={p.nom} periode={nomDePeriode(periode)} r={r} jour={formatDate(aujourdhui())} /></div></div>}
+      <p className="note">Consultation seule. Les écritures sont tenues par le comptable. Le taux et le compte sont ceux du paiement.</p>
+    </div>
+  );
+}
 
 function Financements({ p }: { p: Projet }) {
   const { utilisateur: u } = useMagasin();
@@ -320,7 +358,7 @@ function Financements({ p }: { p: Projet }) {
   );
 }
 
-function Technique({ p, chiffres }: { p: Projet; chiffres: Record<string, string | number> }) {
+function Technique({ p, payees, chiffres }: { p: Projet; payees: Payees | null; chiffres: Record<string, string | number> }) {
   const { utilisateur: u } = useMagasin();
   const message = useMessage();
   const jour = aujourdhui();
@@ -330,7 +368,8 @@ function Technique({ p, chiffres }: { p: Projet; chiffres: Record<string, string
   const { liste: controles = [] } = useListe<Controle>(peutVoirControle(u) || u.role === "charge_projets" ? "controles" : null, undefined, undefined, "rapports");
   const { s, lier, poser } = useChamps({ periode: periodes[0]!.nom, texte: "" }, message.effacer);
   const r = { type: "projet" as const, projetId: p.id, periode: s.periode, texte: s.texte.trim(), chiffres };
-  const incomplet = () => message.refuser(r.texte ? [] : ["Écrivez les résultats et les difficultés."]);
+  const depenses = payees && depensesDuProjet(p.id, payees.imputees, payees.demandees, periodes.find((x) => x.nom === s.periode));
+  const incomplet = () => message.refuser([...(r.texte ? [] : ["Écrivez les résultats et les difficultés."]), ...(depenses ? [] : ["Les dépenses du projet arrivent. Recommencez dans un instant."])]);
   return (
     <div className="cote">
       {peutTenirProjets(u) && (
@@ -340,10 +379,11 @@ function Technique({ p, chiffres }: { p: Projet; chiffres: Record<string, string
           <label className="f">Résultats et difficultés<textarea maxLength={4000} rows={6} {...lier("texte")} /></label>
           <Chiffrage r={{ chiffres, texte: "" }} />
           <p className="note">Chiffres du projet au {leJour(Date.now())}.</p>
+          {depenses && <DepensesDeLaPeriode r={depenses} />}
           {message.affiche}
           <div className="row" style={{ gap: 8 }}>
-            <button type="button" className="btn s" onClick={() => { if (!incomplet()) telechargerRapport({ ...r, parNom: auNom(u).nom, date: jour }, p.nom); }}>Télécharger le rapport</button>
-            <button type="button" className="btn" onClick={() => { if (incomplet()) return; transmettreRapport(u, r); poser({ texte: "" }); message.ok("Rapport transmis au Directeur exécutif. Le Trésorier général et le Président peuvent le lire."); }}>Transmettre au Directeur</button>
+            <button type="button" className="btn s" onClick={() => { if (!incomplet()) telechargerRapport({ ...r, depenses: depenses!, parNom: auNom(u).nom, date: jour }, p.nom); }}>Télécharger le rapport</button>
+            <button type="button" className="btn" onClick={() => { if (incomplet()) return; transmettreRapport(u, r, depenses!); poser({ texte: "" }); message.ok("Rapport transmis au Directeur exécutif. Le Trésorier général et le Président peuvent le lire."); }}>Transmettre au Directeur</button>
           </div>
         </div>
       )}

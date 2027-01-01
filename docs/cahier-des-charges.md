@@ -309,6 +309,8 @@ Le chargé des projets tient ce module.
 - En l'absence du Directeur exécutif, le secrétaire général valide les activités des projets. Une activité renvoyée se corrige et repart ; une activité validée ne change plus.
 - Il rédige les rapports techniques, les télécharge et les transmet au Directeur exécutif. Le Trésorier général et le Président les lisent et les téléchargent aussi.
 - Il consulte les dépenses imputées à ses projets, sans accès au reste des finances. Le comptable choisit le projet quand il saisit la dépense.
+- L'historique des dépenses d'un projet s'exporte, sur toute la durée ou entre deux dates : tableur, ou document à imprimer en PDF. Il donne la date, le libellé, le bénéficiaire, le montant, le taux, l'équivalent en dollars, le compte, le justificatif et le total. Seuls ceux qui voient ces dépenses l'exportent.
+- Le rapport technique joint la liste des dépenses de sa période, avec son total. Une fois le rapport transmis, cette liste ne change plus. La chargée genre lit le rapport sans cette liste. Une aide y figure sans le nom du bénéficiaire.
 - Il soumet les demandes de financement, avec le taux du jour si la somme est en francs. Elles suivent le circuit des dépenses. Une demande approuvée autorise le budget ; chaque dépense est ensuite demandée, approuvée et payée selon ce circuit.
 
 ### Bénéficiaires et associations féminines

@@ -2,20 +2,25 @@ import { useState } from "react";
 import { telecharger } from "../../composants/partage";
 import { marqueDe, type Controle } from "../../domaine/controle";
 import { aujourdhui } from "../../domaine/mois";
-import { nomDeFichier, pageDuRapport, type Rapport, type Reception } from "../../domaine/rapports";
+import type { ListeDeDepenses } from "../../domaine/depenses-projet";
+import { formatUsd } from "../../domaine/montants";
+import { nomDeFichier, pageDuRapport, type DepensesDuRapport, type Rapport, type Reception } from "../../domaine/rapports";
 import type { Utilisateur } from "../../domaine/roles";
+import { useListe } from "../../donnees/administration";
 import { agir, auNom } from "../../donnees/assistance";
 import { useMagasin } from "../../donnees/magasin";
 import { recevoirRapport } from "../../donnees/projets";
+import { TableDesDepenses } from "../../impressions/Depenses";
+import { voitDepenses } from "../projets/Projets";
 import { leJour } from "./commun";
 
 export const titreDuRapport = (type: Rapport["type"], projet: string): string => (type === "projet" ? `Rapport technique : ${projet}` : "Rapport genre et protection");
 
-export type ContenuDeRapport = Pick<Rapport, "type" | "periode" | "texte" | "chiffres" | "parNom"> & { date: string };
+export type ContenuDeRapport = Pick<Rapport, "type" | "periode" | "texte" | "chiffres" | "parNom"> & { date: string; depenses?: ListeDeDepenses };
 
 export function telechargerRapport(r: ContenuDeRapport, projet: string): void {
   const titre = titreDuRapport(r.type, projet);
-  telecharger(nomDeFichier(titre, r.periode), pageDuRapport({ titre, periode: r.periode, auteur: r.parNom, date: r.date, chiffres: r.chiffres, texte: r.texte }), "text/html");
+  telecharger(nomDeFichier(titre, r.periode), pageDuRapport({ titre, periode: r.periode, auteur: r.parNom, date: r.date, chiffres: r.chiffres, texte: r.texte, ...(r.depenses ? { depenses: r.depenses } : {}) }), "text/html");
 }
 
 export const Chiffrage = ({ r }: { r: Pick<Rapport, "chiffres" | "texte"> }) => (
@@ -25,15 +30,27 @@ export const Chiffrage = ({ r }: { r: Pick<Rapport, "chiffres" | "texte"> }) => 
   </>
 );
 
+export const DepensesDeLaPeriode = ({ r }: { r: ListeDeDepenses }) => (
+  <>
+    <h4>Dépenses de la période</h4>
+    {r.lignes.length ? <div className="defile"><TableDesDepenses r={r} /></div> : <p>Aucune dépense payée pendant la période.</p>}
+    <div className="dl"><b>Total</b><b className="num">{formatUsd(r.cents)}</b></div>
+  </>
+);
+
 export function VoirRapport({ r, projet }: { r: Rapport; projet: string }) {
+  const { utilisateur: u } = useMagasin();
   const [vu, setVu] = useState(false);
+  const voit = r.type === "projet" && voitDepenses(u);
+  const { liste } = useListe<DepensesDuRapport>(voit ? "depenses_rapports" : null);
+  const depenses = liste?.find((x) => x.id === r.id);
   return (
     <>
       <div className="row" style={{ gap: 8 }}>
         <button type="button" className="chip" aria-expanded={vu} onClick={() => setVu(!vu)}>{vu ? "Masquer le rapport" : "Lire le rapport"}</button>
-        <button type="button" className="chip" onClick={() => telechargerRapport({ ...r, date: aujourdhui(new Date(r.le)) }, projet)}>Télécharger</button>
+        <button type="button" className="chip" disabled={voit && !liste} onClick={() => telechargerRapport({ ...r, ...(depenses ? { depenses } : {}), date: aujourdhui(new Date(r.le)) }, projet)}>Télécharger</button>
       </div>
-      {vu && <Chiffrage r={r} />}
+      {vu && <><Chiffrage r={r} />{depenses && <DepensesDeLaPeriode r={depenses} />}</>}
     </>
   );
 }

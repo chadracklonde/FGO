@@ -1418,6 +1418,17 @@ service cloud.firestore {
         && texteCourt(request.resource.data.periode, 1) && texteLong(request.resource.data.texte, 1)
         && request.resource.data.chiffres is map && request.resource.data.chiffres.size() <= 40;
     }
+    // Liste des dépenses de la période, telle qu'elle était à la transmission. Seuls ceux qui voient ces dépenses la lisent.
+    match /depenses_rapports/{id} {
+      allow read: if voitFinances() || aRole(['charge_projets']);
+      allow create: if tientProjets()
+        && request.resource.data.keys().hasOnly(['lignes', 'cents'])
+        && request.resource.data.lignes is list && request.resource.data.lignes.size() <= 2000
+        && request.resource.data.cents is int && request.resource.data.cents >= 0
+        && getAfter(chemin('rapports', id)).data.type == 'projet'
+        && getAfter(chemin('rapports', id)).data.par == request.auth.uid
+        && getAfter(chemin('rapports', id)).data.le == request.time;
+    }
     match /receptions_rapports/{id} {
       allow read: if voitProjets();
       allow create: if request.resource.data.keys().hasOnly(['qualite', 'par', 'parNom', 'le', 'pour', 'assistance'])

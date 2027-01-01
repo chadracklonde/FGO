@@ -114,3 +114,16 @@ test("seul le super admin règle la mise en service, au bon format", async () =>
   await accepte(regler("admin", "2027-01-01"));
   await accepte(regler("admin", ""));
 });
+
+test("une fiche modifiée reste complète, et son type ne change pas", async () => {
+  const db = en(env, "secretaire");
+  // Une fiche sans catégorie arrêterait le calcul des cotisations pour tout le monde.
+  await refuse(updateDoc(doc(db, "membres/m1"), { categories: [] }));
+  await refuse(updateDoc(doc(db, "membres/m1"), { nom: "" }));
+  await refuse(updateDoc(doc(db, "membres/m1"), { situations: null }));
+  await refuse(updateDoc(doc(en(env, "directeur"), "membres/m1"), { sansCotisation: "jamais" }));
+  // Le type décide de la protection d'un mineur sur la page publique.
+  await refuse(updateDoc(doc(db, "membres/m1"), { type: "groupe" }));
+  await refuse(updateDoc(doc(en(env, "admin"), "membres/m1"), { type: "groupe" }));
+  await accepte(updateDoc(doc(db, "membres/m1"), { nom: "CORRIGÉ", categories: [{ categorieId: "physique", depuis: "2027-01" }, { categorieId: "honneur", depuis: "2027-06" }] }));
+});

@@ -1,13 +1,13 @@
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { accepte, en, ouvrir, refuse, semer } from "./outils";
+import { accepte, en, ficheTest, ouvrir, refuse, semer } from "./outils";
 
 let env: RulesTestEnvironment;
 beforeAll(async () => { env = await ouvrir(); });
 afterAll(() => env.cleanup());
 beforeEach(() => semer(env, {
-  "membres/m1": { nom: "ESSAI" },
+  "membres/m1": ficheTest(),
   "versements/v1": { cents: 500, encaissePar: "comptable" },
   "cartes/code1": { numero: "A-000001", active: true },
 }));

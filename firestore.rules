@@ -154,7 +154,9 @@ service cloud.firestore {
         && (request.resource.data.reprises.size() == 0 && request.resource.data.ancien == false
           || avantMiseEnService(request.resource.data)
             && (adhesionDejaPayee(request.resource.data) || aRole(['superadmin', 'ca_ecriture'])));
-      allow update: if !champsModifies().hasAny(['numero', 'creePar', 'annee'])
+      // Le type décide de la protection d'un mineur ; une fiche incomplète arrêterait les calculs de tous.
+      allow update: if !champsModifies().hasAny(['numero', 'creePar', 'annee', 'type'])
+        && ficheValide(request.resource.data)
         && (!champsModifies().hasAny(['ancien', 'dateAdhesion', 'reprises'])
           || request.resource.data.ancien == false && request.resource.data.reprises.size() == 0
           || avantMiseEnService(request.resource.data))

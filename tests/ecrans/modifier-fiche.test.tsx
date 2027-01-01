@@ -8,7 +8,7 @@ import { ModifierFiche } from "../../src/ecrans/ModifierFiche";
 import { afficher, membre } from "./outils";
 
 const faux = vi.hoisted(() => ({ lirePhoto: vi.fn(), modifierMembre: vi.fn(), reduirePhoto: vi.fn() }));
-vi.mock("../../src/donnees/membres", () => faux);
+vi.mock("../../src/donnees/membres", async () => ({ ...faux, suivrePhoto: (await import("./photo")).suiviDePhoto((id) => faux.lirePhoto(id)) }));
 vi.mock("../../src/donnees/images", () => faux);
 beforeEach(() => { Object.values(faux).forEach((f) => f.mockReset()); faux.lirePhoto.mockResolvedValue(null); });
 afterEach(cleanup);

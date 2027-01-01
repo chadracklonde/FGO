@@ -1,6 +1,7 @@
 import { useState, type HTMLInputTypeAttribute, type ReactNode } from "react";
 import { Coquille } from "../composants/Coquille";
 import { usePhoto } from "../composants/photo";
+import { PhotoAbsente, Portrait } from "../composants/Portrait";
 import { Lien } from "../composants/Route";
 import { dateDeMiseEnService } from "../domaine/association";
 import type { ChampModifiable } from "../domaine/fiche";
@@ -17,7 +18,6 @@ import type { Mois } from "../domaine/types";
 import { reduirePhoto } from "../donnees/images";
 import { useMagasin } from "../donnees/magasin";
 import { modifierMembre } from "../donnees/membres";
-import { Silhouette } from "../impressions/Carte";
 import { ETATS_CIVILS, ETUDES, SEXES } from "./Adhesion";
 import { parMontant } from "./Membres";
 
@@ -68,14 +68,12 @@ function Formulaire({ m }: { m: Membre }) {
   const [depart, setDepart] = useState(() => saisieDepuis(m, mois));
   const [f, setF] = useState(depart);
   const [photo, setPhoto] = useState<string | null>(null);
-  /** Photo déjà enregistrée ici, avant que la lecture de la fiche la retrouve. */
-  const [envoyee, setEnvoyee] = useState<string | null>(null);
   const [message, setMessage] = useState<{ cls: string; texte: string } | null>(null);
   const [exDe, setExDe] = useState(mois);
   const [exA, setExA] = useState("");
   const [exErreur, setExErreur] = useState("");
-  const { photo: lue } = usePhoto(m.id, d.enLigne);
-  const actuelle = envoyee ?? lue ?? null;
+  const lecture = usePhoto(m.id, d.enLigne);
+  const actuelle = lecture.photo ?? null;
 
   const mettre = (o: Partial<SaisieDeFiche>) => { setF((x) => ({ ...x, ...o })); setMessage(null); };
   const champ = (k: ChampModifiable) => {
@@ -146,10 +144,8 @@ function Formulaire({ m }: { m: Membre }) {
     setDepart(s);
     setF(s);
     setMessage({ cls: "ok", texte: "Fiche enregistrée. L'ancienne valeur reste dans le journal." });
-    if (photo) setEnvoyee(photo);
     setPhoto(null);
   }
-  const visible = photo ?? actuelle;
 
   return (
     <>
@@ -164,9 +160,10 @@ function Formulaire({ m }: { m: Membre }) {
         <div className="col">
           <Bloc titre="Photo" zone="photo" verrou={!fiche}>
             <div className="row" style={{ gap: 14 }}>
-              <div className="portrait">{visible ? <img src={visible} alt="Photo du membre" /> : <Silhouette />}</div>
-              {fiche && <label className="btn s fichier">{visible ? "Changer la photo" : "Ajouter une photo"}<input type="file" accept="image/*" onChange={(e) => { void choisirPhoto(e.target.files?.[0]); e.target.value = ""; }} /></label>}
+              <Portrait {...(photo ? { photo, absente: false } : lecture)} />
+              {fiche && <label className="btn s fichier">{photo || lecture.photo !== null ? "Changer la photo" : "Ajouter une photo"}<input type="file" accept="image/*" onChange={(e) => { void choisirPhoto(e.target.files?.[0]); e.target.value = ""; }} /></label>}
             </div>
+            {!photo && <PhotoAbsente {...lecture} />}
             <p className="note">La photo est réduite sur l'appareil avant l'envoi.</p>
           </Bloc>
           <Bloc titre="Coordonnées" zone="texte" verrou={!fiche}>{(["adresse", "telephone", "email"] as const).map(champ)}</Bloc>

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { usePhoto } from "../composants/photo";
+import { PhotoAbsente, Portrait } from "../composants/Portrait";
 import { Coquille } from "../composants/Coquille";
 import { GrilleDesMois } from "../composants/GrilleDesMois";
 import { Lien } from "../composants/Route";
@@ -15,7 +16,7 @@ import { tarifDuMois } from "../domaine/tarifs";
 import { preparerCarte } from "../donnees/cartes";
 import { useMagasin } from "../donnees/magasin";
 import { lirePhoto } from "../donnees/membres";
-import { Carte, Silhouette } from "../impressions/Carte";
+import { Carte } from "../impressions/Carte";
 
 export function Fiche({ membreId }: { membreId: string | null }) {
   const d = useMagasin();
@@ -48,7 +49,8 @@ function Detail({ m }: { m: Membre }) {
   const reste = e.adhesion.resteCents + e.resteCents;
   const arriere = resteDu(e.mois, ajouterMois(`${annee}-01`, -1));
 
-  const photo = usePhoto(m.id, d.enLigne).photo ?? null;
+  const lecture = usePhoto(m.id, d.enLigne);
+  const photo = lecture.photo ?? null;
 
   const exemption = exemptionEnCours(m.exemptions, mois);
   const prevue = categoriePrevue(m, mois);
@@ -62,7 +64,7 @@ function Detail({ m }: { m: Membre }) {
         <div className="col">
           <div className="card tete">
             <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
-              <div className="portrait">{photo ? <img src={photo} alt="Photo du membre" /> : <Silhouette />}</div>
+              <Portrait {...lecture} />
               <div className="col" style={{ gap: 5 }}>
                 <h2>{nomComplet(m)}</h2>
                 <span className="note num">Fiche {m.numero} / {m.annee}</span>
@@ -70,6 +72,7 @@ function Detail({ m }: { m: Membre }) {
                 <span className="row" style={{ gap: 6 }}><span className={`tag ${m.statut === "actif" ? "ok" : ""}`}>{STATUTS[m.statut]}</span>{exemption && <span className="tag">Exempté</span>}{m.situations.map((s) => <span className="tag" key={s}>{s}</span>)}</span>
               </div>
             </div>
+            <PhotoAbsente {...lecture} />
             {exemption && <p className="note">Exempté de cotisation {texteDExemption(exemption)}.</p>}
             {prevue && <p className="note">{d.categories.find((c) => c.id === prevue.categorieId)?.nom} {aPartirDe(prevue.depuis)}.</p>}
             <div className={`al ${reste > 0 ? "warn" : "ok"}`}>

@@ -9,7 +9,7 @@ import { Membres } from "../../src/ecrans/Membres";
 import { afficher, membre } from "./outils";
 
 const faux = vi.hoisted(() => ({ lirePhoto: vi.fn(), preparerCarte: vi.fn() }));
-vi.mock("../../src/donnees/membres", () => faux);
+vi.mock("../../src/donnees/membres", async () => ({ ...faux, suivrePhoto: (await import("./photo")).suiviDePhoto((id) => faux.lirePhoto(id)) }));
 vi.mock("../../src/donnees/cartes", () => faux);
 beforeEach(() => { Object.values(faux).forEach((f) => f.mockReset()); faux.lirePhoto.mockResolvedValue(null); });
 afterEach(cleanup);
@@ -72,4 +72,18 @@ test("la liste des membres ouvre la fiche ; un membre inconnu est signalé", () 
   cleanup();
   afficher(<Fiche membreId="x" />, "comptable");
   expect(screen.getByText(/Membre introuvable/)).toBeTruthy();
+});
+
+test("une photo qui n'est pas encore là est annoncée, au lieu de passer pour absente", async () => {
+  faux.lirePhoto.mockReturnValue(new Promise(() => {}));
+  ouvrir("secretaire");
+  expect(screen.getByText("Chargement…")).toBeTruthy();
+  cleanup();
+  faux.lirePhoto.mockRejectedValue(new Error("hors ligne"));
+  ouvrir("secretaire");
+  expect(await screen.findByText(/La photo n'est pas sur cet appareil/)).toBeTruthy();
+  cleanup();
+  faux.lirePhoto.mockResolvedValue("data:image/webp;base64,AAAA");
+  ouvrir("secretaire");
+  expect(await screen.findByAltText("Photo du membre")).toBeTruthy();
 });

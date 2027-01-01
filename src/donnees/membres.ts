@@ -1,4 +1,4 @@
-import { deleteField, doc, getDoc } from "firebase/firestore";
+import { deleteField, doc, getDoc, onSnapshot } from "firebase/firestore";
 import { copieModifiee, type CartePublique } from "../domaine/carte";
 import { adhesionALInscription, changerStatut, numeroDeFiche, premierMoisApresAdhesion, type Membre, type SaisieFiche } from "../domaine/membre";
 import { aujourdhui, moisDe } from "../domaine/mois";
@@ -123,7 +123,22 @@ export function importerMembres(uid: string, lignes: LigneAImporter[], miseEnSer
   );
 }
 
-/** Lève une erreur si la photo n'est ni sur l'appareil ni accessible. */
+/** `photo` : indéfinie tant qu'elle est inconnue, null si le membre n'en a pas. `absente` : elle n'est pas sur cet appareil. */
+export interface LecturePhoto {
+  photo: string | null | undefined;
+  absente: boolean;
+}
+
+/** Donne d'abord la photo gardée sur l'appareil, puis ce que répond le serveur, même s'il répond tard. */
+export const suivrePhoto = (membreId: string, suite: (l: LecturePhoto) => void): (() => void) =>
+  onSnapshot(
+    doc(db, "photos", membreId),
+    { includeMetadataChanges: true },
+    (s) => suite(s.exists() ? { photo: s.data().image as string, absente: false } : s.metadata.fromCache ? { photo: undefined, absente: true } : { photo: null, absente: false }),
+    () => suite({ photo: undefined, absente: true }),
+  );
+
+/** Une seule lecture, pour recopier la photo. Lève une erreur si la photo n'est ni sur l'appareil ni accessible. */
 export async function lirePhoto(membreId: string): Promise<string | null> {
   const s = await getDoc(doc(db, "photos", membreId));
   return s.exists() ? (s.data().image as string) : null;

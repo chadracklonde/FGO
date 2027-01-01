@@ -7,7 +7,7 @@ import { Cartes } from "../../src/ecrans/Cartes";
 import { afficher, membre } from "./outils";
 
 const faux = vi.hoisted(() => ({ lirePhoto: vi.fn(), validerCarte: vi.fn(), remplacerCarte: vi.fn(), noterImpression: vi.fn(), lireSignatures: vi.fn(), imprimer: vi.fn() }));
-vi.mock("../../src/donnees/membres", () => faux);
+vi.mock("../../src/donnees/membres", async () => ({ ...faux, suivrePhoto: (await import("./photo")).suiviDePhoto((id) => faux.lirePhoto(id)) }));
 vi.mock("../../src/donnees/cartes", () => faux);
 vi.mock("../../src/impressions/imprimer", () => faux);
 const image = "data:image/png;base64,AAAA";

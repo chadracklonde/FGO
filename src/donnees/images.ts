@@ -1,7 +1,7 @@
 import { cadrageClair, octetsDeDonnees } from "../domaine/image";
 
-const IMAGE_PHOTO = { largeur: 400, gris: false, maxOctets: 50_000 };
-const IMAGE_SOUCHE = { largeur: 1000, gris: true, maxOctets: 50_000 };
+const IMAGE_PHOTO = { largeur: 400, gris: false, opaque: true, maxOctets: 50_000 };
+const IMAGE_SOUCHE = { largeur: 1000, gris: true, opaque: true, maxOctets: 50_000 };
 
 function toile(l: number, h: number) {
   const c = document.createElement("canvas");
@@ -10,8 +10,17 @@ function toile(l: number, h: number) {
   return { c, x: c.getContext("2d", { willReadFrequently: true })! };
 }
 
+/**
+ * Safari ne sait pas écrire le WebP et rend du PNG, bien plus lourd : une photo passe alors en JPEG.
+ * Un logo ou une signature reste en PNG, pour garder son fond transparent.
+ */
+export function encoder(c: HTMLCanvasElement, qualite: number, opaque = false): string {
+  const url = c.toDataURL("image/webp", qualite);
+  return opaque && !url.startsWith("data:image/webp") ? c.toDataURL("image/jpeg", qualite) : url;
+}
+
 /** Réduit une image sur l'appareil. En gris (souche), la recadre aussi sur la feuille. */
-export async function reduireImage(fichier: Blob, o: { largeur: number; gris: boolean; maxOctets: number }): Promise<string> {
+export async function reduireImage(fichier: Blob, o: { largeur: number; gris: boolean; opaque?: boolean; maxOctets: number }): Promise<string> {
   const source = await createImageBitmap(fichier, { imageOrientation: "from-image" });
   let cadre = { x: 0, y: 0, l: source.width, h: source.height };
   if (o.gris) {
@@ -30,9 +39,14 @@ export async function reduireImage(fichier: Blob, o: { largeur: number; gris: bo
     const hauteur = Math.max(1, Math.round((cadre.h * largeur) / cadre.l));
     const { c, x } = toile(largeur, hauteur);
     if (o.gris) x.filter = "grayscale(1)";
+    if (o.opaque) {
+      // Le JPEG rend noir ce qui est transparent.
+      x.fillStyle = "#fff";
+      x.fillRect(0, 0, largeur, hauteur);
+    }
     x.drawImage(source, cadre.x, cadre.y, cadre.l, cadre.h, 0, 0, largeur, hauteur);
     for (const qualite of [0.8, 0.65, 0.5, 0.35]) {
-      const url = c.toDataURL("image/webp", qualite);
+      const url = encoder(c, qualite, o.opaque);
       if (octetsDeDonnees(url) <= o.maxOctets) return url;
     }
   }

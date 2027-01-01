@@ -71,7 +71,7 @@ Les réglages sont saisis dans l'application, sans intervention d'un développeu
 - Identité de l'association : nom, logo, adresse, signataires (nom, fonction, mention « a.i. » pour un intérim).
 - Devises : dollar (USD) et franc congolais (CDF). Les montants des catégories sont en dollars (proposition).
 - Rubriques de recettes et de dépenses.
-- Seuil d'approbation du Directeur exécutif : 300 USD ou 700 000 CDF au départ. Le Président, ou le super administrateur, le modifie. Le journal garde l'ancienne valeur.
+- Seuil d'approbation du Directeur exécutif : 300 USD au départ, ou son équivalent en CDF au taux du jour. Un seul montant se règle, en dollars. Le Président, ou le super administrateur, le modifie. Le journal garde l'ancienne valeur.
 - Informations visibles sur la page publique du QR code.
 
 ## 4. Membres et adhésions
@@ -169,7 +169,9 @@ Aucune dépense n'est payée avant son approbation par l'autorité compétente. 
 | 3. Paiement | Comptable | paie la dépense approuvée et enregistre l'opération |
 | 4. Contrôle | Trésorier général | vérifie la régularité et les pièces, avant ou après le paiement |
 
-- Le seuil se compare dans la devise de la dépense : 300 USD, ou 700 000 CDF. Une dépense égale au seuil reste au Directeur exécutif.
+- Le seuil est de 300 USD, ou son équivalent en CDF au taux du jour. Une dépense en francs est convertie au taux saisi pour l'opération, et l'équivalent est arrondi au cent. Une dépense égale au seuil reste au Directeur exécutif.
+- Le taux et l'équivalent en dollars sont montrés au Directeur exécutif, au Président et au Trésorier général. Si le taux s'écarte de plus de 10 % du dernier taux connu, l'application le signale à la saisie, puis à la personne qui approuve et au Trésorier général.
+- Le taux de la demande fixe le circuit. Un autre taux au moment du paiement ne le change pas.
 - Le Directeur exécutif peut aussi transmettre au Président une dépense dans le seuil. La décision revient alors au Président.
 - En l'absence du Directeur exécutif, le secrétaire général le remplace et déclare cette absence.
 - Le secrétaire général ne prend la place du Président qu'avec une délégation en cours (voir la section 6 quater). Une même personne ne donne pas l'avis et l'approbation sur la même dépense.
@@ -183,7 +185,7 @@ Aucune dépense n'est payée avant son approbation par l'autorité compétente. 
 - Il consulte les recettes, les dépenses, les pièces, les caisses, la paie, les budgets, les rapports et les états annuels. Il ne saisit, n'approuve et ne paie rien.
 - Il marque une opération, un budget, un rapport ou un rapprochement « vérifié », ou note une observation. Le Président voit ces marques.
 - Une observation ne bloque pas le paiement. Une marque ne s'efface pas : une nouvelle la remplace et l'historique reste.
-- L'application lui signale les dépenses qui semblent fractionnées : plusieurs dépenses sous le seuil, pour le même bénéficiaire, en sept jours, dont le total dépasse le seuil.
+- L'application lui signale les dépenses qui semblent fractionnées : plusieurs dépenses sous le seuil, pour le même bénéficiaire, en sept jours, dont le total dépasse le seuil. Les dépenses en francs comptent pour leur équivalent en dollars.
 
 #### Budget annuel
 
@@ -205,7 +207,7 @@ Aucune dépense n'est payée avant son approbation par l'autorité compétente. 
 
 Précautions (proposition) :
 
-- Le dernier taux saisi est proposé et doit être confirmé. Un écart de plus de 10 % avec lui déclenche une alerte.
+- Le dernier taux saisi est proposé et doit être confirmé. Un écart de plus de 10 % avec lui déclenche une alerte, reprise devant la personne qui approuve une dépense.
 - Chaque devise a sa caisse et son solde. Les rapports montrent les deux soldes, puis les équivalents au taux de chaque opération.
 - Changer des francs en dollars est une opération de change entre deux caisses, et non une recette ou une dépense.
 - L'équivalent est arrondi au cent. En francs, un petit reste dû à la monnaie disponible compte comme payé ; le seuil est réglable (500 CDF au départ).
@@ -249,7 +251,7 @@ Module qu'on active dans les paramètres.
 ### Paiements
 
 - Chaque mois, l'application prépare la liste à payer : salaire, primes, moins avances et retenues.
-- Le comptable prépare la liste. Elle suit le circuit des dépenses : approbation du Directeur exécutif dans le seuil, avis du Directeur puis approbation du Président au-dessus. Les parts en dollars et en francs comptent ensemble.
+- Le comptable prépare la liste. Elle suit le circuit des dépenses : approbation du Directeur exécutif dans le seuil, avis du Directeur puis approbation du Président au-dessus. Les parts en dollars et en francs comptent ensemble, au taux saisi avec la liste.
 - Nul n'approuve son propre paiement, le super administrateur non plus. Une liste où figure le Directeur exécutif va au Président.
 - Chaque paiement crée une dépense dans les Finances et un bulletin ou un reçu, signé par l'agent.
 - Une avance est suivie jusqu'à son remboursement complet.
@@ -292,7 +294,7 @@ Le chargé des projets tient ce module.
 - En l'absence du Directeur exécutif, le secrétaire général valide les activités des projets. Une activité renvoyée se corrige et repart ; une activité validée ne change plus.
 - Il rédige les rapports techniques, les télécharge et les transmet au Directeur exécutif. Le Trésorier général et le Président les lisent et les téléchargent aussi.
 - Il consulte les dépenses imputées à ses projets, sans accès au reste des finances. Le comptable choisit le projet quand il saisit la dépense.
-- Il soumet les demandes de financement. Elles suivent le circuit des dépenses. Une demande approuvée autorise le budget ; chaque dépense est ensuite demandée, approuvée et payée selon ce circuit.
+- Il soumet les demandes de financement, avec le taux du jour si la somme est en francs. Elles suivent le circuit des dépenses. Une demande approuvée autorise le budget ; chaque dépense est ensuite demandée, approuvée et payée selon ce circuit.
 
 ### Bénéficiaires et associations féminines
 
@@ -605,7 +607,7 @@ Elles précisent les sections précédentes et l'emportent en cas d'écart.
 | Ce qui était prévu ou construit | Ce qui s'applique |
 |---|---|
 | Le comptable, le Directeur exécutif ou le secrétaire général approuvait une dépense | Le Directeur exécutif approuve dans son seuil ; le comptable n'approuve plus |
-| Aucun seuil ni second niveau | Au-dessus de 300 USD ou 700 000 CDF, avis du Directeur puis approbation du Président |
+| Aucun seuil ni second niveau | Au-dessus de 300 USD, ou de son équivalent en CDF au taux du jour, avis du Directeur puis approbation du Président |
 | Une dépense pouvait être payée sur un bon signé, puis confirmée | Aucun paiement avant l'approbation |
 | Le justificatif pouvait manquer | La demande part avec son justificatif |
 | La paie était approuvée par une ou deux personnes, sans seuil | Même circuit que les dépenses |

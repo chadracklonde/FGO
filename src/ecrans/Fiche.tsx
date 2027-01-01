@@ -8,7 +8,7 @@ import { nomComplet, numeroDeFiche, STATUTS, type Membre } from "../domaine/memb
 import { ajouterMois, aujourdhui, finDuMois, formatDate, moisDe, nomLong } from "../domaine/mois";
 import { formatUsd } from "../domaine/montants";
 import { resteDu } from "../domaine/repartition";
-import { peutEditerFiches, peutEncaisser, peutPreparerCarte } from "../domaine/roles";
+import { peutEditerFiches, peutEncaisser, peutPreparerCarte, peutVoirCartes } from "../domaine/roles";
 import { tarifDuMois } from "../domaine/tarifs";
 import { preparerCarte } from "../donnees/cartes";
 import { useMagasin } from "../donnees/magasin";
@@ -121,6 +121,7 @@ function Detail({ m }: { m: Membre }) {
               <div className="dl"><span>Adhésion</span><span className="num">{soldee ? `${formatUsd(e.adhesion.duCents)}, soldée${e.adhesion.dateSolde ? ` le ${formatDate(e.adhesion.dateSolde)}` : ""}` : `${formatUsd(e.adhesion.verseCents)} sur ${formatUsd(e.adhesion.duCents)}, reste ${formatUsd(e.adhesion.resteCents)}`}</span></div>
               {depart ? champ("declarationLe", "Déclaration signée le", "date") : <div className="dl"><span>Déclaration signée</span><span className="num">{m.declarationLe ? formatDate(m.declarationLe) : "Non"}</span></div>}
               <div className="dl"><span>Carte de membre</span><span className="num">{carte ? `Préparée le ${formatDate(carte.delivreeLe)}, ${{ avalider: "à valider", aimprimer: "validée", imprimee: "imprimée" }[etatDeCarte(carte.code, d)]}` : soldee ? "Non préparée" : "Après le solde de l'adhésion"}</span></div>
+              {carte && m.statut === "actif" && peutVoirCartes(u) && <Lien a={`/cartes?membre=${m.id}`} className="btn s">Voir la carte</Lien>}
               {m.statut === "actif" && peutPreparerCarte(u, jour) && carteAProposer(m.id, soldee, carte ? [carte] : []) && <Preparer m={m} />}
             </div>
           </div>

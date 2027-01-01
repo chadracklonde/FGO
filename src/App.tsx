@@ -9,6 +9,7 @@ import { suivreUtilisateur } from "./donnees/utilisateurs";
 import { Accueil } from "./ecrans/Accueil";
 import { Adhesion } from "./ecrans/Adhesion";
 import { Connexion } from "./ecrans/Connexion";
+import { Cartes } from "./ecrans/Cartes";
 import { Cotisations } from "./ecrans/Cotisations";
 import { Encaisser } from "./ecrans/Encaisser";
 import { Fiche } from "./ecrans/Fiche";
@@ -22,6 +23,7 @@ function Ecran() {
   if (chemin === "/fiche") return <Fiche key={parametres.get("membre")} membreId={parametres.get("membre")} />;
   if (chemin === "/cotisations") return <Cotisations />;
   if (chemin === "/versements") return <Versements key={parametres.get("q")} recherche={parametres.get("q") ?? ""} />;
+  if (chemin === "/cartes") return <Cartes key={parametres.get("membre")} membreId={parametres.get("membre")} />;
   if (chemin === "/adhesion") return <Adhesion />;
   if (chemin === "/encaisser") return <Encaisser key={parametres.get("membre")} membreId={parametres.get("membre")} />;
   if (chemin === "/souches") return <Souches />;

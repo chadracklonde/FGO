@@ -1,6 +1,6 @@
 # Hub FGO : cahier des charges
 
-Version 2.6, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
+Version 2.7, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
 
 Cette version reprend tout le document sur la base des orientations du Président du conseil d'administration. En cas de contradiction avec ce qui était décidé ou construit, les orientations du Président l'emportent ; la section 13 donne la liste des points remplacés. Les décisions prises ensuite sur les comptes d'administration sont à la section 8.
 
@@ -158,7 +158,7 @@ La RDC est membre de l'OHADA. Le référentiel applicable est donc le SYCEBNL (s
 
 - Comptes de trésorerie : caisse, banque, monnaie mobile, en dollars et en francs.
 - Saisie des recettes (cotisations automatiques, dons, autres) et des dépenses, avec la photo du justificatif. Seul le comptable saisit.
-- Rapprochements par le comptable, pour les six comptes : il compte la caisse, ou relève le solde de la banque et de la monnaie mobile, et l'application le compare au solde des écritures. Il joint la photo du relevé ou du comptage, et coche les écritures absentes du relevé. Un écart est gardé avec son explication.
+- Rapprochements par le comptable, pour les six comptes et les comptes spéciaux : il compte la caisse, ou relève le solde de la banque et de la monnaie mobile, et l'application le compare au solde des écritures. Il joint la photo du relevé ou du comptage, et coche les écritures absentes du relevé. Un écart est gardé avec son explication.
 - Rapports : journal, solde par compte, recettes et dépenses par rubrique sur une période, budget comparé au réalisé, membres en retard.
 - Export en PDF et en tableur.
 - Clôture annuelle par le comptable : l'année close n'est plus modifiable et les soldes sont reportés.
@@ -166,13 +166,23 @@ La RDC est membre de l'OHADA. Le référentiel applicable est donc le SYCEBNL (s
 
 #### Comptes spéciaux
 
-- En plus des six comptes, le comptable peut ouvrir un compte spécial et lui donner un nom, par exemple le compte demandé par un bailleur. Il choisit caisse, banque ou monnaie mobile, la devise, et s'il le souhaite le projet concerné.
-- Le Directeur exécutif l'approuve avant toute écriture. Le Président et le Trésorier général le voient.
-- Un compte lié à un projet ne paie que les dépenses de ce projet. Les dépenses suivent le circuit habituel.
-- Son solde figure à part. Il se rapproche et se clôture comme les autres.
-- Il se renomme et se ferme quand son solde est à zéro. Il ne se supprime pas, sauf par le super administrateur.
-- À valider : un compte spécial est alimenté par une recette directe, ou par un virement depuis un compte général de même devise approuvé par le Directeur exécutif ; il se renomme à tout moment, et la fermeture reste possible à solde nul seulement.
-- À valider : une situation générale, visible par les mêmes profils que les finances et exportable en tableur et en PDF, réunit tous les comptes par type et par devise, avec la part réservée aux comptes spéciaux, le disponible et un équivalent en dollars estimé au dernier taux saisi (les états gardent le taux de chaque opération).
+- En plus des six comptes, appelés comptes généraux, le comptable peut demander l'ouverture d'un compte spécial et lui donner un nom, par exemple le compte demandé par un bailleur. Il choisit caisse, banque ou monnaie mobile, la devise, et s'il le souhaite le projet concerné. Deux comptes ne portent pas le même nom.
+- Le Directeur exécutif approuve le compte avant toute écriture, ou le rejette avec un motif. Le secrétaire général le remplace en son absence, comme pour les dépenses. Le Président et le Trésorier général consultent.
+- Un compte spécial reçoit de l'argent de deux façons : une recette directe, ou un virement depuis un compte général de même devise.
+- La recette directe se saisit sans approbation. La provenance et la photo du justificatif sont obligatoires. Le Trésorier général peut la marquer « vérifiée » ou noter une observation, comme pour les autres recettes.
+- Le virement est approuvé ou rejeté par le Directeur exécutif. Tant qu'il attend, la somme est bloquée sur le compte d'origine : elle ne sert ni à un paiement ni à un autre virement. Rejetée, elle redevient disponible. Le solde est revérifié au moment de l'approbation, qui demande une connexion internet.
+- Un compte lié à un projet ne paie que les dépenses de ce projet. Un compte sans projet paie toute dépense. Les dépenses suivent le circuit habituel.
+- Une dépense se paie depuis un compte de même devise. L'application refuse un paiement, un change ou un virement qui dépasse la somme disponible, sur tous les comptes.
+- Un compte spécial se renomme à tout moment ; ses écritures passées lui restent rattachées. Il se ferme quand son solde est à zéro et qu'aucun virement ni aucune annulation n'attend. Il ne se supprime pas, sauf par le super administrateur.
+- Il se rapproche et se clôture comme les autres, et compte dans les soldes, les rapports, les états annuels et le tableau de bord.
+- Les règles de la base vérifient les droits, l'approbation, la devise, le projet et la pièce. Elles ne savent pas additionner les écritures : le solde suffisant et la somme bloquée sont contrôlés par l'application. Deux appareils hors ligne en même temps peuvent donc dépasser un solde ; le rapprochement le montre.
+
+#### Situation générale
+
+- Elle réunit tous les comptes, par type (caisse, banque, monnaie mobile) et par devise : total, part réservée aux comptes spéciaux, somme bloquée par les virements en attente, et disponible.
+- Un équivalent en dollars est estimé au dernier taux saisi, affiché avec sa date. Les états gardent le taux de chaque opération.
+- Elle indique la dernière synchronisation de l'appareil. Elle s'exporte en tableur et en PDF.
+- Les profils qui lisent les finances la voient.
 
 #### Circuit des dépenses
 
@@ -405,7 +415,7 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 
 ### Notifications par e-mail (avec la messagerie et le forum)
 
-- Envoi immédiat à qui doit agir : dépense à approuver (Directeur exécutif, puis Président après l'avis), sortie d'un bien à approuver (même ordre), annulation de reçu ou de don à approuver, carte à valider, budget à transmettre, à examiner ou à approuver, décision stratégique à valider, activité à valider.
+- Envoi immédiat à qui doit agir : dépense à approuver (Directeur exécutif, puis Président après l'avis), sortie d'un bien à approuver (même ordre), annulation de reçu ou de don à approuver, compte spécial ou virement à approuver, carte à valider, budget à transmettre, à examiner ou à approuver, décision stratégique à valider, activité à valider.
 - Une fois par jour : un résumé des messages et des sujets non lus.
 - L'e-mail part quand l'appareil de l'auteur est connecté. Il ne reprend pas le contenu du message ni de montant.
 - Envoi par un relais Google Apps Script depuis un compte de la fondation, sans frais. Un compte Google ordinaire écrit à 100 destinataires par jour, un compte Google Workspace à 1 500 ([quotas](https://developers.google.com/apps-script/guides/services/quotas)). À essayer avant de s'y engager.
@@ -455,11 +465,11 @@ Propositions :
 
 | N° | Profil | Accès |
 |---|---|---|
-| 1 | Président | lecture générale ; approuve les dépenses au-dessus du seuil, les budgets et les décisions stratégiques ; délègue ; règle le seuil ; voit la liste des comptes ; approuve la sortie des biens au-dessus du seuil ; consulte les dons, l'inventaire et les envois |
+| 1 | Président | lecture générale, situation générale des comptes comprise ; approuve les dépenses au-dessus du seuil, les budgets et les décisions stratégiques ; délègue ; règle le seuil ; voit la liste des comptes ; approuve la sortie des biens au-dessus du seuil ; consulte les dons, l'inventaire et les envois |
 | 2 | Trésorier général | lecture des finances, des pièces, de la paie, des budgets et des rapports ; marque « vérifié » ou observe ; consulte les dons, l'inventaire et les envois |
-| 3 | Secrétaire général | procès-verbaux et actes ; remplace le Directeur exécutif absent pour les dépenses, les cartes et les reçus ; prérogatives du Président sur délégation ; remplace aussi le Directeur exécutif absent pour l'annulation des dons et la sortie des biens |
-| 4 | Directeur exécutif | gestion générale ; approuve dans son seuil et donne son avis au-dessus ; valide les activités, les cartes et les reçus ; corrige une adhésion ; exempte de cotisation ; donne son accord à l'annulation d'un don ; approuve la sortie des biens dans son seuil ; consulte les dons, l'inventaire et les envois |
-| 5 | Comptable | cotisations, recettes, demandes de dépense, paiements autorisés, rapprochements, budget, paie, clôture, états financiers ; n'approuve rien ; dons et donateurs, messages aux membres |
+| 3 | Secrétaire général | procès-verbaux et actes ; remplace le Directeur exécutif absent pour les dépenses, les cartes et les reçus ; prérogatives du Président sur délégation ; remplace aussi le Directeur exécutif absent pour l'annulation des dons, la sortie des biens, les comptes spéciaux et leurs virements |
+| 4 | Directeur exécutif | gestion générale ; approuve dans son seuil et donne son avis au-dessus ; valide les activités, les cartes et les reçus ; corrige une adhésion ; exempte de cotisation ; donne son accord à l'annulation d'un don ; approuve la sortie des biens dans son seuil ; approuve les comptes spéciaux et les virements vers eux ; consulte les dons, l'inventaire et les envois |
+| 5 | Comptable | cotisations, recettes, demandes de dépense, paiements autorisés, rapprochements, budget, paie, clôture, états financiers ; demande, alimente, renomme et ferme les comptes spéciaux ; n'approuve rien ; dons et donateurs, messages aux membres |
 | 6 | Secrétaire administratif | membres, adhésions, fiches des agents, courrier, archives ; remplace le comptable pour les cotisations si une date le permet ; inventaire, étiquettes, messages aux membres |
 | 7 | Chargé des projets | projets, budgets prévisionnels, activités, indicateurs, rapports techniques, demandes de financement |
 | 8 | Chargée genre, famille, enfant et associations féminines | bénéficiaires, associations, dossiers sensibles, formations, rapports et indicateurs |
@@ -577,6 +587,9 @@ Si l'association dispose plus tard d'un budget, les photos pourront passer dans 
 | ecritures | Recettes et dépenses | type, date, montant, devise, taux, compte, rubrique, libellé, versement lié, année, saisi par, annulée |
 | justificatifs | Pièces des dépenses et souches des reçus manuels | écriture ou versement, image réduite |
 | comptes | Caisse, banque, monnaie mobile | nom, devise, solde d'ouverture |
+| comptes_speciaux, noms_comptes, decisions_comptes | Comptes spéciaux | nom, type, devise, projet, fermeture ; nom réservé ; décision, motif |
+| virements, decisions_virements | Virements vers un compte spécial | origine, destination, montant, taux ; décision, motif |
+| pieces_recettes | Justificatifs des recettes directes | recette, image réduite |
 | rubriques | Classement des recettes et dépenses | nom, type |
 | budgets | Prévisions facultatives | année, rubrique, montant |
 | exercices | Années | année, ouverte ou close, soldes à la clôture |

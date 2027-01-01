@@ -29,7 +29,7 @@ function Contenu({ d, x }: { d: DonneesDesDons; x: Donateur }) {
   const [form, setForm] = useState(false);
   const message = useMessage();
   const { s, poser, lier } = useChamps({ contact: x.contact, telephone: x.telephone, email: x.email, adresse: x.adresse }, message.effacer);
-  const siens = d.dons.filter((y) => y.donateurId === x.id).sort((a, b) => b.date.localeCompare(a.date));
+  const siens = d.dons.filter((y) => y.donateurId === x.id).sort((a, b) => b.date.localeCompare(a.date) || b.creeLe - a.creeLe);
   const b = bilan(d, siens);
   const reserves = siens.filter((y) => d.emplois.has(y.id));
   return (

@@ -74,7 +74,7 @@ function Situation({ f, argent }: Partie) {
           <PageA4 association={association} titre="SITUATION GÉNÉRALE" sousTitre={`Au ${formatDate(jour)}. ${synchro}.`} pied="Les soldes sont ceux des écritures reçues à cette date.">
             <TableDeSituation s={s} />
             <Estimation s={s} />
-            <table className="t"><thead><tr><th>Compte</th><th>Devise</th><th>Solde</th></tr></thead><tbody>{comptes.map((c) => <tr key={c.id}><td>{c.nom}</td><td>{deviseDuCompte(c.id)}</td><td className="num">{formatMontant(c.solde, deviseDuCompte(c.id))}</td></tr>)}</tbody></table>
+            <table className="t"><thead><tr><th>Compte</th><th>Devise</th><th>Solde</th></tr></thead><tbody>{comptes.map((c) => <tr key={c.id}><td>{c.nom}</td><td>{deviseDuCompte(c.id)}</td><td className="num insecable">{formatMontant(c.solde, deviseDuCompte(c.id))}</td></tr>)}</tbody></table>
           </PageA4>
         </div>
       </div>
@@ -86,14 +86,14 @@ const TableDeSituation = ({ s }: { s: SituationGenerale }) => (
   <div className="defile">
     <table className="t">
       <thead><tr><th>Type</th><th>USD</th><th>CDF</th></tr></thead>
-      <tbody>{lignesDeSituation(s).map(([nom, x]) => <tr key={nom}><td>{/^(Total|Dispo)/.test(nom) ? <b>{nom}</b> : nom}</td><td className="num">{formatMontant(x.USD, "USD")}</td><td className="num">{formatMontant(x.CDF, "CDF")}</td></tr>)}</tbody>
+      <tbody>{lignesDeSituation(s).map(([nom, x]) => <tr key={nom}><td>{/^(Total|Dispo)/.test(nom) ? <b>{nom}</b> : nom}</td><td className="num insecable">{formatMontant(x.USD, "USD")}</td><td className="num insecable">{formatMontant(x.CDF, "CDF")}</td></tr>)}</tbody>
     </table>
   </div>
 );
 const Estimation = ({ s }: { s: SituationGenerale }) => (
   <>
-    <Ligne nom="Équivalent total en USD (estimation)"><b className="num">{equivalentEstime(s.totalCents)}</b></Ligne>
-    <Ligne nom="Équivalent disponible en USD (estimation)"><b className="num">{equivalentEstime(s.disponibleCents)}</b></Ligne>
+    <Ligne nom="Équivalent total en USD (estimation)"><b className="num insecable">{equivalentEstime(s.totalCents)}</b></Ligne>
+    <Ligne nom="Équivalent disponible en USD (estimation)"><b className="num insecable">{equivalentEstime(s.disponibleCents)}</b></Ligne>
     {s.taux && <p className="note num">Au dernier taux saisi : 1 $ = {formatCdf(s.taux.taux)}, le {formatDate(s.taux.date)}. Les états gardent le taux de chaque opération.</p>}
   </>
 );

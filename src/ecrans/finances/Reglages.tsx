@@ -23,18 +23,20 @@ export function Reglages({ f }: { f: Finances }) {
 const enTexte = (c: CompteDeTresorerie) => (deviseDuCompte(c.id) === "USD" ? (c.ouverture / 100).toFixed(2).replace(".", ",") : String(c.ouverture));
 
 function Comptes({ f }: { f: Finances }) {
+  // Ici et non dans le formulaire : il se recrée quand le compte change, et le message se perdrait.
+  const action = useAction();
   const [choix, setChoix] = useState(f.comptes[0]!.id);
   const c = f.comptes.find((x) => x.id === choix)!;
   return (
     <div className="col">
       <p className="note">Somme présente au début du jour choisi. Les opérations plus anciennes sont réputées comprises dans cette somme.</p>
-      <label className="f">Compte à régler<select value={choix} onChange={(e) => setChoix(e.target.value as typeof choix)}>{f.comptes.filter((x) => !estSpecial(x.id)).map((x) => <option key={x.id} value={x.id}>{nomDuCompte(x.id)}{x.actif ? "" : " (non utilisé)"}</option>)}</select></label>
-      <Compte key={`${c.id}${c.ouvertLe}${c.ouverture}${c.actif}`} c={c} />
+      <label className="f">Compte à régler<select value={choix} onChange={(e) => { setChoix(e.target.value as typeof choix); action.effacer(); }}>{f.comptes.filter((x) => !estSpecial(x.id)).map((x) => <option key={x.id} value={x.id}>{nomDuCompte(x.id)}{x.actif ? "" : " (non utilisé)"}</option>)}</select></label>
+      <Compte key={`${c.id}${c.ouvertLe}${c.ouverture}${c.actif}`} c={c} action={action} />
     </div>
   );
 }
 
-function Compte({ c }: { c: CompteDeTresorerie }) {
+function Compte({ c, action }: { c: CompteDeTresorerie; action: ReturnType<typeof useAction> }) {
   const { utilisateur: u } = useMagasin();
   const devise = deviseDuCompte(c.id);
   const jour = aujourdhui();
@@ -42,7 +44,7 @@ function Compte({ c }: { c: CompteDeTresorerie }) {
   const [somme, setSomme] = useState(enTexte(c));
   const [date, setDate] = useState(c.ouvertLe ?? "");
   const [tx, setTx] = useState(c.taux ? String(c.taux) : "");
-  const { lancer, attente, avis, refuser } = useAction();
+  const { lancer, attente, avis, refuser } = action;
 
   function enregistrer() {
     const ouverture = lireMontant(somme || "0", devise);

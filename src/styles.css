@@ -287,7 +287,7 @@ a.tag.bad{color:#8f1f14}a.tag.ok{color:#135c22}
 .ligne8{border-bottom:1px solid #e6eeec;padding:10px 0;display:flex;flex-direction:column;gap:4px}
 .ligne8:last-child{border-bottom:0}
 .mt{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
-.mt>.num{white-space:nowrap}
+.mt>.num,.insecable{white-space:nowrap}
 .inter .tag{white-space:normal;text-align:right;max-width:52%;flex:none}
 .vide .souche{max-height:none}
 .trois{display:flex;flex-direction:column;gap:14px}
@@ -378,7 +378,7 @@ table.depenses tr{break-inside:avoid}
 .feuille-etiquettes>.prise{background:repeating-linear-gradient(45deg,#fff,#fff 4px,#e4ebea 4px,#e4ebea 8px)}
 .feuille-etiquettes button{width:100%;height:100%;border:0;background:none;padding:0;cursor:pointer;color:#46616b;font:inherit;font-size:calc(var(--mm)*5)}
 .etiquette-seule{width:calc(var(--mm)*var(--l));height:calc(var(--mm)*var(--h));--u:calc(var(--mm)*var(--k))}
-.etq{display:flex;gap:calc(var(--u)*2);align-items:center;padding:calc(var(--u)*4.5);height:100%;color:#000;line-height:1.15;font-family:'Source Sans 3',sans-serif;box-sizing:border-box}
+.etq{display:flex;gap:calc(var(--u)*2);align-items:center;padding:calc(var(--u)*4.7);height:100%;color:#000;line-height:1.15;font-family:'Source Sans 3',sans-serif;box-sizing:border-box}
 .etiquette-seule .etq{padding:calc(var(--u)*2.5)}
 .etq>svg{width:calc(var(--u)*18);height:calc(var(--u)*18);flex:none}
 .etiquette-seule .etq>svg{width:calc(var(--u)*21);height:calc(var(--u)*21)}

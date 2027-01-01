@@ -94,7 +94,7 @@ Les écrans des lots 1 et 2 suivent les orientations du Président depuis le 1er
 | 36 | États annuels | validé, construit |
 | 70 | Circuit du budget annuel | validé, construit |
 | 71 | Rapprochements de caisse, de banque et de monnaie mobile | validé, construit |
-| 74 | Comptes spéciaux de trésorerie | maquetté, à valider |
+| 74 | Comptes spéciaux de trésorerie et situation générale | validé, construit |
 
 ### Contrôle financier
 
@@ -170,26 +170,26 @@ Sur les écrans 60 et 62, le Directeur exécutif valide ou renvoie chaque activi
 
 | N° | Écran | État |
 |---|---|---|
-| 50 | Registre des dons | maquetté, à valider |
-| 51 | Saisie d'un don | maquetté, à valider |
-| 52 | Fiche d'un donateur | maquetté, à valider |
+| 50 | Registre des dons | validé, construit |
+| 51 | Saisie d'un don | validé, construit |
+| 52 | Fiche d'un donateur | validé, construit |
 
 ### Inventaire
 
 | N° | Écran | État |
 |---|---|---|
-| 53 | Liste des biens | maquetté, à valider |
-| 54 | Fiche d'un bien et sortie | maquetté, à valider |
-| 73 | Étiquettes d'inventaire (feuille A4 ou imprimante d'étiquettes) | maquetté, à valider |
+| 53 | Liste des biens | validé, construit |
+| 54 | Fiche d'un bien et sortie | validé, construit |
+| 73 | Étiquettes d'inventaire (feuille A4 ou imprimante d'étiquettes) | validé, construit |
 
 ### Communication
 
 | N° | Écran | État |
 |---|---|---|
-| 55 | Préparation d'un message | maquetté, à valider |
+| 55 | Préparation d'un message | validé, construit |
 
 ### Documents imprimés du lot 3
 
 | N° | Écran | État |
 |---|---|---|
-| 56 | Reçu de don | maquetté, à valider |
+| 56 | Reçu de don | validé, construit |

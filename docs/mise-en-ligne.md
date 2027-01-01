@@ -1,6 +1,6 @@
 # Mise en ligne
 
-Rien n'est encore déployé. Ces étapes demandent l'accès au projet Firebase et au nom de domaine.
+Une mise en ligne d'essai a été faite le 1er janvier 2027 (base en `europe-west1`, connexion par e-mail, règles et application). Seules des données fictives doivent y entrer pour le moment. Les étapes ci-dessous servent aussi aux mises à jour.
 
 ## 1. Configuration
 

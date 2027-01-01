@@ -1,45 +1,292 @@
 rules_version = '2';
 service cloud.firestore {
+  // Ce fichier est découpé par module : le serveur refuse trop de fonctions déclarées au même endroit.
+  // Une fonction se place dans le bloc qui l'emploie ; ici, seulement celles que plusieurs modules partagent.
+
+  function moi() {
+    return get(/databases/(default)/documents/utilisateurs/$(request.auth.uid)).data;
+  }
+
+  function actif() {
+    return request.auth != null && moi().actif == true && moi().role != null;
+  }
+
+  // L'ancien rôle « conseil d'administration, modification » ne donne plus que la lecture.
+  function role() {
+    return moi().role == 'ca_ecriture' ? 'ca_lecture' : moi().role;
+  }
+
+  function aRole(roles) {
+    return actif() && role() in roles;
+  }
+
+  // Le super administrateur est le compte de secours. L'administrateur technique tient les comptes et les paramètres.
+  function administre() {
+    return aRole(['superadmin']);
+  }
+
+  function regle() {
+    return aRole(['superadmin', 'admin_technique']) && tracee();
+  }
+
+  // Chaque écriture du super administrateur part avec une ligne du journal qui porte son motif.
+  // « traces » dit, pour l'opération en cours, laquelle.
+  function ligneDeTrace() {
+    return getAfter(/databases/(default)/documents/journal/$(getAfter(/databases/(default)/documents/traces/$(request.auth.uid)).data.journal)).data;
+  }
+
+  function trace() {
+    return getAfter(/databases/(default)/documents/traces/$(request.auth.uid)).data.le == request.time
+      && ligneDeTrace().auteur == request.auth.uid && ligneDeTrace().date == request.time && ligneDeTrace().motif.size() > 0;
+  }
+
+  function tracee() {
+    return !administre() || trace();
+  }
+
+  function ecrit(roles) {
+    return aRole(roles) && tracee();
+  }
+
+  // Le chargé des projets et la chargée genre n'ont pas accès aux membres.
+  function voitMembres() {
+    return actif() && !(role() in ['charge_projets', 'chargee_genre']);
+  }
+
+  function chemin(collection, id) {
+    return /databases/(default)/documents/$(collection)/$(id);
+  }
+
+  function compte(uid) {
+    return get(chemin('utilisateurs', uid)).data;
+  }
+
+  function enSonNom(d) {
+    return !d.keys().hasAny(['pour', 'assistance']);
+  }
+
+  function assistance(d) {
+    return getAfter(chemin('assistances', d.assistance)).data;
+  }
+
+  // L'assistance part avec l'action : sa date empêche de reprendre une ancienne. Le rôle de la personne doit permettre l'action.
+  function agitPour(d, roles) {
+    return administre()
+      && assistance(d).par == request.auth.uid
+      && assistance(d).pour == d.pour
+      && assistance(d).le == request.time
+      && compte(d.pour).actif == true && compte(d.pour).role in roles;
+  }
+
+  // Un acte qui porte un nom : chacun le fait pour soi ; le super admin, au nom d'une personne qui en a le droit.
+  function agitAvecNom(d, roles, nom) {
+    return administre() ? agitPour(d, roles) && compte(d.pour).nom == nom : aRole(roles) && enSonNom(d);
+  }
+
+  // Nul ne décide de ce qu'il a saisi, ni de ce qui a été saisi en son nom. Le super admin le peut au nom d'une autre
+  // personne ; l'assistance doit alors dire que la saisie venait aussi de lui.
+  function autreQueSonAuteur(d, auteur, saisie) {
+    return administre()
+      ? d.pour != auteur && d.pour != saisie.get('pour', '') && assistance(d).propre == (auteur == request.auth.uid)
+      : request.auth.uid != auteur && request.auth.uid != saisie.get('pour', '');
+  }
+
+  function champsModifies() {
+    return request.resource.data.diff(resource.data).affectedKeys();
+  }
+
+  function numeroNouveau(type, numero, pour) {
+    let chemin = /databases/(default)/documents/numeros/$(type + '_' + numero);
+    return !exists(chemin) && getAfter(chemin).data.pour == pour;
+  }
+
+  // Un changement prend effet au plus tôt le mois en cours. L'application l'impose ; le serveur laisse 15 jours
+  // à une saisie faite hors ligne en fin de mois.
+  function texteDuMois(t) {
+    return string(t.year()) + (t.month() < 10 ? '-0' : '-') + string(t.month());
+  }
+
+  function moisValide(m) {
+    return m is string && m.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+  }
+
+  function imageLegere(image) {
+    return image is string && image.matches('^data:image/(webp|png|jpeg);base64,.*') && image.size() < 80000;
+  }
+
+  function dateValide(d) {
+    return d is string && d.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+  }
+
+  // Kindu est à UTC+2.
+  function datePassee(d) {
+    return dateValide(d)
+      && timestamp.date(int(d.split('-')[0]), int(d.split('-')[1]), int(d.split('-')[2])) <= request.time + duration.value(2, 'h');
+  }
+
+  // Le Directeur exécutif agit ; le secrétaire général agit en déclarant son absence.
+  function dirige(d) {
+    return d.par == request.auth.uid && d.le == request.time
+      && (enSonNom(d) && (aRole(['directeur']) || aRole(['secretaire_general']) && d.absenceDirecteur == true)
+        || agitPour(d, ['directeur', 'secretaire_general']) && d.absenceDirecteur == (compte(d.pour).role == 'secretaire_general'));
+  }
+
+  // L'administrateur technique n'a aucun écran des finances ; il lit pour faire la sauvegarde.
+  function voitFinances() {
+    return aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'directeur', 'comptable', 'ca_lecture']);
+  }
+
+  function saisitFinances() {
+    return ecrit(['superadmin', 'comptable']);
+  }
+
+  function compteValide(id) {
+    return id is string && id.matches('^(caisse|banque|mobile)_(usd|cdf)$');
+  }
+
+  // Compte spécial : même forme, suivie d'un code.
+  function compteSpecial(id) {
+    return id is string && id.matches('^(caisse|banque|mobile)_(usd|cdf)_[A-Za-z0-9]{20}$');
+  }
+
+  function specialOuvert(id) {
+    return compteSpecial(id) && get(chemin('comptes_speciaux', id)).data.fermeLe == null
+      && get(chemin('decisions_comptes', id)).data.approuve == true;
+  }
+
+  function anneeDe(date) {
+    return int(date.split('-')[0]);
+  }
+
+  // En cents de dollar. Une somme en francs se compare par son équivalent, au taux saisi avec la demande.
+  function auDessus(cents) {
+    return cents > (exists(chemin('parametres', 'seuils')) ? get(chemin('parametres', 'seuils')).data.usd : 30000);
+  }
+
+  // La personne qui décide, ou au nom de qui le super administrateur agit.
+  function acteur(d) {
+    return d.get('pour', d.par);
+  }
+
+  function jourDe(t) {
+    return texteDuMois(t) + (t.day() < 10 ? '-0' : '-') + string(t.day());
+  }
+
+  function delegationEnCours(d, prerogative, cents) {
+    let g = get(chemin('delegations', d.delegation)).data;
+    let jour = jourDe(request.time + duration.value(2, 'h'));
+    return g.pour == acteur(d) && prerogative in g.prerogatives && g.retireeLe == null
+      && g.de <= jour && jour <= g.a
+      && (g.plafondCents == null || cents <= g.plafondCents);
+  }
+
+  // « qualite » dit à quel titre la personne agit.
+  function signeEn(d, qualites) {
+    return d.par == request.auth.uid && d.le == request.time
+      && d.qualite in qualites
+      && agitAvecNom(d, [{'directeur': 'directeur', 'absence': 'secretaire_general', 'president': 'president', 'delegation': 'secretaire_general'}[d.qualite]], d.parNom)
+      && (d.qualite == 'delegation') == ('delegation' in d);
+  }
+
+  function parDirection(d) {
+    return signeEn(d, ['directeur', 'absence']);
+  }
+
+  function parPresidence(d, prerogative, cents) {
+    return signeEn(d, ['president', 'delegation'])
+      && (d.qualite == 'president' || delegationEnCours(d, prerogative, cents));
+  }
+
+  function motifAuRefus(d, oui) {
+    return texteCourt(d.motif, oui ? 0 : 1);
+  }
+
+  // Avis du Directeur exécutif, qui transmet au Président.
+  function avisValable(d, saisie, auteur) {
+    return d.keys().hasOnly(['favorable', 'motif', 'qualite', 'par', 'parNom', 'le', 'pour', 'assistance'])
+      && d.favorable is bool && motifAuRefus(d, d.favorable)
+      && parDirection(d)
+      && autreQueSonAuteur(d, auteur, saisie);
+  }
+
+  // Dans le seuil, le Directeur exécutif décide. Au-dessus, ou s'il a donné un avis, le Président décide après cet avis.
+  function decisionValable(d, saisie, auteur, haut, avis, cents) {
+    return d.keys().hasOnly(['approuve', 'motif', 'qualite', 'delegation', 'par', 'parNom', 'le', 'pour', 'assistance'])
+      && d.approuve is bool && motifAuRefus(d, d.approuve)
+      && autreQueSonAuteur(d, auteur, saisie)
+      && (haut || exists(avis)
+        ? parPresidence(d, 'depenses', cents) && acteur(get(avis).data) != acteur(d)
+        : parDirection(d));
+  }
+
+  function equivalentCoherent(v) {
+    return v.montant is int && v.montant > 0 && v.cents is int && v.cents >= 0 && v.taux is number && v.taux > 0
+      && (v.devise == 'USD' && v.cents == v.montant || v.devise == 'CDF' && math.abs(v.cents - v.montant * 100.0 / v.taux) <= 1);
+  }
+
+  // Le taux accompagne toute somme en francs ; sans francs, il est vide.
+  function totalCoherent(usd, cdf, v) {
+    return v.cents is int && (cdf == 0 ? v.taux == null && v.cents == usd
+      : v.taux is number && v.taux > 0 && math.abs(v.cents - usd - cdf * 100.0 / v.taux) <= 1);
+  }
+
+  function texteCourt(t, mini) {
+    return t is string && t.size() >= mini && t.size() <= 300;
+  }
+
+  function rubriqueDe(id, sens) {
+    return get(chemin('rubriques', id)).data.sens == sens;
+  }
+
+  function depense(id) {
+    return get(chemin('depenses', id)).data;
+  }
+
+  function annuleeEnFinances(id) {
+    return exists(chemin('decisions_finances', id)) && get(chemin('decisions_finances', id)).data.approuve == true;
+  }
+
+  function voitAgents() {
+    return aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'directeur', 'comptable', 'secretaire']);
+  }
+
+  // Même circuit que les dépenses. Les parts en dollars et en francs comptent ensemble.
+  function paie(id) {
+    return get(chemin('paies', id)).data;
+  }
+
+  function voitProjets() {
+    return aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'directeur', 'comptable', 'charge_projets', 'chargee_genre', 'ca_lecture']);
+  }
+
+  // Champs d'auteur communs aux registres.
+  function signeParLui(d) {
+    return d.par == request.auth.uid && d.le == request.time && texteCourt(d.parNom, 1);
+  }
+
+  function texteLong(t, mini) {
+    return t is string && t.size() >= mini && t.size() <= 10000;
+  }
+
+  function dejaAu(collection, id) {
+    return exists(chemin(collection, id));
+  }
+
+  function tientSocial() {
+    return ecrit(['superadmin', 'chargee_genre', 'directeur']);
+  }
+
+  function voitDons() {
+    return aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'directeur', 'comptable']);
+  }
+
+  function voitInventaire() {
+    return voitDons() || aRole(['secretaire']);
+  }
+
+  // --- Comptes et rôles
+
   match /databases/{database}/documents {
-
-    // --- Comptes et rôles
-
-    function moi() {
-      return get(/databases/$(database)/documents/utilisateurs/$(request.auth.uid)).data;
-    }
-    function actif() {
-      return request.auth != null && moi().actif == true && moi().role != null;
-    }
-    // L'ancien rôle « conseil d'administration, modification » ne donne plus que la lecture.
-    function role() {
-      return moi().role == 'ca_ecriture' ? 'ca_lecture' : moi().role;
-    }
-    function aRole(roles) {
-      return actif() && role() in roles;
-    }
-    // Le super administrateur est le compte de secours. L'administrateur technique tient les comptes et les paramètres.
-    function administre() {
-      return aRole(['superadmin']);
-    }
-    function regle() {
-      return aRole(['superadmin', 'admin_technique']) && tracee();
-    }
-
-    // Chaque écriture du super administrateur part avec une ligne du journal qui porte son motif.
-    // « traces » dit, pour l'opération en cours, laquelle.
-    function ligneDeTrace() {
-      return getAfter(/databases/$(database)/documents/journal/$(getAfter(/databases/$(database)/documents/traces/$(request.auth.uid)).data.journal)).data;
-    }
-    function trace() {
-      return getAfter(/databases/$(database)/documents/traces/$(request.auth.uid)).data.le == request.time
-        && ligneDeTrace().auteur == request.auth.uid && ligneDeTrace().date == request.time && ligneDeTrace().motif.size() > 0;
-    }
-    function tracee() {
-      return !administre() || trace();
-    }
-    function ecrit(roles) {
-      return aRole(roles) && tracee();
-    }
     match /traces/{uid} {
       allow create, update: if administre() && uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['journal', 'le'])
@@ -54,14 +301,6 @@ service cloud.firestore {
       allow delete: if administre()
         && !(collection in ['journal', 'traces', 'assistances', 'utilisateurs', 'annuaire', 'sauvegardes', 'parametres', 'appareils', 'compteurs', 'conversations', 'lectures'])
         && trace() && (collection + '/' + id) in ligneDeTrace().supprime;
-    }
-
-    function editeFiches() {
-      return ecrit(['superadmin', 'secretaire']);
-    }
-    // Le chargé des projets et la chargée genre n'ont pas accès aux membres.
-    function voitMembres() {
-      return actif() && !(role() in ['charge_projets', 'chargee_genre']);
     }
 
     match /utilisateurs/{uid} {
@@ -87,7 +326,14 @@ service cloud.firestore {
           // L'administrateur technique ne touche ni à son propre compte, ni à un compte de secours.
           : uid != request.auth.uid && request.resource.data.role != 'superadmin' && (resource == null || resource.data.role != 'superadmin'));
     }
-    // --- Paramètres, séries de numéros et journal
+  }
+
+  // --- Paramètres, séries de numéros et journal
+
+  match /databases/{database}/documents {
+    function appareil(serie) {
+      return /databases/$(database)/documents/appareils/$(serie);
+    }
 
     match /parametres/{id} {
       // Le numéro d'assistance se lit aussi sur la page de connexion.
@@ -106,6 +352,7 @@ service cloud.firestore {
           : id == 'remise' ? administre() && trace() : regle())
         && (!('miseEnService' in request.resource.data) || request.resource.data.miseEnService == '' || dateValide(request.resource.data.miseEnService));
     }
+
     match /categories/{id} {
       allow read: if actif();
       allow create, update: if regle()
@@ -113,10 +360,6 @@ service cloud.firestore {
         && request.resource.data.nom is string && request.resource.data.nom.size() > 0
         && request.resource.data.active is bool
         && request.resource.data.tarifs is list && request.resource.data.tarifs.size() > 0;
-    }
-
-    function appareil(serie) {
-      return /databases/$(database)/documents/appareils/$(serie);
     }
 
     // Une série appartient à une personne et s'obtient avec le compteur, dans la même opération.
@@ -134,6 +377,7 @@ service cloud.firestore {
             && request.resource.data.nom is string && request.resource.data.nom.size() < 80
           || regle() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['retire']) && request.resource.data.retire == true);
     }
+
     match /compteurs/series {
       allow get: if actif();
       allow create, update: if actif()
@@ -182,40 +426,11 @@ service cloud.firestore {
         && request.resource.data.auteur == request.auth.uid
         && request.resource.data.date == request.time;
     }
-    // --- Assistance : le super admin agit au nom d'une autre personne
+  }
 
-    function chemin(collection, id) {
-      return /databases/$(database)/documents/$(collection)/$(id);
-    }
-    function compte(uid) {
-      return get(chemin('utilisateurs', uid)).data;
-    }
-    function enSonNom(d) {
-      return !d.keys().hasAny(['pour', 'assistance']);
-    }
-    function assistance(d) {
-      return getAfter(chemin('assistances', d.assistance)).data;
-    }
-    // L'assistance part avec l'action : sa date empêche de reprendre une ancienne. Le rôle de la personne doit permettre l'action.
-    function agitPour(d, roles) {
-      return administre()
-        && assistance(d).par == request.auth.uid
-        && assistance(d).pour == d.pour
-        && assistance(d).le == request.time
-        && compte(d.pour).actif == true && compte(d.pour).role in roles;
-    }
-    // Un acte qui porte un nom : chacun le fait pour soi ; le super admin, au nom d'une personne qui en a le droit.
-    function agitAvecNom(d, roles, nom) {
-      return administre() ? agitPour(d, roles) && compte(d.pour).nom == nom : aRole(roles) && enSonNom(d);
-    }
-    // Nul ne décide de ce qu'il a saisi, ni de ce qui a été saisi en son nom. Le super admin le peut au nom d'une autre
-    // personne ; l'assistance doit alors dire que la saisie venait aussi de lui.
-    function autreQueSonAuteur(d, auteur, saisie) {
-      return administre()
-        ? d.pour != auteur && d.pour != saisie.get('pour', '') && assistance(d).propre == (auteur == request.auth.uid)
-        : request.auth.uid != auteur && request.auth.uid != saisie.get('pour', '');
-    }
+  // --- Assistance : le super admin agit au nom d'une autre personne
 
+  match /databases/{database}/documents {
     match /assistances/{id} {
       function porteeExacte(objet, portee) {
         return portee == (objet.matches('^(membres|versements)/.*') ? 'membres'
@@ -246,116 +461,115 @@ service cloud.firestore {
         && getAfter(chemin('journal', id)).data.action == request.resource.data.action
         && getAfter(chemin('journal', id)).data.objet == request.resource.data.objet;
     }
+  }
 
-    // --- Membres
+  // --- Membres
 
-    function ficheValide(m) {
-      return m.type in ['personne', 'groupe']
-        && m.statut in ['actif', 'suspendu', 'sorti']
-        && m.nom is string && m.nom.size() > 0 && m.nom.size() < 200
-        && m.categories is list && m.categories.size() > 0
-        && m.adhesionCents is int && m.adhesionCents >= 0
-        && m.sansCotisation is list && m.situations is list && m.reprises is list
-        && m.get('exemptions', []) is list;
-    }
-    function champsModifies() {
-      return request.resource.data.diff(resource.data).affectedKeys();
-    }
-    function numeroNouveau(type, numero, pour) {
-      let chemin = /databases/$(database)/documents/numeros/$(type + '_' + numero);
-      return !exists(chemin) && getAfter(chemin).data.pour == pour;
-    }
-
-    // Date réglée par le super admin. Tant qu'elle manque, aucun ancien membre n'est accepté.
-    function avantMiseEnService(m) {
-      let debut = get(/databases/$(database)/documents/parametres/association).data.miseEnService;
-      return m.ancien == true && dateValide(debut) && datePassee(m.dateAdhesion) && m.dateAdhesion < debut;
-    }
-    function adhesionDejaPayee(m) {
-      return (m.reprises.size() == 0 && m.adhesionCents == 0
-          || m.reprises.size() == 1 && m.reprises[0].keys().hasOnly(['type', 'cents', 'date']) && m.reprises[0].type == 'adhesion'
-            && m.reprises[0].cents == m.adhesionCents && m.reprises[0].date == m.dateAdhesion);
-    }
-
-    // Un changement prend effet au plus tôt le mois en cours. L'application l'impose ; le serveur laisse 15 jours
-    // à une saisie faite hors ligne en fin de mois.
-    function texteDuMois(t) {
-      return string(t.year()) + (t.month() < 10 ? '-0' : '-') + string(t.month());
-    }
-    function limite() {
-      return request.time + duration.value(2, 'h') - duration.value(15, 'd');
-    }
-    function premierMoisPermis() {
-      return texteDuMois(limite());
-    }
-    function dernierMoisClos() {
-      return texteDuMois(limite() - duration.value(limite().day(), 'd'));
-    }
-    function moisValide(m) {
-      return m is string && m.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
-    }
-
-    // Périodes sans cotisation (suspension, sortie, exemption) : la dernière seulement s'ajoute, se ferme ou s'annule.
-    function derniere(liste) {
-      return liste[liste.size() - 1];
-    }
-    function periodeAjoutee(avant, apres) {
-      return apres.size() == avant.size() + 1
-        && apres == avant.concat([derniere(apres)])
-        && derniere(apres).keys().hasOnly(['de', 'a'])
-        && moisValide(derniere(apres).de) && derniere(apres).de >= premierMoisPermis()
-        && (derniere(apres).a == null || moisValide(derniere(apres).a) && derniere(apres).a >= derniere(apres).de);
-    }
-    function periodeFermee(avant, apres) {
-      return avant.size() > 0
-        && (derniere(avant).de >= premierMoisPermis() && apres == avant.removeAll([derniere(avant)])
-          || apres.size() == avant.size()
-            && apres == avant.removeAll([derniere(avant)]).concat([{'de': derniere(avant).de, 'a': derniere(apres).a}])
-            && moisValide(derniere(apres).a) && derniere(apres).a >= dernierMoisClos() && derniere(apres).a >= derniere(avant).de
-            && (derniere(avant).a == null || derniere(avant).a >= derniere(apres).a));
-    }
-    function sansPeriodeOuverte(liste) {
-      return liste.size() == 0 || derniere(liste).a != null;
-    }
-
-    // Les mois sans cotisation ne changent qu'avec le statut : une exemption passe par le Directeur exécutif.
-    function statutCoherent() {
-      let avant = resource.data;
-      let apres = request.resource.data;
-      return avant.statut == apres.statut || avant.statut != 'actif' && apres.statut != 'actif'
-        ? apres.sansCotisation == avant.sansCotisation
-        : apres.statut == 'actif'
-          ? periodeFermee(avant.sansCotisation, apres.sansCotisation)
-            || apres.sansCotisation == avant.sansCotisation && sansPeriodeOuverte(avant.sansCotisation)
-          : periodeAjoutee(avant.sansCotisation, apres.sansCotisation) && derniere(apres.sansCotisation).a == null;
-    }
-    // Les catégories des mois passés restent. Un changement prévu se remplace ou s'annule.
-    function categoriesCoherentes(avant, apres) {
-      let n = apres.size() - 1;
-      return apres == avant
-        || n < avant.size() && n >= 0 && apres == avant[0:n + 1] && avant[n + 1].depuis >= premierMoisPermis()
-        || n <= avant.size()
-          && (n == 0 || apres[0:n] == avant[0:n] && avant[n - 1].depuis < apres[n].depuis)
-          && (n == avant.size() || avant[n].depuis >= premierMoisPermis())
-          && apres[n].keys().hasOnly(['categorieId', 'depuis'])
-          && moisValide(apres[n].depuis) && apres[n].depuis >= premierMoisPermis()
-          && exists(/databases/$(database)/documents/categories/$(apres[n].categorieId));
-    }
-    function exemptionCoherente() {
-      let avant = resource.data.get('exemptions', []);
-      let apres = request.resource.data.exemptions;
-      return periodeFermee(avant, apres)
-        || periodeAjoutee(avant, apres)
-          && (avant.size() == 0 || derniere(avant).a != null && derniere(avant).a < derniere(apres).de);
-    }
-
-    // L'exemption vient du Directeur exécutif, ou du super admin en son nom.
-    function exemptionPermise() {
-      return !champsModifies().hasAny(['exemptions', 'pour', 'assistance'])
-        || champsModifies().hasAny(['exemptions']) && exemptionCoherente() && agitPour(request.resource.data, ['directeur']);
+  match /databases/{database}/documents {
+    function editeFiches() {
+      return ecrit(['superadmin', 'secretaire']);
     }
 
     match /membres/{id} {
+      function ficheValide(m) {
+        return m.type in ['personne', 'groupe']
+          && m.statut in ['actif', 'suspendu', 'sorti']
+          && m.nom is string && m.nom.size() > 0 && m.nom.size() < 200
+          && m.categories is list && m.categories.size() > 0
+          && m.adhesionCents is int && m.adhesionCents >= 0
+          && m.sansCotisation is list && m.situations is list && m.reprises is list
+          && m.get('exemptions', []) is list;
+      }
+
+      // Date réglée par le super admin. Tant qu'elle manque, aucun ancien membre n'est accepté.
+      function avantMiseEnService(m) {
+        let debut = get(/databases/$(database)/documents/parametres/association).data.miseEnService;
+        return m.ancien == true && dateValide(debut) && datePassee(m.dateAdhesion) && m.dateAdhesion < debut;
+      }
+
+      function adhesionDejaPayee(m) {
+        return (m.reprises.size() == 0 && m.adhesionCents == 0
+            || m.reprises.size() == 1 && m.reprises[0].keys().hasOnly(['type', 'cents', 'date']) && m.reprises[0].type == 'adhesion'
+              && m.reprises[0].cents == m.adhesionCents && m.reprises[0].date == m.dateAdhesion);
+      }
+
+      function limite() {
+        return request.time + duration.value(2, 'h') - duration.value(15, 'd');
+      }
+
+      function premierMoisPermis() {
+        return texteDuMois(limite());
+      }
+
+      function dernierMoisClos() {
+        return texteDuMois(limite() - duration.value(limite().day(), 'd'));
+      }
+
+      // Périodes sans cotisation (suspension, sortie, exemption) : la dernière seulement s'ajoute, se ferme ou s'annule.
+      function derniere(liste) {
+        return liste[liste.size() - 1];
+      }
+
+      function periodeAjoutee(avant, apres) {
+        return apres.size() == avant.size() + 1
+          && apres == avant.concat([derniere(apres)])
+          && derniere(apres).keys().hasOnly(['de', 'a'])
+          && moisValide(derniere(apres).de) && derniere(apres).de >= premierMoisPermis()
+          && (derniere(apres).a == null || moisValide(derniere(apres).a) && derniere(apres).a >= derniere(apres).de);
+      }
+
+      function periodeFermee(avant, apres) {
+        return avant.size() > 0
+          && (derniere(avant).de >= premierMoisPermis() && apres == avant.removeAll([derniere(avant)])
+            || apres.size() == avant.size()
+              && apres == avant.removeAll([derniere(avant)]).concat([{'de': derniere(avant).de, 'a': derniere(apres).a}])
+              && moisValide(derniere(apres).a) && derniere(apres).a >= dernierMoisClos() && derniere(apres).a >= derniere(avant).de
+              && (derniere(avant).a == null || derniere(avant).a >= derniere(apres).a));
+      }
+
+      function sansPeriodeOuverte(liste) {
+        return liste.size() == 0 || derniere(liste).a != null;
+      }
+
+      // Les mois sans cotisation ne changent qu'avec le statut : une exemption passe par le Directeur exécutif.
+      function statutCoherent() {
+        let avant = resource.data;
+        let apres = request.resource.data;
+        return avant.statut == apres.statut || avant.statut != 'actif' && apres.statut != 'actif'
+          ? apres.sansCotisation == avant.sansCotisation
+          : apres.statut == 'actif'
+            ? periodeFermee(avant.sansCotisation, apres.sansCotisation)
+              || apres.sansCotisation == avant.sansCotisation && sansPeriodeOuverte(avant.sansCotisation)
+            : periodeAjoutee(avant.sansCotisation, apres.sansCotisation) && derniere(apres.sansCotisation).a == null;
+      }
+
+      // Les catégories des mois passés restent. Un changement prévu se remplace ou s'annule.
+      function categoriesCoherentes(avant, apres) {
+        let n = apres.size() - 1;
+        return apres == avant
+          || n < avant.size() && n >= 0 && apres == avant[0:n + 1] && avant[n + 1].depuis >= premierMoisPermis()
+          || n <= avant.size()
+            && (n == 0 || apres[0:n] == avant[0:n] && avant[n - 1].depuis < apres[n].depuis)
+            && (n == avant.size() || avant[n].depuis >= premierMoisPermis())
+            && apres[n].keys().hasOnly(['categorieId', 'depuis'])
+            && moisValide(apres[n].depuis) && apres[n].depuis >= premierMoisPermis()
+            && exists(/databases/$(database)/documents/categories/$(apres[n].categorieId));
+      }
+
+      function exemptionCoherente() {
+        let avant = resource.data.get('exemptions', []);
+        let apres = request.resource.data.exemptions;
+        return periodeFermee(avant, apres)
+          || periodeAjoutee(avant, apres)
+            && (avant.size() == 0 || derniere(avant).a != null && derniere(avant).a < derniere(apres).de);
+      }
+
+      // L'exemption vient du Directeur exécutif, ou du super admin en son nom.
+      function exemptionPermise() {
+        return !champsModifies().hasAny(['exemptions', 'pour', 'assistance'])
+          || champsModifies().hasAny(['exemptions']) && exemptionCoherente() && agitPour(request.resource.data, ['directeur']);
+      }
+
       allow read: if voitMembres();
       allow create: if editeFiches()
         && ficheValide(request.resource.data)
@@ -385,69 +599,53 @@ service cloud.firestore {
             || champsModifies().hasOnly(['reprises', 'ancien', 'adhesionCents', 'dateAdhesion', 'premierMoisDu'])));
     }
 
-    function imageLegere(image) {
-      return image is string && image.matches('^data:image/(webp|png|jpeg);base64,.*') && image.size() < 80000;
-    }
     match /photos/{membreId} {
       allow read: if voitMembres();
       allow create, update: if editeFiches()
         && request.resource.data.keys().hasOnly(['image'])
         && imageLegere(request.resource.data.image);
     }
+  }
 
-    // --- Cotisations et reçus
+  // --- Cotisations et reçus
 
-    // La date du versement fait foi : un remplaçant peut envoyer après son dernier jour ce qu'il a encaissé avant.
-    function encaisse(v) {
-      return administre()
-        ? agitAvecNom(v, ['secretaire', 'comptable'], v.encaisseParNom)
-          && peutEncaisser(compte(v.pour), v.date)
-        : actif() && enSonNom(v) && peutEncaisser(moi(), v.date);
-    }
-    function peutEncaisser(c, date) {
-      return c.role == 'comptable' || c.role == 'secretaire' && c.remplacantJusquau != null && date <= c.remplacantJusquau;
-    }
-    function dateValide(d) {
-      return d is string && d.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
-    }
-    // Kindu est à UTC+2.
-    function datePassee(d) {
-      return dateValide(d)
-        && timestamp.date(int(d.split('-')[0]), int(d.split('-')[1]), int(d.split('-')[2])) <= request.time + duration.value(2, 'h');
-    }
-    function montantsCoherents(v) {
-      return v.montant is int && v.montant > 0 && v.cents is int && v.cents >= 0 && v.taux is number && v.taux > 0
-        && (v.devise == 'USD' && v.cents == v.montant && v.toleranceCents == 0
-          || v.devise == 'CDF' && math.abs(v.cents - v.montant * 100.0 / v.taux) <= 1
-            && v.toleranceCents >= 0 && v.toleranceCents <= 500000.0 / v.taux);
-    }
-    // Le Directeur exécutif agit ; le secrétaire général agit en déclarant son absence.
-    function dirige(d) {
-      return d.par == request.auth.uid && d.le == request.time
-        && (enSonNom(d) && (aRole(['directeur']) || aRole(['secretaire_general']) && d.absenceDirecteur == true)
-          || agitPour(d, ['directeur', 'secretaire_general']) && d.absenceDirecteur == (compte(d.pour).role == 'secretaire_general'));
+  match /databases/{database}/documents {
+    function dejaRefusee(recuId, rang) {
+      return exists(chemin('refus_annulations', recuId)) && get(chemin('refus_annulations', recuId)).data.rang == rang;
     }
 
-    // Le nom et le titre sont ceux de la personne qui valide ou signe, ou au nom de qui la carte est validée.
-    function titreDuRole(titre, role) {
-      return role == 'directeur' && titre.matches('^Direct(eur|rice) [Ee]xécuti(f|ve)( a[.]i[.])?$')
-        || role == 'secretaire_general' && titre.matches('^Secrétaire [Gg]énérale?( a[.]i[.])?$');
+    // La décision vise la demande en cours, et une autre personne que son auteur la prend.
+    function demandeEnCours(recuId, d) {
+      let demande = get(chemin('annulations', recuId)).data;
+      return demande.rang == d.rang && autreQueSonAuteur(d, demande.demandeePar, demande);
     }
-    // Une validation de carte peut venir d'une version plus ancienne de l'application, sans nom ni titre.
-    function valideUneCarte(d) {
-      return d.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'nom', 'fonction', 'pour', 'assistance'])
-        && dirige(d)
-        && (administre()
-          ? d.nom == compte(d.pour).nom && titreDuRole(d.fonction, compte(d.pour).role)
-          : !d.keys().hasAny(['nom', 'fonction']) || d.nom == moi().nom && titreDuRole(d.fonction, moi().role));
-    }
-    // La signature sort pour la personne au nom de qui la carte est validée, et pour le super admin.
-    function imprimeSignee(validation) {
-      return aRole(['superadmin']) || aRole(['directeur', 'secretaire_general']) && validation.get('pour', validation.par) == request.auth.uid;
+
+    // Reçu du carnet : numéro, puis photo de la souche par la personne qui a encaissé, ou par le super admin.
+    function encaissePar(recuId) {
+      return getAfter(chemin('versements', recuId)).data.encaissePar;
     }
 
     // Un versement s'ajoute avec sa recette, son numéro et son reçu public. Il ne se modifie ni ne se supprime.
     match /versements/{id} {
+      // La date du versement fait foi : un remplaçant peut envoyer après son dernier jour ce qu'il a encaissé avant.
+      function encaisse(v) {
+        return administre()
+          ? agitAvecNom(v, ['secretaire', 'comptable'], v.encaisseParNom)
+            && peutEncaisser(compte(v.pour), v.date)
+          : actif() && enSonNom(v) && peutEncaisser(moi(), v.date);
+      }
+
+      function peutEncaisser(c, date) {
+        return c.role == 'comptable' || c.role == 'secretaire' && c.remplacantJusquau != null && date <= c.remplacantJusquau;
+      }
+
+      function montantsCoherents(v) {
+        return v.montant is int && v.montant > 0 && v.cents is int && v.cents >= 0 && v.taux is number && v.taux > 0
+          && (v.devise == 'USD' && v.cents == v.montant && v.toleranceCents == 0
+            || v.devise == 'CDF' && math.abs(v.cents - v.montant * 100.0 / v.taux) <= 1
+              && v.toleranceCents >= 0 && v.toleranceCents <= 500000.0 / v.taux);
+      }
+
       function recetteLiee(v) {
         let e = getAfter(chemin('ecritures', id)).data;
         return e.versementId == id && e.rubrique == v.type && e.montant == v.montant && e.devise == v.devise
@@ -479,6 +677,60 @@ service cloud.firestore {
 
     // Recettes liées aux versements.
     match /ecritures/{id} {
+      function operationValable(e) {
+        return e.saisiPar == request.auth.uid
+          && e.creeLe == request.time
+          && datePassee(e.date) && e.annee == anneeDe(e.date)
+          && (compteValide(e.compte) || specialOuvert(e.compte)) && e.compte.split('_')[1] == e.devise.lower()
+          && equivalentCoherent(e);
+      }
+
+      // Paiement d'une dépense approuvée. Même identifiant : il n'y en a qu'un.
+      function paieLaDepense(id, e) {
+        let d = depense(id);
+        return e.keys().hasOnly(['type', 'rubrique', 'depenseId', 'projetId', 'date', 'annee', 'montant', 'devise', 'taux', 'cents', 'compte', 'libelle', 'saisiPar', 'creeLe'])
+          && e.type == 'depense' && e.depenseId == id
+          && e.rubrique == d.rubrique && e.libelle == d.libelle && e.montant == d.montant && e.devise == d.devise
+          && e.get('projetId', '') == d.get('projetId', '')
+          // Un compte lié à un projet ne paie que ce projet.
+          && (compteValide(e.compte) || get(chemin('comptes_speciaux', e.compte)).data.projetId in [null, e.get('projetId', '')])
+          && !d.get('bon', false) && get(chemin('decisions_depenses', id)).data.approuve == true;
+      }
+
+      function autreRecette(id, e) {
+        return e.type == 'recette'
+          && e.keys().hasOnly(['type', 'rubrique', 'avanceId', 'date', 'annee', 'montant', 'devise', 'taux', 'cents', 'compte', 'libelle', 'saisiPar', 'creeLe'])
+          && texteCourt(e.libelle, 1)
+          // Un don a son propre registre.
+          && !(e.rubrique in ['adhesion', 'cotisation', 'don'])
+          && rubriqueDe(e.rubrique, 'recette')
+          // Versée directement sur un compte spécial, elle a son justificatif.
+          && (compteValide(e.compte) || existsAfter(chemin('pieces_recettes', id)))
+          && (!('avanceId' in e) || e.rubrique == 'remboursement_avance' && exists(chemin('avances', e.avanceId)));
+      }
+
+      function paieLaListe(id, e) {
+        let p = paie(e.paieId);
+        return e.keys().hasOnly(['type', 'rubrique', 'paieId', 'date', 'annee', 'montant', 'devise', 'taux', 'cents', 'compte', 'libelle', 'saisiPar', 'creeLe'])
+          && e.type == 'depense' && e.rubrique == 'remuneration'
+          && (compteValide(e.compte) || get(chemin('comptes_speciaux', e.compte)).data.projetId == null)
+          && id == 'paie_' + e.paieId + '_' + e.devise.lower()
+          && e.montant == p.totaux[e.devise]
+          && e.libelle.matches('^Rémunérations, [a-zéû]+ [0-9]{4}$')
+          && !exists(chemin('refus_paies', e.paieId))
+          && exists(chemin('approbations_paies', e.paieId));
+      }
+
+      // Recette d'un don en argent, créée avec lui.
+      function recetteDUnDon(id, e) {
+        let d = getAfter(chemin('dons', id)).data;
+        return e.get('donId', '') == id && e.type == 'recette' && e.rubrique == 'don'
+          && e.keys().hasOnly(['type', 'rubrique', 'donId', 'date', 'annee', 'montant', 'devise', 'taux', 'cents', 'compte', 'libelle', 'saisiPar', 'creeLe'])
+          && compteValide(e.compte) && d.creeLe == request.time && d.nature == 'argent'
+          && d.montant == e.montant && d.devise == e.devise && d.taux == e.taux && d.cents == e.cents && d.date == e.date && d.compte == e.compte
+          && e.libelle == 'Don DON-' + d.numero + '/' + d.date.split('-')[0];
+      }
+
       allow read: if voitFinances()
         || actif() && resource.data.saisiPar == request.auth.uid
         || aRole(['charge_projets']) && resource.data.get('projetId', '') != '';
@@ -544,29 +796,28 @@ service cloud.firestore {
         && getAfter(chemin('approbations', recuId(resource.data.numero))).data.par == request.auth.uid;
     }
 
-    // Une demande porte un rang. Après un refus, elle peut être refaite avec le rang suivant.
-    function demandeAnnulation(recuId) {
-      return actif()
-        && request.resource.data.keys().hasOnly(['motif', 'demandeePar', 'demandeeParNom', 'le', 'rang', 'pour', 'assistance'])
-        && request.resource.data.demandeeParNom is string
-        && request.resource.data.demandeePar == request.auth.uid
-        && request.resource.data.le == request.time
-        && request.resource.data.motif is string && request.resource.data.motif.size() > 0
-        && get(chemin('versements', recuId)).data.recuId == recuId
-        && (administre()
-          ? agitAvecNom(request.resource.data, ['secretaire', 'comptable'], request.resource.data.demandeeParNom)
-            && peutDemander(request.resource.data.pour, get(chemin('versements', recuId)).data)
-          : enSonNom(request.resource.data) && peutDemander(request.auth.uid, get(chemin('versements', recuId)).data));
-    }
-    // Un remplaçant ne demande que pour ses propres encaissements, ou ceux faits en son nom.
-    function peutDemander(uid, v) {
-      return compte(uid).role == 'comptable'
-        || compte(uid).remplacantJusquau != null && v.get('pour', v.encaissePar) == uid;
-    }
-    function dejaRefusee(recuId, rang) {
-      return exists(chemin('refus_annulations', recuId)) && get(chemin('refus_annulations', recuId)).data.rang == rang;
-    }
     match /annulations/{recuId} {
+      // Une demande porte un rang. Après un refus, elle peut être refaite avec le rang suivant.
+      function demandeAnnulation(recuId) {
+        return actif()
+          && request.resource.data.keys().hasOnly(['motif', 'demandeePar', 'demandeeParNom', 'le', 'rang', 'pour', 'assistance'])
+          && request.resource.data.demandeeParNom is string
+          && request.resource.data.demandeePar == request.auth.uid
+          && request.resource.data.le == request.time
+          && request.resource.data.motif is string && request.resource.data.motif.size() > 0
+          && get(chemin('versements', recuId)).data.recuId == recuId
+          && (administre()
+            ? agitAvecNom(request.resource.data, ['secretaire', 'comptable'], request.resource.data.demandeeParNom)
+              && peutDemander(request.resource.data.pour, get(chemin('versements', recuId)).data)
+            : enSonNom(request.resource.data) && peutDemander(request.auth.uid, get(chemin('versements', recuId)).data));
+      }
+
+      // Un remplaçant ne demande que pour ses propres encaissements, ou ceux faits en son nom.
+      function peutDemander(uid, v) {
+        return compte(uid).role == 'comptable'
+          || compte(uid).remplacantJusquau != null && v.get('pour', v.encaissePar) == uid;
+      }
+
       allow read: if voitMembres();
       allow create: if demandeAnnulation(recuId) && request.resource.data.rang == 1;
       allow update: if demandeAnnulation(recuId)
@@ -574,11 +825,6 @@ service cloud.firestore {
         && dejaRefusee(recuId, resource.data.rang);
     }
 
-    // La décision vise la demande en cours, et une autre personne que son auteur la prend.
-    function demandeEnCours(recuId, d) {
-      let demande = get(chemin('annulations', recuId)).data;
-      return demande.rang == d.rang && autreQueSonAuteur(d, demande.demandeePar, demande);
-    }
     match /refus_annulations/{recuId} {
       allow read: if voitMembres();
       allow create, update: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'rang', 'pour', 'assistance'])
@@ -597,10 +843,6 @@ service cloud.firestore {
         && getAfter(chemin('recus_publics', get(chemin('versements', recuId)).data.codePublic)).data.annule == true;
     }
 
-    // Reçu du carnet : numéro, puis photo de la souche par la personne qui a encaissé, ou par le super admin.
-    function encaissePar(recuId) {
-      return getAfter(chemin('versements', recuId)).data.encaissePar;
-    }
     match /carnets/{recuId} {
       allow read: if voitMembres();
       allow create: if actif()
@@ -615,6 +857,7 @@ service cloud.firestore {
         && request.resource.data.photo == true
         && existsAfter(chemin('justificatifs', recuId));
     }
+
     match /justificatifs/{recuId} {
       allow read: if voitFinances()
         || actif() && encaissePar(recuId) == request.auth.uid;
@@ -626,6 +869,7 @@ service cloud.firestore {
         && !exists(chemin('verifications', recuId))
         && !exists(chemin('ecarts', recuId));
     }
+
     match /verifications/{recuId} {
       allow read: if voitMembres();
       allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'pour', 'assistance'])
@@ -634,6 +878,7 @@ service cloud.firestore {
         && autreQueSonAuteur(request.resource.data, encaissePar(recuId), getAfter(chemin('versements', recuId)).data)
         && !existsAfter(chemin('ecarts', recuId));
     }
+
     // Écart entre la souche et le montant saisi. La correction passe par une annulation.
     match /ecarts/{recuId} {
       allow read: if voitMembres();
@@ -644,25 +889,54 @@ service cloud.firestore {
         && autreQueSonAuteur(request.resource.data, encaissePar(recuId), getAfter(chemin('versements', recuId)).data)
         && !existsAfter(chemin('verifications', recuId));
     }
+  }
 
-    // --- Cartes de membre
+  // --- Cartes de membre
+
+  match /databases/{database}/documents {
+    // Le nom et le titre sont ceux de la personne qui valide ou signe, ou au nom de qui la carte est validée.
+    function titreDuRole(titre, role) {
+      return role == 'directeur' && titre.matches('^Direct(eur|rice) [Ee]xécuti(f|ve)( a[.]i[.])?$')
+        || role == 'secretaire_general' && titre.matches('^Secrétaire [Gg]énérale?( a[.]i[.])?$');
+    }
+
+    // Une validation de carte peut venir d'une version plus ancienne de l'application, sans nom ni titre.
+    function valideUneCarte(d) {
+      return d.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'nom', 'fonction', 'pour', 'assistance'])
+        && dirige(d)
+        && (administre()
+          ? d.nom == compte(d.pour).nom && titreDuRole(d.fonction, compte(d.pour).role)
+          : !d.keys().hasAny(['nom', 'fonction']) || d.nom == moi().nom && titreDuRole(d.fonction, moi().role));
+    }
+
+    // La signature sort pour la personne au nom de qui la carte est validée, et pour le super admin.
+    function imprimeSignee(validation) {
+      return aRole(['superadmin']) || aRole(['directeur', 'secretaire_general']) && validation.get('pour', validation.par) == request.auth.uid;
+    }
 
     function prepareCartes() {
       return aRole(['superadmin', 'secretaire', 'comptable', 'directeur', 'secretaire_general']);
     }
-    // Sans date de naissance, la personne est protégée comme un mineur.
-    function protege(m) {
-      return m.type == 'personne' && (m.dateNaissance == null || mineur(m.dateNaissance.split('-')));
-    }
-    function mineur(d) {
-      return timestamp.date(int(d[0]) + 18, int(d[1]), d[1] == '02' && d[2] == '29' ? 28 : int(d[2])) > request.time + duration.value(2, 'h');
-    }
-    function membreDeLaCarte(code) {
-      return get(chemin('membres', getAfter(chemin('cartes_membres', code)).data.membreId)).data;
+
+    function prepareService() {
+      return ['superadmin', 'secretaire', 'directeur', 'secretaire_general'];
     }
 
     // Copie publique : lisible par son code aléatoire, jamais en liste.
     match /cartes/{code} {
+      // Sans date de naissance, la personne est protégée comme un mineur.
+      function protege(m) {
+        return m.type == 'personne' && (m.dateNaissance == null || mineur(m.dateNaissance.split('-')));
+      }
+
+      function mineur(d) {
+        return timestamp.date(int(d[0]) + 18, int(d[1]), d[1] == '02' && d[2] == '29' ? 28 : int(d[2])) > request.time + duration.value(2, 'h');
+      }
+
+      function membreDeLaCarte(code) {
+        return get(chemin('membres', getAfter(chemin('cartes_membres', code)).data.membreId)).data;
+      }
+
       allow get: if true;
       allow list: if administre();
       // L'administration technique refait les copies quand elle change ce que la page publique montre.
@@ -739,687 +1013,8 @@ service cloud.firestore {
         || aRole(['secretaire_general']) && id == request.auth.uid;
     }
 
-    // --- Finances : comptes de trésorerie, rubriques, exercices et budget
-
-    // L'administrateur technique n'a aucun écran des finances ; il lit pour faire la sauvegarde.
-    function voitFinances() {
-      return aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'directeur', 'comptable', 'ca_lecture']);
-    }
-    function saisitFinances() {
-      return ecrit(['superadmin', 'comptable']);
-    }
-    function compteValide(id) {
-      return id is string && id.matches('^(caisse|banque|mobile)_(usd|cdf)$');
-    }
-    // Compte spécial : même forme, suivie d'un code.
-    function compteSpecial(id) {
-      return id is string && id.matches('^(caisse|banque|mobile)_(usd|cdf)_[A-Za-z0-9]{20}$');
-    }
-    function specialOuvert(id) {
-      return compteSpecial(id) && get(chemin('comptes_speciaux', id)).data.fermeLe == null
-        && get(chemin('decisions_comptes', id)).data.approuve == true;
-    }
-    function anneeDe(date) {
-      return int(date.split('-')[0]);
-    }
-    function anneeClose(annee) {
-      return exists(chemin('exercices', string(annee)));
-    }
-
-    // Le solde d'ouverture ne change plus une fois son année close.
-    match /comptes/{id} {
-      function ouvertureModifiable() {
-        let c = request.resource.data;
-        return c.ouvertLe == null && c.ouverture == 0 || datePassee(c.ouvertLe) && !anneeClose(anneeDe(c.ouvertLe));
-      }
-      allow read: if voitFinances();
-      allow create, update: if saisitFinances()
-        && compteValide(id)
-        && request.resource.data.keys().hasOnly(['actif', 'ouverture', 'ouvertLe', 'taux'])
-        && request.resource.data.actif is bool
-        && request.resource.data.ouverture is int && request.resource.data.ouverture >= 0
-        && (request.resource.data.taux == null || request.resource.data.taux is number && request.resource.data.taux > 0)
-        && (resource != null && !champsModifies().hasAny(['ouverture', 'ouvertLe', 'taux'])
-          || ouvertureModifiable() && (resource == null || resource.data.ouvertLe == null || !anneeClose(anneeDe(resource.data.ouvertLe))));
-    }
-
-    match /rubriques/{id} {
-      allow read: if voitFinances();
-      allow create, update: if saisitFinances()
-        && id.matches('^[a-z0-9_]{1,40}$')
-        && request.resource.data.keys().hasOnly(['nom', 'sens', 'active'])
-        && request.resource.data.nom is string && request.resource.data.nom.size() > 0 && request.resource.data.nom.size() < 100
-        && request.resource.data.sens in ['recette', 'depense']
-        && request.resource.data.active is bool
-        && (resource == null || resource.data.sens == request.resource.data.sens);
-    }
-
-    // Une année close le reste. Ce qui arrive ensuite compte dans l'année ouverte : rien n'est refusé pour cela.
-    match /exercices/{annee} {
-      function soldesEntiers(s) {
-        // Les comptes spéciaux suivent les six : les règles ne peuvent pas relire chacun d'eux.
-        return s.keys().hasAll(['caisse_usd', 'caisse_cdf', 'banque_usd', 'banque_cdf', 'mobile_usd', 'mobile_cdf']) && s.keys().size() <= 200
-          && s.caisse_usd is int && s.caisse_cdf is int && s.banque_usd is int && s.banque_cdf is int && s.mobile_usd is int && s.mobile_cdf is int;
-      }
-      allow read: if voitFinances();
-      allow create: if saisitFinances()
-        && request.resource.data.keys().hasOnly(['annee', 'soldes', 'taux', 'par', 'parNom', 'le'])
-        && request.resource.data.annee is int && annee == string(request.resource.data.annee)
-        && request.resource.data.annee < (request.time + duration.value(2, 'h')).year()
-        && soldesEntiers(request.resource.data.soldes)
-        && request.resource.data.taux is number && request.resource.data.taux > 0
-        && request.resource.data.par == request.auth.uid
-        && request.resource.data.le == request.time;
-    }
-
-    // États annuels : le Trésorier général les vérifie après la clôture ; le comptable note ensuite qu'ils sont signés.
-    match /etats_annuels/{id} {
-      allow read: if voitFinances();
-      allow create: if agitAvecNom(request.resource.data, [request.resource.data.etape == 'verifies' ? 'tresorier' : 'comptable'], request.resource.data.parNom)
-        && request.resource.data.keys().hasOnly(['annee', 'etape', 'par', 'parNom', 'le', 'pour', 'assistance'])
-        && request.resource.data.par == request.auth.uid
-        && request.resource.data.le == request.time
-        && request.resource.data.etape in ['verifies', 'signes']
-        && request.resource.data.annee is int
-        && id == string(request.resource.data.annee) + '_' + request.resource.data.etape
-        && anneeClose(request.resource.data.annee)
-        && (request.resource.data.etape == 'verifies' || exists(chemin('etats_annuels', string(request.resource.data.annee) + '_verifies')));
-    }
-    // Rapprochement d'un compte : argent compté en caisse, ou solde relevé à la banque ou chez l'opérateur. Un écart s'explique.
-    match /comptages/{id} {
-      allow read: if voitFinances();
-      allow create: if saisitFinances()
-        && request.resource.data.keys().hasOnly(['compte', 'date', 'montant', 'explication', 'nonPointees', 'par', 'parNom', 'le'])
-        && texteCourt(request.resource.data.get('explication', ''), 0)
-        // Écritures absentes du relevé de la banque ou de l'opérateur.
-        && request.resource.data.get('nonPointees', []) is list && request.resource.data.get('nonPointees', []).size() <= 500
-        && existsAfter(chemin('copies_comptages', id))
-        && (compteValide(request.resource.data.compte)
-          || compteSpecial(request.resource.data.compte) && get(chemin('decisions_comptes', request.resource.data.compte)).data.approuve == true)
-        && datePassee(request.resource.data.date)
-        && request.resource.data.montant is int && request.resource.data.montant >= 0
-        && request.resource.data.par == request.auth.uid
-        && request.resource.data.le == request.time;
-    }
-
-    // Comptage signé, ou relevé.
-    match /copies_comptages/{id} {
-      allow read: if voitFinances();
-      allow create: if saisitFinances() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image)
-        && existsAfter(chemin('comptages', id)) && !exists(chemin('comptages', id));
-    }
-
-    // --- Autorités : seuil du Directeur exécutif, délégation du Président
-
-    // En cents de dollar. Une somme en francs se compare par son équivalent, au taux saisi avec la demande.
-    function auDessus(cents) {
-      return cents > (exists(chemin('parametres', 'seuils')) ? get(chemin('parametres', 'seuils')).data.usd : 30000);
-    }
-    // La personne qui décide, ou au nom de qui le super administrateur agit.
-    function acteur(d) {
-      return d.get('pour', d.par);
-    }
-    function jourDe(t) {
-      return texteDuMois(t) + (t.day() < 10 ? '-0' : '-') + string(t.day());
-    }
-    function delegationEnCours(d, prerogative, cents) {
-      let g = get(chemin('delegations', d.delegation)).data;
-      let jour = jourDe(request.time + duration.value(2, 'h'));
-      return g.pour == acteur(d) && prerogative in g.prerogatives && g.retireeLe == null
-        && g.de <= jour && jour <= g.a
-        && (g.plafondCents == null || cents <= g.plafondCents);
-    }
-    // « qualite » dit à quel titre la personne agit.
-    function signeEn(d, qualites) {
-      return d.par == request.auth.uid && d.le == request.time
-        && d.qualite in qualites
-        && agitAvecNom(d, [{'directeur': 'directeur', 'absence': 'secretaire_general', 'president': 'president', 'delegation': 'secretaire_general'}[d.qualite]], d.parNom)
-        && (d.qualite == 'delegation') == ('delegation' in d);
-    }
-    function parDirection(d) {
-      return signeEn(d, ['directeur', 'absence']);
-    }
-    function parPresidence(d, prerogative, cents) {
-      return signeEn(d, ['president', 'delegation'])
-        && (d.qualite == 'president' || delegationEnCours(d, prerogative, cents));
-    }
-    function motifAuRefus(d, oui) {
-      return texteCourt(d.motif, oui ? 0 : 1);
-    }
-    // Avis du Directeur exécutif, qui transmet au Président.
-    function avisValable(d, saisie, auteur) {
-      return d.keys().hasOnly(['favorable', 'motif', 'qualite', 'par', 'parNom', 'le', 'pour', 'assistance'])
-        && d.favorable is bool && motifAuRefus(d, d.favorable)
-        && parDirection(d)
-        && autreQueSonAuteur(d, auteur, saisie);
-    }
-    // Dans le seuil, le Directeur exécutif décide. Au-dessus, ou s'il a donné un avis, le Président décide après cet avis.
-    function decisionValable(d, saisie, auteur, haut, avis, cents) {
-      return d.keys().hasOnly(['approuve', 'motif', 'qualite', 'delegation', 'par', 'parNom', 'le', 'pour', 'assistance'])
-        && d.approuve is bool && motifAuRefus(d, d.approuve)
-        && autreQueSonAuteur(d, auteur, saisie)
-        && (haut || exists(avis)
-          ? parPresidence(d, 'depenses', cents) && acteur(get(avis).data) != acteur(d)
-          : parDirection(d));
-    }
-
-    // Le Président délègue au secrétaire général, entre deux dates. Il retire la délégation quand il veut.
-    match /delegations/{id} {
-      allow read: if actif();
-      allow create: if request.resource.data.keys().hasOnly(['pour', 'pourNom', 'prerogatives', 'plafondCents', 'de', 'a', 'motif', 'par', 'parNom', 'president', 'assistance', 'le', 'retireeLe'])
-        // « pour » est ici la personne qui reçoit la délégation ; « president », celle qui la donne.
-        && agitEnPresident(request.resource.data)
-        && compte(request.resource.data.pour).role == 'secretaire_general' && compte(request.resource.data.pour).actif == true
-        && request.resource.data.pourNom == compte(request.resource.data.pour).nom
-        && request.resource.data.prerogatives is list && request.resource.data.prerogatives.size() > 0
-        && request.resource.data.prerogatives.removeAll(['depenses', 'budgets', 'decisions']).size() == 0
-        && (request.resource.data.plafondCents == null || request.resource.data.plafondCents is int && request.resource.data.plafondCents > 0)
-        && dateValide(request.resource.data.de) && dateValide(request.resource.data.a) && request.resource.data.de <= request.resource.data.a
-        && texteCourt(request.resource.data.motif, 1)
-        && request.resource.data.retireeLe == null;
-      allow update: if champsModifies().hasOnly(['retireeLe']) && resource.data.retireeLe == null
-        && request.resource.data.retireeLe == request.time
-        && ecrit(['superadmin', 'president']);
-      function agitEnPresident(d) {
-        return d.par == request.auth.uid && d.le == request.time
-          && (administre()
-            ? trace() && assistance(d).par == request.auth.uid && assistance(d).le == request.time && assistance(d).pour == d.president
-              && compte(d.president).role == 'president' && compte(d.president).actif == true && compte(d.president).nom == d.parNom
-            : aRole(['president']) && d.president == request.auth.uid && !('assistance' in d));
-      }
-    }
-    // --- Budget annuel, en cents de dollar. Une nouvelle version porte le rang suivant et reprend le circuit au début.
-
-    match /budgets/{annee} {
-      allow read: if voitFinances();
-      allow create, update: if saisitFinances()
-        && request.resource.data.keys().hasOnly(['annee', 'lignes', 'rang', 'par', 'parNom', 'le'])
-        && request.resource.data.annee is int && annee == string(request.resource.data.annee)
-        && request.resource.data.annee >= 2020 && request.resource.data.annee <= request.time.year() + 2
-        && request.resource.data.lignes is map && request.resource.data.lignes.size() <= 100
-        && request.resource.data.rang == (resource == null ? 1 : resource.data.get('rang', 0) + 1)
-        && request.resource.data.par == request.auth.uid
-        && request.resource.data.le == request.time
-        && !anneeClose(request.resource.data.annee);
-    }
-    function budgetVise(id) {
-      return get(chemin('budgets', id.split('_')[0])).data;
-    }
-    function versionEnCours(id) {
-      return id == string(budgetVise(id).annee) + '_' + string(budgetVise(id).rang);
-    }
-    match /transmissions_budgets/{id} {
-      allow read: if voitFinances();
-      allow create: if request.resource.data.keys().hasOnly(['qualite', 'par', 'parNom', 'le', 'pour', 'assistance'])
-        && parDirection(request.resource.data) && versionEnCours(id);
-    }
-    match /avis_budgets/{id} {
-      allow read: if voitFinances();
-      allow create: if request.resource.data.keys().hasOnly(['avis', 'observations', 'par', 'parNom', 'le', 'pour', 'assistance'])
-        && agitAvecNom(request.resource.data, ['tresorier'], request.resource.data.parNom)
-        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
-        && request.resource.data.avis in ['favorable', 'reserves', 'defavorable']
-        && texteCourt(request.resource.data.observations, request.resource.data.avis == 'favorable' ? 0 : 1)
-        && versionEnCours(id) && exists(chemin('transmissions_budgets', id));
-    }
-    // La décision garde la copie des lignes approuvées : une version suivante ne les change pas.
-    match /decisions_budgets/{id} {
-      allow read: if voitFinances();
-      allow create: if request.resource.data.keys().hasOnly(['approuve', 'motif', 'annee', 'lignes', 'qualite', 'delegation', 'par', 'parNom', 'le', 'pour', 'assistance'])
-        && request.resource.data.approuve is bool && motifAuRefus(request.resource.data, request.resource.data.approuve)
-        && parPresidence(request.resource.data, 'budgets', 0)
-        && versionEnCours(id) && exists(chemin('avis_budgets', id))
-        && acteur(get(chemin('transmissions_budgets', id)).data) != acteur(request.resource.data)
-        && request.resource.data.annee == budgetVise(id).annee && request.resource.data.lignes == budgetVise(id).lignes;
-    }
-
-    // --- Contrôle du Trésorier général : il marque « vérifié » ou note une observation, sans bloquer le paiement. Une marque en remplace une autre, aucune ne s'efface.
-
-    match /controles/{id} {
-      allow read: if voitFinances() || aRole(['charge_projets', 'chargee_genre']) && resource.data.cible == 'rapports';
-      allow create: if request.resource.data.keys().hasOnly(['cible', 'objet', 'verifie', 'observation', 'par', 'parNom', 'le', 'pour', 'assistance'])
-        && agitAvecNom(request.resource.data, ['tresorier'], request.resource.data.parNom)
-        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
-        && request.resource.data.cible in ['depenses', 'ecritures', 'mouvements', 'comptages', 'paies', 'budgets', 'exercices', 'demandes_financement', 'rapports']
-        && exists(chemin(request.resource.data.cible, request.resource.data.objet))
-        && request.resource.data.verifie is bool
-        && request.resource.data.observation is string && request.resource.data.observation.size() <= 1000
-        && (request.resource.data.verifie || request.resource.data.observation.size() > 0);
-    }
-    // --- Dépenses
-
-
-    function equivalentCoherent(v) {
-      return v.montant is int && v.montant > 0 && v.cents is int && v.cents >= 0 && v.taux is number && v.taux > 0
-        && (v.devise == 'USD' && v.cents == v.montant || v.devise == 'CDF' && math.abs(v.cents - v.montant * 100.0 / v.taux) <= 1);
-    }
-    // Le taux accompagne toute somme en francs ; sans francs, il est vide.
-    function totalCoherent(usd, cdf, v) {
-      return v.cents is int && (cdf == 0 ? v.taux == null && v.cents == usd
-        : v.taux is number && v.taux > 0 && math.abs(v.cents - usd - cdf * 100.0 / v.taux) <= 1);
-    }
-    function texteCourt(t, mini) {
-      return t is string && t.size() >= mini && t.size() <= 300;
-    }
-    function rubriqueDe(id, sens) {
-      return get(chemin('rubriques', id)).data.sens == sens;
-    }
-
-    // Une demande de dépense s'ajoute avec son numéro et son justificatif. L'avis, la décision, le paiement et l'annulation sont des documents à part.
-    match /depenses/{id} {
-      allow read: if voitFinances()
-        || aRole(['charge_projets']) && resource.data.get('projetId', '') != ''
-        || aRole(['chargee_genre']) && resource.data.get('aide', false) == true;
-      allow create: if saisitFinances()
-        && request.resource.data.keys().hasOnly(['numero', 'rubrique', 'libelle', 'beneficiaire', 'date', 'montant', 'devise', 'taux', 'cents',
-          'projetId', 'aide', 'saisiPar', 'saisiParNom', 'creeLe', 'pour', 'assistance'])
-        && agitAvecNom(request.resource.data, ['comptable'], request.resource.data.saisiParNom)
-        && request.resource.data.saisiPar == request.auth.uid
-        && request.resource.data.creeLe == request.time
-        && texteCourt(request.resource.data.libelle, 1)
-        && texteCourt(request.resource.data.beneficiaire, 0)
-        && datePassee(request.resource.data.date)
-        && equivalentCoherent(request.resource.data)
-        && request.resource.data.rubrique != 'remuneration'
-        && (request.resource.data.rubrique == 'avance' ? avanceLiee(id, request.resource.data) : existsAfter(chemin('pieces', id + '_facture')))
-        && rubriqueDe(request.resource.data.rubrique, 'depense')
-        && (request.resource.data.get('projetId', '') == '' || exists(chemin('projets', request.resource.data.projetId)))
-        // Une aide et sa dépense portent le même identifiant.
-        && request.resource.data.get('aide', false) == exists(chemin('aides', id))
-        && (!request.resource.data.get('aide', false) || aideAPayer(get(chemin('aides', id)).data, request.resource.data))
-        && numeroNouveau('depense', request.resource.data.numero, id);
-    }
-    function aideAPayer(a, d) {
-      return a.enDon == false && a.montant == d.montant && a.devise == d.devise && a.remiseLe == null;
-    }
-
-    function depense(id) {
-      return get(chemin('depenses', id)).data;
-    }
-    // Nul ne décide de l'avance qui lui est destinée.
-    function pasPourLui(d, id) {
-      return depense(id).rubrique != 'avance'
-        || !estLAgent(acteur(d), get(chemin('avances', id)).data.agentId) && !estLAgent(request.auth.uid, get(chemin('avances', id)).data.agentId);
-    }
-    match /avis_depenses/{id} {
-      allow read: if voitFinances();
-      allow create: if avisValable(request.resource.data, depense(id), depense(id).saisiPar)
-        && !exists(chemin('decisions_depenses', id));
-    }
-    match /decisions_depenses/{id} {
-      allow read: if voitFinances() || aRole(['chargee_genre', 'charge_projets']);
-      allow create: if decisionValable(request.resource.data, depense(id), depense(id).saisiPar,
-          auDessus(depense(id).cents), chemin('avis_depenses', id), depense(id).cents)
-        && pasPourLui(request.resource.data, id);
-    }
-
-    // Une pièce se reprend tant que rien n'est décidé. Ensuite, seule une pièce manquante s'ajoute.
-    match /pieces/{id} {
-      allow read: if voitFinances();
-      allow create, update: if saisitFinances()
-        && request.resource.data.keys().hasOnly(['depenseId', 'nature', 'image', 'par', 'le'])
-        && request.resource.data.nature == 'facture'
-        && id == request.resource.data.depenseId + '_' + request.resource.data.nature
-        && imageLegere(request.resource.data.image)
-        && request.resource.data.par == request.auth.uid
-        && request.resource.data.le == request.time
-        && existsAfter(chemin('depenses', request.resource.data.depenseId))
-        && (resource == null || resource.data.par == request.auth.uid && !exists(chemin('decisions_depenses', request.resource.data.depenseId)));
-    }
-    function operationValable(e) {
-      return e.saisiPar == request.auth.uid
-        && e.creeLe == request.time
-        && datePassee(e.date) && e.annee == anneeDe(e.date)
-        && (compteValide(e.compte) || specialOuvert(e.compte)) && e.compte.split('_')[1] == e.devise.lower()
-        && equivalentCoherent(e);
-    }
-    // Paiement d'une dépense approuvée. Même identifiant : il n'y en a qu'un.
-    function paieLaDepense(id, e) {
-      let d = depense(id);
-      return e.keys().hasOnly(['type', 'rubrique', 'depenseId', 'projetId', 'date', 'annee', 'montant', 'devise', 'taux', 'cents', 'compte', 'libelle', 'saisiPar', 'creeLe'])
-        && e.type == 'depense' && e.depenseId == id
-        && e.rubrique == d.rubrique && e.libelle == d.libelle && e.montant == d.montant && e.devise == d.devise
-        && e.get('projetId', '') == d.get('projetId', '')
-        // Un compte lié à un projet ne paie que ce projet.
-        && (compteValide(e.compte) || get(chemin('comptes_speciaux', e.compte)).data.projetId in [null, e.get('projetId', '')])
-        && !d.get('bon', false) && get(chemin('decisions_depenses', id)).data.approuve == true;
-    }
-    // --- Autres recettes, mouvements entre comptes et annulations
-
-    function autreRecette(id, e) {
-      return e.type == 'recette'
-        && e.keys().hasOnly(['type', 'rubrique', 'avanceId', 'date', 'annee', 'montant', 'devise', 'taux', 'cents', 'compte', 'libelle', 'saisiPar', 'creeLe'])
-        && texteCourt(e.libelle, 1)
-        // Un don a son propre registre.
-        && !(e.rubrique in ['adhesion', 'cotisation', 'don'])
-        && rubriqueDe(e.rubrique, 'recette')
-        // Versée directement sur un compte spécial, elle a son justificatif.
-        && (compteValide(e.compte) || existsAfter(chemin('pieces_recettes', id)))
-        && (!('avanceId' in e) || e.rubrique == 'remboursement_avance' && exists(chemin('avances', e.avanceId)));
-    }
-    function annuleeEnFinances(id) {
-      return exists(chemin('decisions_finances', id)) && get(chemin('decisions_finances', id)).data.approuve == true;
-    }
-
-    match /mouvements/{id} {
-      function sommesCoherentes(m) {
-        let de = m.de.split('_')[1];
-        let vers = m.vers.split('_')[1];
-        return de == vers
-          ? m.type == 'virement' && m.montantDe == m.montantVers
-          : m.type == 'change' && (de == 'usd'
-            ? math.abs(m.montantDe - m.montantVers * 100.0 / m.taux) <= 1
-            : math.abs(m.montantVers - m.montantDe * 100.0 / m.taux) <= 1);
-      }
-      // Le chargé des projets ne voit que le reversement du compte d'un projet.
-      allow read: if voitFinances() || aRole(['charge_projets']) && resource.data.get('projetId', '') != '';
-      allow create: if saisitFinances()
-        && request.resource.data.keys().hasOnly(['type', 'de', 'vers', 'montantDe', 'montantVers', 'taux', 'date', 'annee', 'libelle', 'saisiPar', 'creeLe'])
-        && request.resource.data.saisiPar == request.auth.uid
-        && request.resource.data.creeLe == request.time
-        && datePassee(request.resource.data.date) && request.resource.data.annee == anneeDe(request.resource.data.date)
-        && compteValide(request.resource.data.de) && compteValide(request.resource.data.vers)
-        && request.resource.data.de != request.resource.data.vers
-        && request.resource.data.montantDe is int && request.resource.data.montantDe > 0
-        && request.resource.data.montantVers is int && request.resource.data.montantVers > 0
-        && request.resource.data.taux is number && request.resource.data.taux > 0
-        && texteCourt(request.resource.data.libelle, 0)
-        && sommesCoherentes(request.resource.data);
-      // Vers ou depuis un compte spécial : l'argent part avec l'approbation du virement, le jour même.
-      allow create: if virementExecute(id, request.resource.data);
-      function virementExecute(id, m) {
-        let v = get(chemin('virements', id)).data;
-        let d = getAfter(chemin('decisions_virements', id)).data;
-        return d.approuve == true && d.par == request.auth.uid && d.le == request.time
-          && m.keys().hasOnly(['type', 'de', 'vers', 'montantDe', 'montantVers', 'taux', 'date', 'annee', 'libelle', 'projetId', 'saisiPar', 'creeLe'])
-          && m.get('projetId', null) == v.get('projetId', null)
-          && m.type == 'virement' && m.de == v.de && m.vers == v.vers && m.montantDe == v.montant && m.montantVers == v.montant && m.taux == v.taux
-          && m.libelle == ('motif' in v ? 'Reversement : ' + v.motif : 'Alimentation du compte spécial') && m.saisiPar == v.par && m.creeLe == request.time
-          && datePassee(m.date) && m.annee == anneeDe(m.date);
-      }
-    }
-
-    // --- Comptes spéciaux. Le comptable demande l'ouverture ; aucune écriture avant l'approbation du Directeur exécutif.
-
-    function compteDemande(id) {
-      return get(chemin('comptes_speciaux', id)).data;
-    }
-    match /comptes_speciaux/{id} {
-      // Le nom simplifié réserve le nom : deux comptes ne le partagent pas, même saisis sur deux appareils.
-      function nomReserve(c) {
-        return texteCourt(c.nom, 1) && c.nom == c.nom.trim() && c.nom.size() <= 80
-          && c.cle == c.nom.lower().replace('[^a-z0-9]+', '-')
-          && !(c.cle in ['caisse-dollars', 'caisse-francs', 'banque-dollars', 'banque-francs', 'monnaie-mobile-dollars', 'monnaie-mobile-francs'])
-          && getAfter(chemin('noms_comptes', c.cle)).data.compte == id;
-      }
-      allow read: if voitFinances();
-      allow create: if saisitFinances() && compteSpecial(id)
-        && request.resource.data.keys().hasOnly(['nom', 'cle', 'projetId', 'fermeLe', 'par', 'parNom', 'le', 'pour', 'assistance'])
-        && agitAvecNom(request.resource.data, ['comptable'], request.resource.data.parNom)
-        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
-        && request.resource.data.fermeLe == null
-        && (request.resource.data.projetId == null || exists(chemin('projets', request.resource.data.projetId)))
-        && nomReserve(request.resource.data);
-      // Il se renomme à tout moment. Ouvert, il se ferme une fois ; l'application vérifie que son solde est à zéro.
-      allow update: if saisitFinances()
-        && (champsModifies().hasOnly(['nom', 'cle']) && nomReserve(request.resource.data)
-          || champsModifies().hasOnly(['fermeLe']) && specialOuvert(id) && request.resource.data.fermeLe == request.time);
-    }
-    match /noms_comptes/{cle} {
-      allow read: if voitFinances();
-      // Un nom redevient libre quand son compte est renommé, rejeté ou supprimé.
-      allow create, update: if saisitFinances()
-        && request.resource.data.keys().hasOnly(['compte'])
-        && getAfter(chemin('comptes_speciaux', request.resource.data.compte)).data.cle == cle
-        && (resource == null || resource.data.compte == request.resource.data.compte
-          || !exists(chemin('comptes_speciaux', resource.data.compte))
-          || compteDemande(resource.data.compte).cle != cle
-          || get(chemin('decisions_comptes', resource.data.compte)).data.approuve == false);
-    }
-    match /decisions_comptes/{id} {
-      allow read: if voitFinances();
-      allow create: if decisionValable(request.resource.data, compteDemande(id), compteDemande(id).par, false, chemin('avis_comptes', id), 0);
-    }
-    // Virement entre un compte général et un compte spécial de même devise : alimentation, ou reversement du reste.
-    match /virements/{id} {
-      // Un reversement porte son motif. Depuis le compte d'un projet, l'accord du bailleur est joint ou mentionné.
-      function reverse(v) {
-        return compteValide(v.vers) && specialOuvert(v.de)
-          && texteCourt(v.motif, 1) && texteCourt(v.accord, 0)
-          && v.projetId == compteDemande(v.de).projetId
-          && v.piece == existsAfter(chemin('pieces_virements', id))
-          && (v.projetId == null || v.piece || texteCourt(v.accord, 1));
-      }
-      allow read: if voitFinances();
-      allow create: if saisitFinances()
-        && request.resource.data.keys().hasOnly(['de', 'vers', 'montant', 'taux', 'motif', 'accord', 'piece', 'projetId', 'par', 'parNom', 'le', 'pour', 'assistance'])
-        && agitAvecNom(request.resource.data, ['comptable'], request.resource.data.parNom)
-        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
-        && (compteValide(request.resource.data.de)
-          ? specialOuvert(request.resource.data.vers) && !request.resource.data.keys().hasAny(['motif', 'accord', 'piece', 'projetId'])
-          : reverse(request.resource.data))
-        && request.resource.data.de.split('_')[1] == request.resource.data.vers.split('_')[1]
-        && request.resource.data.montant is int && request.resource.data.montant > 0
-        && request.resource.data.taux is number && request.resource.data.taux > 0;
-    }
-    match /decisions_virements/{id} {
-      function demande() {
-        return get(chemin('virements', id)).data;
-      }
-      allow read: if voitFinances();
-      allow create: if decisionValable(request.resource.data, demande(), demande().par, false, chemin('avis_virements', id), 0)
-        && (request.resource.data.approuve == false
-          || specialOuvert(compteValide(demande().de) ? demande().vers : demande().de) && getAfter(chemin('mouvements', id)).data.creeLe == request.time);
-    }
-    // Justificatif d'un reversement, ou accord du bailleur.
-    match /pieces_virements/{id} {
-      allow read: if voitFinances();
-      allow create: if saisitFinances() && request.resource.data.keys().hasOnly(['image', 'par', 'le'])
-        && imageLegere(request.resource.data.image)
-        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
-        && getAfter(chemin('virements', id)).data.par == request.auth.uid && getAfter(chemin('virements', id)).data.le == request.time
-        && getAfter(chemin('virements', id)).data.piece == true;
-    }
-    // Justificatif d'une recette versée directement sur un compte spécial.
-    match /pieces_recettes/{id} {
-      allow read: if voitFinances();
-      allow create: if saisitFinances() && request.resource.data.keys().hasOnly(['image', 'par', 'le'])
-        && imageLegere(request.resource.data.image)
-        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
-        && getAfter(chemin('ecritures', id)).data.saisiPar == request.auth.uid && getAfter(chemin('ecritures', id)).data.creeLe == request.time;
-    }
-
-    // Même principe que pour un reçu : une demande porte un rang et se refait après un refus.
-    match /demandes_finances/{id} {
-      function cibleAnnulable() {
-        let cible = request.resource.data.cible;
-        return cible == 'mouvements' && exists(chemin('mouvements', id))
-          || cible == 'depenses' && exists(chemin('depenses', id))
-          || cible == 'dons' && exists(chemin('dons', id))
-          // Une cotisation s'annule par son reçu, un paiement par sa dépense, la recette d'un don par ce don.
-          || cible == 'ecritures' && !get(chemin('ecritures', id)).data.keys().hasAny(['versementId', 'depenseId', 'donId']);
-      }
-      allow read: if voitFinances();
-      allow create, update: if saisitFinances()
-        && request.resource.data.keys().hasOnly(['cible', 'motif', 'demandeePar', 'demandeeParNom', 'le', 'rang', 'pour', 'assistance'])
-        && agitAvecNom(request.resource.data, ['comptable'], request.resource.data.demandeeParNom)
-        && texteCourt(request.resource.data.motif, 1)
-        && request.resource.data.demandeePar == request.auth.uid
-        && request.resource.data.le == request.time
-        && cibleAnnulable()
-        && (resource == null
-          ? request.resource.data.rang == 1
-          : request.resource.data.rang == resource.data.rang + 1
-            && request.resource.data.cible == resource.data.cible
-            && get(chemin('decisions_finances', id)).data.rang == resource.data.rang
-            && get(chemin('decisions_finances', id)).data.approuve == false);
-    }
-    match /decisions_finances/{id} {
-      // Le secrétaire administratif y voit quels biens viennent d'une dépense ou d'un don annulé. La décision ne dit rien de l'opération.
-      allow read: if voitFinances() || aRole(['charge_projets', 'secretaire']);
-      allow create, update: if request.resource.data.keys().hasOnly(['approuve', 'rang', 'par', 'le', 'absenceDirecteur', 'pour', 'assistance'])
-        && dirige(request.resource.data)
-        && request.resource.data.approuve is bool
-        && get(chemin('demandes_finances', id)).data.rang == request.resource.data.rang
-        // Le reçu public d'un don annulé le dit dès la même opération.
-        && (request.resource.data.approuve == false || get(chemin('demandes_finances', id)).data.cible != 'dons'
-          || getAfter(chemin('recus_publics', get(chemin('dons', id)).data.codePublic)).data.annule == true)
-        && autreQueSonAuteur(request.resource.data, get(chemin('demandes_finances', id)).data.demandeePar, get(chemin('demandes_finances', id)).data)
-        && (resource == null || resource.data.approuve == false && resource.data.rang < request.resource.data.rang);
-    }
-
-    // --- Agents. Le secrétaire administratif tient les fiches, sans les rémunérations. Le conseil ne voit que le total, dans les écritures.
-
-    function voitAgents() {
-      return aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'directeur', 'comptable', 'secretaire']);
-    }
-    function voitPaie() {
-      return aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'directeur', 'comptable']);
-    }
-    function gereAgents() {
-      return ecrit(['superadmin', 'secretaire']);
-    }
-    function gerePaie() {
-      return ecrit(['superadmin', 'comptable']);
-    }
-    match /agents/{id} {
-      function ficheAgentValide(a) {
-        return a.keys().hasOnly(['matricule', 'nom', 'postnom', 'prenom', 'sexe', 'lieuNaissance', 'dateNaissance', 'adresse', 'telephone', 'email',
-            'fonction', 'service', 'statut', 'debut', 'fin', 'membreId', 'creePar'])
-          && texteCourt(a.nom, 1) && texteCourt(a.prenom, 1) && texteCourt(a.fonction, 1)
-          && a.statut in ['salarie', 'benevole_indemnise', 'stagiaire', 'benevole']
-          && dateValide(a.debut) && (a.fin == null || dateValide(a.fin) && a.fin >= a.debut)
-          && (a.dateNaissance == null || dateValide(a.dateNaissance));
-      }
-      allow read: if voitAgents();
-      allow create: if gereAgents()
-        && ficheAgentValide(request.resource.data)
-        && request.resource.data.creePar == request.auth.uid
-        && numeroNouveau('agent', request.resource.data.matricule, id);
-      allow update: if gereAgents()
-        && ficheAgentValide(request.resource.data)
-        && !champsModifies().hasAny(['matricule', 'creePar']);
-    }
-    match /remunerations/{agentId} {
-      allow read: if voitPaie();
-      allow create, update: if gerePaie()
-        && request.resource.data.keys().hasOnly(['conditions'])
-        && request.resource.data.conditions is list && request.resource.data.conditions.size() > 0
-        && existsAfter(chemin('agents', agentId));
-    }
-    match /photos_agents/{agentId} {
-      allow read: if voitAgents();
-      allow create, update: if gereAgents() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image);
-    }
-    match /contrats/{agentId} {
-      allow read: if voitAgents();
-      allow create, update: if gereAgents() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image);
-    }
-    match /conges/{id} {
-      allow read: if voitAgents();
-      allow create: if gereAgents()
-        && request.resource.data.keys().hasOnly(['agentId', 'de', 'a', 'motif', 'par', 'le'])
-        && dateValide(request.resource.data.de) && dateValide(request.resource.data.a) && request.resource.data.de <= request.resource.data.a
-        && texteCourt(request.resource.data.motif, 1)
-        && request.resource.data.par == request.auth.uid
-        && request.resource.data.le == request.time
-        && exists(chemin('agents', request.resource.data.agentId));
-      allow delete: if gereAgents();
-    }
-    // Quel agent se sert de quel compte : nul n'approuve seul son propre paiement.
-    match /agents_comptes/{uid} {
-      allow read: if voitPaie();
-      allow create, update: if regle()
-        && request.resource.data.keys().hasOnly(['agentId'])
-        && exists(chemin('agents', request.resource.data.agentId));
-      allow delete: if regle();
-    }
-
-    // --- Avances et listes de paie
-
-    function estLAgent(uid, agentId) {
-      return exists(chemin('agents_comptes', uid)) && get(chemin('agents_comptes', uid)).data.agentId == agentId;
-    }
-
-    function avanceLiee(id, d) {
-      let a = getAfter(chemin('avances', id)).data;
-      return !exists(chemin('avances', id)) && a.montant == d.montant && a.devise == d.devise && a.date == d.date
-        // Le conseil lit la dépense : elle ne nomme personne.
-        && d.libelle == 'Avance au personnel' && d.beneficiaire == '';
-    }
-    match /avances/{id} {
-      allow read: if voitPaie();
-      allow create: if gerePaie()
-        && request.resource.data.keys().hasOnly(['agentId', 'montant', 'devise', 'date', 'motif', 'mensualite', 'creePar', 'creeLe'])
-        && exists(chemin('agents', request.resource.data.agentId))
-        && texteCourt(request.resource.data.motif, 0)
-        && request.resource.data.mensualite is int && request.resource.data.mensualite > 0 && request.resource.data.mensualite <= request.resource.data.montant
-        && request.resource.data.creePar == request.auth.uid
-        && request.resource.data.creeLe == request.time
-        && !exists(chemin('depenses', id))
-        && getAfter(chemin('depenses', id)).data.rubrique == 'avance';
-    }
-
-    // Les règles ne savent pas additionner les lignes : l'application recontrôle les totaux chez la personne qui approuve.
-    match /paies/{id} {
-      allow read: if voitPaie();
-      allow create: if gerePaie()
-        && request.resource.data.keys().hasOnly(['mois', 'rang', 'lignes', 'totaux', 'taux', 'cents', 'prepareePar', 'prepareeParNom', 'creeLe', 'pour', 'assistance'])
-        && agitAvecNom(request.resource.data, ['comptable'], request.resource.data.prepareeParNom)
-        && moisValide(request.resource.data.mois)
-        && request.resource.data.rang is int && request.resource.data.rang >= 1
-        && id == request.resource.data.mois + '_' + string(request.resource.data.rang)
-        && (request.resource.data.rang == 1 || exists(chemin('paies', request.resource.data.mois + '_' + string(request.resource.data.rang - 1))))
-        && request.resource.data.lignes is map && request.resource.data.lignes.size() > 0
-        && request.resource.data.totaux.keys().hasOnly(['USD', 'CDF'])
-        && request.resource.data.totaux.USD is int && request.resource.data.totaux.USD >= 0
-        && request.resource.data.totaux.CDF is int && request.resource.data.totaux.CDF >= 0
-        && totalCoherent(request.resource.data.totaux.USD, request.resource.data.totaux.CDF, request.resource.data)
-        && request.resource.data.prepareePar == request.auth.uid
-        && request.resource.data.creeLe == request.time;
-    }
-    // Même circuit que les dépenses. Les parts en dollars et en francs comptent ensemble.
-    function paie(id) {
-      return get(chemin('paies', id)).data;
-    }
-    // Nul n'approuve une liste où il figure, le super administrateur non plus.
-    function surLaListe(uid, p) {
-      return exists(chemin('agents_comptes', uid)) && get(chemin('agents_comptes', uid)).data.agentId in p.lignes;
-    }
-    match /avis_paies/{id} {
-      allow read: if voitPaie();
-      allow create: if avisValable(request.resource.data, paie(id), paie(id).prepareePar)
-        && !exists(chemin('approbations_paies', id)) && !exists(chemin('refus_paies', id));
-    }
-    match /approbations_paies/{id} {
-      allow read: if voitPaie();
-      allow create: if decisionValable(request.resource.data, paie(id), paie(id).prepareePar, auDessus(paie(id).cents), chemin('avis_paies', id), paie(id).cents)
-        && request.resource.data.approuve == true
-        && !surLaListe(acteur(request.resource.data), paie(id)) && !surLaListe(request.auth.uid, paie(id))
-        && !exists(chemin('refus_paies', id));
-    }
-    match /refus_paies/{id} {
-      allow read: if voitPaie();
-      allow create: if decisionValable(request.resource.data, paie(id), paie(id).prepareePar, auDessus(paie(id).cents), chemin('avis_paies', id), paie(id).cents)
-        && request.resource.data.approuve == false
-        && !exists(chemin('ecritures', 'paie_' + id + '_usd')) && !exists(chemin('ecritures', 'paie_' + id + '_cdf'));
-    }
-    function paieLaListe(id, e) {
-      let p = paie(e.paieId);
-      return e.keys().hasOnly(['type', 'rubrique', 'paieId', 'date', 'annee', 'montant', 'devise', 'taux', 'cents', 'compte', 'libelle', 'saisiPar', 'creeLe'])
-        && e.type == 'depense' && e.rubrique == 'remuneration'
-        && (compteValide(e.compte) || get(chemin('comptes_speciaux', e.compte)).data.projetId == null)
-        && id == 'paie_' + e.paieId + '_' + e.devise.lower()
-        && e.montant == p.totaux[e.devise]
-        && e.libelle.matches('^Rémunérations, [a-zéû]+ [0-9]{4}$')
-        && !exists(chemin('refus_paies', e.paieId))
-        && exists(chemin('approbations_paies', e.paieId));
-    }
     // --- Cartes de service
 
-    function prepareService() {
-      return ['superadmin', 'secretaire', 'directeur', 'secretaire_general'];
-    }
     match /cartes_service/{code} {
       function transitionPermise(avant, apres) {
         return avant in ['active', 'suspendue'] && avant != apres && apres in ['active', 'suspendue', 'perdue', 'annulee'];
@@ -1487,24 +1082,597 @@ service cloud.firestore {
         && (request.resource.data.signee == false || imprimeSignee(get(chemin('validations_service', request.resource.data.code)).data))
         && get(chemin('cartes_service', request.resource.data.code)).data.etat == 'active';
     }
+  }
 
-    // --- Projets. Le chargé des projets les tient, le Directeur exécutif valide les activités.
+  // --- Finances : comptes de trésorerie, rubriques, exercices et budget
 
-    function voitProjets() {
-      return aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'directeur', 'comptable', 'charge_projets', 'chargee_genre', 'ca_lecture']);
+  match /databases/{database}/documents {
+    function anneeClose(annee) {
+      return exists(chemin('exercices', string(annee)));
     }
+
+    function budgetVise(id) {
+      return get(chemin('budgets', id.split('_')[0])).data;
+    }
+
+    function versionEnCours(id) {
+      return id == string(budgetVise(id).annee) + '_' + string(budgetVise(id).rang);
+    }
+
+    // Le solde d'ouverture ne change plus une fois son année close.
+    match /comptes/{id} {
+      function ouvertureModifiable() {
+        let c = request.resource.data;
+        return c.ouvertLe == null && c.ouverture == 0 || datePassee(c.ouvertLe) && !anneeClose(anneeDe(c.ouvertLe));
+      }
+      allow read: if voitFinances();
+      allow create, update: if saisitFinances()
+        && compteValide(id)
+        && request.resource.data.keys().hasOnly(['actif', 'ouverture', 'ouvertLe', 'taux'])
+        && request.resource.data.actif is bool
+        && request.resource.data.ouverture is int && request.resource.data.ouverture >= 0
+        && (request.resource.data.taux == null || request.resource.data.taux is number && request.resource.data.taux > 0)
+        && (resource != null && !champsModifies().hasAny(['ouverture', 'ouvertLe', 'taux'])
+          || ouvertureModifiable() && (resource == null || resource.data.ouvertLe == null || !anneeClose(anneeDe(resource.data.ouvertLe))));
+    }
+
+    match /rubriques/{id} {
+      allow read: if voitFinances();
+      allow create, update: if saisitFinances()
+        && id.matches('^[a-z0-9_]{1,40}$')
+        && request.resource.data.keys().hasOnly(['nom', 'sens', 'active'])
+        && request.resource.data.nom is string && request.resource.data.nom.size() > 0 && request.resource.data.nom.size() < 100
+        && request.resource.data.sens in ['recette', 'depense']
+        && request.resource.data.active is bool
+        && (resource == null || resource.data.sens == request.resource.data.sens);
+    }
+
+    // Une année close le reste. Ce qui arrive ensuite compte dans l'année ouverte : rien n'est refusé pour cela.
+    match /exercices/{annee} {
+      function soldesEntiers(s) {
+        // Les comptes spéciaux suivent les six : les règles ne peuvent pas relire chacun d'eux.
+        return s.keys().hasAll(['caisse_usd', 'caisse_cdf', 'banque_usd', 'banque_cdf', 'mobile_usd', 'mobile_cdf']) && s.keys().size() <= 200
+          && s.caisse_usd is int && s.caisse_cdf is int && s.banque_usd is int && s.banque_cdf is int && s.mobile_usd is int && s.mobile_cdf is int;
+      }
+      allow read: if voitFinances();
+      allow create: if saisitFinances()
+        && request.resource.data.keys().hasOnly(['annee', 'soldes', 'taux', 'par', 'parNom', 'le'])
+        && request.resource.data.annee is int && annee == string(request.resource.data.annee)
+        && request.resource.data.annee < (request.time + duration.value(2, 'h')).year()
+        && soldesEntiers(request.resource.data.soldes)
+        && request.resource.data.taux is number && request.resource.data.taux > 0
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.le == request.time;
+    }
+
+    // États annuels : le Trésorier général les vérifie après la clôture ; le comptable note ensuite qu'ils sont signés.
+    match /etats_annuels/{id} {
+      allow read: if voitFinances();
+      allow create: if agitAvecNom(request.resource.data, [request.resource.data.etape == 'verifies' ? 'tresorier' : 'comptable'], request.resource.data.parNom)
+        && request.resource.data.keys().hasOnly(['annee', 'etape', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.le == request.time
+        && request.resource.data.etape in ['verifies', 'signes']
+        && request.resource.data.annee is int
+        && id == string(request.resource.data.annee) + '_' + request.resource.data.etape
+        && anneeClose(request.resource.data.annee)
+        && (request.resource.data.etape == 'verifies' || exists(chemin('etats_annuels', string(request.resource.data.annee) + '_verifies')));
+    }
+
+    // Rapprochement d'un compte : argent compté en caisse, ou solde relevé à la banque ou chez l'opérateur. Un écart s'explique.
+    match /comptages/{id} {
+      allow read: if voitFinances();
+      allow create: if saisitFinances()
+        && request.resource.data.keys().hasOnly(['compte', 'date', 'montant', 'explication', 'nonPointees', 'par', 'parNom', 'le'])
+        && texteCourt(request.resource.data.get('explication', ''), 0)
+        // Écritures absentes du relevé de la banque ou de l'opérateur.
+        && request.resource.data.get('nonPointees', []) is list && request.resource.data.get('nonPointees', []).size() <= 500
+        && existsAfter(chemin('copies_comptages', id))
+        && (compteValide(request.resource.data.compte)
+          || compteSpecial(request.resource.data.compte) && get(chemin('decisions_comptes', request.resource.data.compte)).data.approuve == true)
+        && datePassee(request.resource.data.date)
+        && request.resource.data.montant is int && request.resource.data.montant >= 0
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.le == request.time;
+    }
+
+    // Comptage signé, ou relevé.
+    match /copies_comptages/{id} {
+      allow read: if voitFinances();
+      allow create: if saisitFinances() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image)
+        && existsAfter(chemin('comptages', id)) && !exists(chemin('comptages', id));
+    }
+
+    // --- Budget annuel, en cents de dollar. Une nouvelle version porte le rang suivant et reprend le circuit au début.
+
+    match /budgets/{annee} {
+      allow read: if voitFinances();
+      allow create, update: if saisitFinances()
+        && request.resource.data.keys().hasOnly(['annee', 'lignes', 'rang', 'par', 'parNom', 'le'])
+        && request.resource.data.annee is int && annee == string(request.resource.data.annee)
+        && request.resource.data.annee >= 2020 && request.resource.data.annee <= request.time.year() + 2
+        && request.resource.data.lignes is map && request.resource.data.lignes.size() <= 100
+        && request.resource.data.rang == (resource == null ? 1 : resource.data.get('rang', 0) + 1)
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.le == request.time
+        && !anneeClose(request.resource.data.annee);
+    }
+
+    match /transmissions_budgets/{id} {
+      allow read: if voitFinances();
+      allow create: if request.resource.data.keys().hasOnly(['qualite', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && parDirection(request.resource.data) && versionEnCours(id);
+    }
+
+    match /avis_budgets/{id} {
+      allow read: if voitFinances();
+      allow create: if request.resource.data.keys().hasOnly(['avis', 'observations', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && agitAvecNom(request.resource.data, ['tresorier'], request.resource.data.parNom)
+        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
+        && request.resource.data.avis in ['favorable', 'reserves', 'defavorable']
+        && texteCourt(request.resource.data.observations, request.resource.data.avis == 'favorable' ? 0 : 1)
+        && versionEnCours(id) && exists(chemin('transmissions_budgets', id));
+    }
+
+    // La décision garde la copie des lignes approuvées : une version suivante ne les change pas.
+    match /decisions_budgets/{id} {
+      allow read: if voitFinances();
+      allow create: if request.resource.data.keys().hasOnly(['approuve', 'motif', 'annee', 'lignes', 'qualite', 'delegation', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && request.resource.data.approuve is bool && motifAuRefus(request.resource.data, request.resource.data.approuve)
+        && parPresidence(request.resource.data, 'budgets', 0)
+        && versionEnCours(id) && exists(chemin('avis_budgets', id))
+        && acteur(get(chemin('transmissions_budgets', id)).data) != acteur(request.resource.data)
+        && request.resource.data.annee == budgetVise(id).annee && request.resource.data.lignes == budgetVise(id).lignes;
+    }
+  }
+
+  // --- Autorités : seuil du Directeur exécutif, délégation du Président
+
+  match /databases/{database}/documents {
+    // Le Président délègue au secrétaire général, entre deux dates. Il retire la délégation quand il veut.
+    match /delegations/{id} {
+      allow read: if actif();
+      allow create: if request.resource.data.keys().hasOnly(['pour', 'pourNom', 'prerogatives', 'plafondCents', 'de', 'a', 'motif', 'par', 'parNom', 'president', 'assistance', 'le', 'retireeLe'])
+        // « pour » est ici la personne qui reçoit la délégation ; « president », celle qui la donne.
+        && agitEnPresident(request.resource.data)
+        && compte(request.resource.data.pour).role == 'secretaire_general' && compte(request.resource.data.pour).actif == true
+        && request.resource.data.pourNom == compte(request.resource.data.pour).nom
+        && request.resource.data.prerogatives is list && request.resource.data.prerogatives.size() > 0
+        && request.resource.data.prerogatives.removeAll(['depenses', 'budgets', 'decisions']).size() == 0
+        && (request.resource.data.plafondCents == null || request.resource.data.plafondCents is int && request.resource.data.plafondCents > 0)
+        && dateValide(request.resource.data.de) && dateValide(request.resource.data.a) && request.resource.data.de <= request.resource.data.a
+        && texteCourt(request.resource.data.motif, 1)
+        && request.resource.data.retireeLe == null;
+      allow update: if champsModifies().hasOnly(['retireeLe']) && resource.data.retireeLe == null
+        && request.resource.data.retireeLe == request.time
+        && ecrit(['superadmin', 'president']);
+      function agitEnPresident(d) {
+        return d.par == request.auth.uid && d.le == request.time
+          && (administre()
+            ? trace() && assistance(d).par == request.auth.uid && assistance(d).le == request.time && assistance(d).pour == d.president
+              && compte(d.president).role == 'president' && compte(d.president).actif == true && compte(d.president).nom == d.parNom
+            : aRole(['president']) && d.president == request.auth.uid && !('assistance' in d));
+      }
+    }
+  }
+
+  // --- Contrôle du Trésorier général : il marque « vérifié » ou note une observation, sans bloquer le paiement. Une marque en remplace une autre, aucune ne s'efface.
+
+  match /databases/{database}/documents {
+    match /controles/{id} {
+      allow read: if voitFinances() || aRole(['charge_projets', 'chargee_genre']) && resource.data.cible == 'rapports';
+      allow create: if request.resource.data.keys().hasOnly(['cible', 'objet', 'verifie', 'observation', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && agitAvecNom(request.resource.data, ['tresorier'], request.resource.data.parNom)
+        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
+        && request.resource.data.cible in ['depenses', 'ecritures', 'mouvements', 'comptages', 'paies', 'budgets', 'exercices', 'demandes_financement', 'rapports']
+        && exists(chemin(request.resource.data.cible, request.resource.data.objet))
+        && request.resource.data.verifie is bool
+        && request.resource.data.observation is string && request.resource.data.observation.size() <= 1000
+        && (request.resource.data.verifie || request.resource.data.observation.size() > 0);
+    }
+  }
+
+  // --- Dépenses
+
+  match /databases/{database}/documents {
+    // Une demande de dépense s'ajoute avec son numéro et son justificatif. L'avis, la décision, le paiement et l'annulation sont des documents à part.
+    match /depenses/{id} {
+      function aideAPayer(a, d) {
+        return a.enDon == false && a.montant == d.montant && a.devise == d.devise && a.remiseLe == null;
+      }
+
+      function avanceLiee(id, d) {
+        let a = getAfter(chemin('avances', id)).data;
+        return !exists(chemin('avances', id)) && a.montant == d.montant && a.devise == d.devise && a.date == d.date
+          // Le conseil lit la dépense : elle ne nomme personne.
+          && d.libelle == 'Avance au personnel' && d.beneficiaire == '';
+      }
+
+      allow read: if voitFinances()
+        || aRole(['charge_projets']) && resource.data.get('projetId', '') != ''
+        || aRole(['chargee_genre']) && resource.data.get('aide', false) == true;
+      allow create: if saisitFinances()
+        && request.resource.data.keys().hasOnly(['numero', 'rubrique', 'libelle', 'beneficiaire', 'date', 'montant', 'devise', 'taux', 'cents',
+          'projetId', 'aide', 'saisiPar', 'saisiParNom', 'creeLe', 'pour', 'assistance'])
+        && agitAvecNom(request.resource.data, ['comptable'], request.resource.data.saisiParNom)
+        && request.resource.data.saisiPar == request.auth.uid
+        && request.resource.data.creeLe == request.time
+        && texteCourt(request.resource.data.libelle, 1)
+        && texteCourt(request.resource.data.beneficiaire, 0)
+        && datePassee(request.resource.data.date)
+        && equivalentCoherent(request.resource.data)
+        && request.resource.data.rubrique != 'remuneration'
+        && (request.resource.data.rubrique == 'avance' ? avanceLiee(id, request.resource.data) : existsAfter(chemin('pieces', id + '_facture')))
+        && rubriqueDe(request.resource.data.rubrique, 'depense')
+        && (request.resource.data.get('projetId', '') == '' || exists(chemin('projets', request.resource.data.projetId)))
+        // Une aide et sa dépense portent le même identifiant.
+        && request.resource.data.get('aide', false) == exists(chemin('aides', id))
+        && (!request.resource.data.get('aide', false) || aideAPayer(get(chemin('aides', id)).data, request.resource.data))
+        && numeroNouveau('depense', request.resource.data.numero, id);
+    }
+
+    match /avis_depenses/{id} {
+      allow read: if voitFinances();
+      allow create: if avisValable(request.resource.data, depense(id), depense(id).saisiPar)
+        && !exists(chemin('decisions_depenses', id));
+    }
+
+    match /decisions_depenses/{id} {
+      // Nul ne décide de l'avance qui lui est destinée.
+      function pasPourLui(d, id) {
+        return depense(id).rubrique != 'avance'
+          || !estLAgent(acteur(d), get(chemin('avances', id)).data.agentId) && !estLAgent(request.auth.uid, get(chemin('avances', id)).data.agentId);
+      }
+
+      function estLAgent(uid, agentId) {
+        return exists(chemin('agents_comptes', uid)) && get(chemin('agents_comptes', uid)).data.agentId == agentId;
+      }
+
+      allow read: if voitFinances() || aRole(['chargee_genre', 'charge_projets']);
+      allow create: if decisionValable(request.resource.data, depense(id), depense(id).saisiPar,
+          auDessus(depense(id).cents), chemin('avis_depenses', id), depense(id).cents)
+        && pasPourLui(request.resource.data, id);
+    }
+
+    // Une pièce se reprend tant que rien n'est décidé. Ensuite, seule une pièce manquante s'ajoute.
+    match /pieces/{id} {
+      allow read: if voitFinances();
+      allow create, update: if saisitFinances()
+        && request.resource.data.keys().hasOnly(['depenseId', 'nature', 'image', 'par', 'le'])
+        && request.resource.data.nature == 'facture'
+        && id == request.resource.data.depenseId + '_' + request.resource.data.nature
+        && imageLegere(request.resource.data.image)
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.le == request.time
+        && existsAfter(chemin('depenses', request.resource.data.depenseId))
+        && (resource == null || resource.data.par == request.auth.uid && !exists(chemin('decisions_depenses', request.resource.data.depenseId)));
+    }
+  }
+
+  // --- Autres recettes, mouvements entre comptes et annulations
+
+  match /databases/{database}/documents {
+    match /mouvements/{id} {
+      function sommesCoherentes(m) {
+        let de = m.de.split('_')[1];
+        let vers = m.vers.split('_')[1];
+        return de == vers
+          ? m.type == 'virement' && m.montantDe == m.montantVers
+          : m.type == 'change' && (de == 'usd'
+            ? math.abs(m.montantDe - m.montantVers * 100.0 / m.taux) <= 1
+            : math.abs(m.montantVers - m.montantDe * 100.0 / m.taux) <= 1);
+      }
+      // Le chargé des projets ne voit que le reversement du compte d'un projet.
+      allow read: if voitFinances() || aRole(['charge_projets']) && resource.data.get('projetId', '') != '';
+      allow create: if saisitFinances()
+        && request.resource.data.keys().hasOnly(['type', 'de', 'vers', 'montantDe', 'montantVers', 'taux', 'date', 'annee', 'libelle', 'saisiPar', 'creeLe'])
+        && request.resource.data.saisiPar == request.auth.uid
+        && request.resource.data.creeLe == request.time
+        && datePassee(request.resource.data.date) && request.resource.data.annee == anneeDe(request.resource.data.date)
+        && compteValide(request.resource.data.de) && compteValide(request.resource.data.vers)
+        && request.resource.data.de != request.resource.data.vers
+        && request.resource.data.montantDe is int && request.resource.data.montantDe > 0
+        && request.resource.data.montantVers is int && request.resource.data.montantVers > 0
+        && request.resource.data.taux is number && request.resource.data.taux > 0
+        && texteCourt(request.resource.data.libelle, 0)
+        && sommesCoherentes(request.resource.data);
+      // Vers ou depuis un compte spécial : l'argent part avec l'approbation du virement, le jour même.
+      allow create: if virementExecute(id, request.resource.data);
+      function virementExecute(id, m) {
+        let v = get(chemin('virements', id)).data;
+        let d = getAfter(chemin('decisions_virements', id)).data;
+        return d.approuve == true && d.par == request.auth.uid && d.le == request.time
+          && m.keys().hasOnly(['type', 'de', 'vers', 'montantDe', 'montantVers', 'taux', 'date', 'annee', 'libelle', 'projetId', 'saisiPar', 'creeLe'])
+          && m.get('projetId', null) == v.get('projetId', null)
+          && m.type == 'virement' && m.de == v.de && m.vers == v.vers && m.montantDe == v.montant && m.montantVers == v.montant && m.taux == v.taux
+          && m.libelle == ('motif' in v ? 'Reversement : ' + v.motif : 'Alimentation du compte spécial') && m.saisiPar == v.par && m.creeLe == request.time
+          && datePassee(m.date) && m.annee == anneeDe(m.date);
+      }
+    }
+  }
+
+  // --- Comptes spéciaux. Le comptable demande l'ouverture ; aucune écriture avant l'approbation du Directeur exécutif.
+
+  match /databases/{database}/documents {
+    function compteDemande(id) {
+      return get(chemin('comptes_speciaux', id)).data;
+    }
+
+    match /comptes_speciaux/{id} {
+      // Le nom simplifié réserve le nom : deux comptes ne le partagent pas, même saisis sur deux appareils.
+      function nomReserve(c) {
+        return texteCourt(c.nom, 1) && c.nom == c.nom.trim() && c.nom.size() <= 80
+          && c.cle == c.nom.lower().replace('[^a-z0-9]+', '-')
+          && !(c.cle in ['caisse-dollars', 'caisse-francs', 'banque-dollars', 'banque-francs', 'monnaie-mobile-dollars', 'monnaie-mobile-francs'])
+          && getAfter(chemin('noms_comptes', c.cle)).data.compte == id;
+      }
+      allow read: if voitFinances();
+      allow create: if saisitFinances() && compteSpecial(id)
+        && request.resource.data.keys().hasOnly(['nom', 'cle', 'projetId', 'fermeLe', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && agitAvecNom(request.resource.data, ['comptable'], request.resource.data.parNom)
+        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
+        && request.resource.data.fermeLe == null
+        && (request.resource.data.projetId == null || exists(chemin('projets', request.resource.data.projetId)))
+        && nomReserve(request.resource.data);
+      // Il se renomme à tout moment. Ouvert, il se ferme une fois ; l'application vérifie que son solde est à zéro.
+      allow update: if saisitFinances()
+        && (champsModifies().hasOnly(['nom', 'cle']) && nomReserve(request.resource.data)
+          || champsModifies().hasOnly(['fermeLe']) && specialOuvert(id) && request.resource.data.fermeLe == request.time);
+    }
+
+    match /noms_comptes/{cle} {
+      allow read: if voitFinances();
+      // Un nom redevient libre quand son compte est renommé, rejeté ou supprimé.
+      allow create, update: if saisitFinances()
+        && request.resource.data.keys().hasOnly(['compte'])
+        && getAfter(chemin('comptes_speciaux', request.resource.data.compte)).data.cle == cle
+        && (resource == null || resource.data.compte == request.resource.data.compte
+          || !exists(chemin('comptes_speciaux', resource.data.compte))
+          || compteDemande(resource.data.compte).cle != cle
+          || get(chemin('decisions_comptes', resource.data.compte)).data.approuve == false);
+    }
+
+    match /decisions_comptes/{id} {
+      allow read: if voitFinances();
+      allow create: if decisionValable(request.resource.data, compteDemande(id), compteDemande(id).par, false, chemin('avis_comptes', id), 0);
+    }
+
+    // Virement entre un compte général et un compte spécial de même devise : alimentation, ou reversement du reste.
+    match /virements/{id} {
+      // Un reversement porte son motif. Depuis le compte d'un projet, l'accord du bailleur est joint ou mentionné.
+      function reverse(v) {
+        return compteValide(v.vers) && specialOuvert(v.de)
+          && texteCourt(v.motif, 1) && texteCourt(v.accord, 0)
+          && v.projetId == compteDemande(v.de).projetId
+          && v.piece == existsAfter(chemin('pieces_virements', id))
+          && (v.projetId == null || v.piece || texteCourt(v.accord, 1));
+      }
+      allow read: if voitFinances();
+      allow create: if saisitFinances()
+        && request.resource.data.keys().hasOnly(['de', 'vers', 'montant', 'taux', 'motif', 'accord', 'piece', 'projetId', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && agitAvecNom(request.resource.data, ['comptable'], request.resource.data.parNom)
+        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
+        && (compteValide(request.resource.data.de)
+          ? specialOuvert(request.resource.data.vers) && !request.resource.data.keys().hasAny(['motif', 'accord', 'piece', 'projetId'])
+          : reverse(request.resource.data))
+        && request.resource.data.de.split('_')[1] == request.resource.data.vers.split('_')[1]
+        && request.resource.data.montant is int && request.resource.data.montant > 0
+        && request.resource.data.taux is number && request.resource.data.taux > 0;
+    }
+
+    match /decisions_virements/{id} {
+      function demande() {
+        return get(chemin('virements', id)).data;
+      }
+      allow read: if voitFinances();
+      allow create: if decisionValable(request.resource.data, demande(), demande().par, false, chemin('avis_virements', id), 0)
+        && (request.resource.data.approuve == false
+          || specialOuvert(compteValide(demande().de) ? demande().vers : demande().de) && getAfter(chemin('mouvements', id)).data.creeLe == request.time);
+    }
+
+    // Justificatif d'un reversement, ou accord du bailleur.
+    match /pieces_virements/{id} {
+      allow read: if voitFinances();
+      allow create: if saisitFinances() && request.resource.data.keys().hasOnly(['image', 'par', 'le'])
+        && imageLegere(request.resource.data.image)
+        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
+        && getAfter(chemin('virements', id)).data.par == request.auth.uid && getAfter(chemin('virements', id)).data.le == request.time
+        && getAfter(chemin('virements', id)).data.piece == true;
+    }
+
+    // Justificatif d'une recette versée directement sur un compte spécial.
+    match /pieces_recettes/{id} {
+      allow read: if voitFinances();
+      allow create: if saisitFinances() && request.resource.data.keys().hasOnly(['image', 'par', 'le'])
+        && imageLegere(request.resource.data.image)
+        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
+        && getAfter(chemin('ecritures', id)).data.saisiPar == request.auth.uid && getAfter(chemin('ecritures', id)).data.creeLe == request.time;
+    }
+
+    // Même principe que pour un reçu : une demande porte un rang et se refait après un refus.
+    match /demandes_finances/{id} {
+      function cibleAnnulable() {
+        let cible = request.resource.data.cible;
+        return cible == 'mouvements' && exists(chemin('mouvements', id))
+          || cible == 'depenses' && exists(chemin('depenses', id))
+          || cible == 'dons' && exists(chemin('dons', id))
+          // Une cotisation s'annule par son reçu, un paiement par sa dépense, la recette d'un don par ce don.
+          || cible == 'ecritures' && !get(chemin('ecritures', id)).data.keys().hasAny(['versementId', 'depenseId', 'donId']);
+      }
+      allow read: if voitFinances();
+      allow create, update: if saisitFinances()
+        && request.resource.data.keys().hasOnly(['cible', 'motif', 'demandeePar', 'demandeeParNom', 'le', 'rang', 'pour', 'assistance'])
+        && agitAvecNom(request.resource.data, ['comptable'], request.resource.data.demandeeParNom)
+        && texteCourt(request.resource.data.motif, 1)
+        && request.resource.data.demandeePar == request.auth.uid
+        && request.resource.data.le == request.time
+        && cibleAnnulable()
+        && (resource == null
+          ? request.resource.data.rang == 1
+          : request.resource.data.rang == resource.data.rang + 1
+            && request.resource.data.cible == resource.data.cible
+            && get(chemin('decisions_finances', id)).data.rang == resource.data.rang
+            && get(chemin('decisions_finances', id)).data.approuve == false);
+    }
+
+    match /decisions_finances/{id} {
+      // Le secrétaire administratif y voit quels biens viennent d'une dépense ou d'un don annulé. La décision ne dit rien de l'opération.
+      allow read: if voitFinances() || aRole(['charge_projets', 'secretaire']);
+      allow create, update: if request.resource.data.keys().hasOnly(['approuve', 'rang', 'par', 'le', 'absenceDirecteur', 'pour', 'assistance'])
+        && dirige(request.resource.data)
+        && request.resource.data.approuve is bool
+        && get(chemin('demandes_finances', id)).data.rang == request.resource.data.rang
+        // Le reçu public d'un don annulé le dit dès la même opération.
+        && (request.resource.data.approuve == false || get(chemin('demandes_finances', id)).data.cible != 'dons'
+          || getAfter(chemin('recus_publics', get(chemin('dons', id)).data.codePublic)).data.annule == true)
+        && autreQueSonAuteur(request.resource.data, get(chemin('demandes_finances', id)).data.demandeePar, get(chemin('demandes_finances', id)).data)
+        && (resource == null || resource.data.approuve == false && resource.data.rang < request.resource.data.rang);
+    }
+  }
+
+  // --- Agents. Le secrétaire administratif tient les fiches, sans les rémunérations. Le conseil ne voit que le total, dans les écritures.
+
+  match /databases/{database}/documents {
+    function voitPaie() {
+      return aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'directeur', 'comptable']);
+    }
+
+    function gereAgents() {
+      return ecrit(['superadmin', 'secretaire']);
+    }
+
+    function gerePaie() {
+      return ecrit(['superadmin', 'comptable']);
+    }
+
+    match /agents/{id} {
+      function ficheAgentValide(a) {
+        return a.keys().hasOnly(['matricule', 'nom', 'postnom', 'prenom', 'sexe', 'lieuNaissance', 'dateNaissance', 'adresse', 'telephone', 'email',
+            'fonction', 'service', 'statut', 'debut', 'fin', 'membreId', 'creePar'])
+          && texteCourt(a.nom, 1) && texteCourt(a.prenom, 1) && texteCourt(a.fonction, 1)
+          && a.statut in ['salarie', 'benevole_indemnise', 'stagiaire', 'benevole']
+          && dateValide(a.debut) && (a.fin == null || dateValide(a.fin) && a.fin >= a.debut)
+          && (a.dateNaissance == null || dateValide(a.dateNaissance));
+      }
+      allow read: if voitAgents();
+      allow create: if gereAgents()
+        && ficheAgentValide(request.resource.data)
+        && request.resource.data.creePar == request.auth.uid
+        && numeroNouveau('agent', request.resource.data.matricule, id);
+      allow update: if gereAgents()
+        && ficheAgentValide(request.resource.data)
+        && !champsModifies().hasAny(['matricule', 'creePar']);
+    }
+
+    match /remunerations/{agentId} {
+      allow read: if voitPaie();
+      allow create, update: if gerePaie()
+        && request.resource.data.keys().hasOnly(['conditions'])
+        && request.resource.data.conditions is list && request.resource.data.conditions.size() > 0
+        && existsAfter(chemin('agents', agentId));
+    }
+
+    match /photos_agents/{agentId} {
+      allow read: if voitAgents();
+      allow create, update: if gereAgents() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image);
+    }
+
+    match /contrats/{agentId} {
+      allow read: if voitAgents();
+      allow create, update: if gereAgents() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image);
+    }
+
+    match /conges/{id} {
+      allow read: if voitAgents();
+      allow create: if gereAgents()
+        && request.resource.data.keys().hasOnly(['agentId', 'de', 'a', 'motif', 'par', 'le'])
+        && dateValide(request.resource.data.de) && dateValide(request.resource.data.a) && request.resource.data.de <= request.resource.data.a
+        && texteCourt(request.resource.data.motif, 1)
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.le == request.time
+        && exists(chemin('agents', request.resource.data.agentId));
+      allow delete: if gereAgents();
+    }
+
+    // Quel agent se sert de quel compte : nul n'approuve seul son propre paiement.
+    match /agents_comptes/{uid} {
+      allow read: if voitPaie();
+      allow create, update: if regle()
+        && request.resource.data.keys().hasOnly(['agentId'])
+        && exists(chemin('agents', request.resource.data.agentId));
+      allow delete: if regle();
+    }
+
+    // --- Avances et listes de paie
+
+    match /avances/{id} {
+      allow read: if voitPaie();
+      allow create: if gerePaie()
+        && request.resource.data.keys().hasOnly(['agentId', 'montant', 'devise', 'date', 'motif', 'mensualite', 'creePar', 'creeLe'])
+        && exists(chemin('agents', request.resource.data.agentId))
+        && texteCourt(request.resource.data.motif, 0)
+        && request.resource.data.mensualite is int && request.resource.data.mensualite > 0 && request.resource.data.mensualite <= request.resource.data.montant
+        && request.resource.data.creePar == request.auth.uid
+        && request.resource.data.creeLe == request.time
+        && !exists(chemin('depenses', id))
+        && getAfter(chemin('depenses', id)).data.rubrique == 'avance';
+    }
+
+    // Les règles ne savent pas additionner les lignes : l'application recontrôle les totaux chez la personne qui approuve.
+    match /paies/{id} {
+      allow read: if voitPaie();
+      allow create: if gerePaie()
+        && request.resource.data.keys().hasOnly(['mois', 'rang', 'lignes', 'totaux', 'taux', 'cents', 'prepareePar', 'prepareeParNom', 'creeLe', 'pour', 'assistance'])
+        && agitAvecNom(request.resource.data, ['comptable'], request.resource.data.prepareeParNom)
+        && moisValide(request.resource.data.mois)
+        && request.resource.data.rang is int && request.resource.data.rang >= 1
+        && id == request.resource.data.mois + '_' + string(request.resource.data.rang)
+        && (request.resource.data.rang == 1 || exists(chemin('paies', request.resource.data.mois + '_' + string(request.resource.data.rang - 1))))
+        && request.resource.data.lignes is map && request.resource.data.lignes.size() > 0
+        && request.resource.data.totaux.keys().hasOnly(['USD', 'CDF'])
+        && request.resource.data.totaux.USD is int && request.resource.data.totaux.USD >= 0
+        && request.resource.data.totaux.CDF is int && request.resource.data.totaux.CDF >= 0
+        && totalCoherent(request.resource.data.totaux.USD, request.resource.data.totaux.CDF, request.resource.data)
+        && request.resource.data.prepareePar == request.auth.uid
+        && request.resource.data.creeLe == request.time;
+    }
+
+    match /avis_paies/{id} {
+      allow read: if voitPaie();
+      allow create: if avisValable(request.resource.data, paie(id), paie(id).prepareePar)
+        && !exists(chemin('approbations_paies', id)) && !exists(chemin('refus_paies', id));
+    }
+
+    match /approbations_paies/{id} {
+      // Nul n'approuve une liste où il figure, le super administrateur non plus.
+      function surLaListe(uid, p) {
+        return exists(chemin('agents_comptes', uid)) && get(chemin('agents_comptes', uid)).data.agentId in p.lignes;
+      }
+
+      allow read: if voitPaie();
+      allow create: if decisionValable(request.resource.data, paie(id), paie(id).prepareePar, auDessus(paie(id).cents), chemin('avis_paies', id), paie(id).cents)
+        && request.resource.data.approuve == true
+        && !surLaListe(acteur(request.resource.data), paie(id)) && !surLaListe(request.auth.uid, paie(id))
+        && !exists(chemin('refus_paies', id));
+    }
+
+    match /refus_paies/{id} {
+      allow read: if voitPaie();
+      allow create: if decisionValable(request.resource.data, paie(id), paie(id).prepareePar, auDessus(paie(id).cents), chemin('avis_paies', id), paie(id).cents)
+        && request.resource.data.approuve == false
+        && !exists(chemin('ecritures', 'paie_' + id + '_usd')) && !exists(chemin('ecritures', 'paie_' + id + '_cdf'));
+    }
+  }
+
+  // --- Projets. Le chargé des projets les tient, le Directeur exécutif valide les activités.
+
+  match /databases/{database}/documents {
     function tientProjets() {
       return ecrit(['superadmin', 'charge_projets']);
     }
-    // Champs d'auteur communs aux registres.
-    function signeParLui(d) {
-      return d.par == request.auth.uid && d.le == request.time && texteCourt(d.parNom, 1);
-    }
-    function texteLong(t, mini) {
-      return t is string && t.size() >= mini && t.size() <= 10000;
-    }
-    function dejaAu(collection, id) {
-      return exists(chemin(collection, id));
+
+    function financement(id) {
+      return get(chemin('demandes_financement', id)).data;
     }
 
     match /projets/{id} {
@@ -1520,6 +1688,7 @@ service cloud.firestore {
         && request.resource.data.creePar == request.auth.uid && request.resource.data.creeLe == request.time;
       allow update: if tientProjets() && projetValide(request.resource.data) && !champsModifies().hasAny(['creePar', 'creeLe']);
     }
+
     // Une activité renvoyée se corrige au rang suivant. Une activité validée ne change plus.
     match /activites/{id} {
       allow read: if voitProjets();
@@ -1533,6 +1702,7 @@ service cloud.firestore {
           : request.resource.data.rang == resource.data.rang + 1 && request.resource.data.projetId == resource.data.projetId
             && get(chemin('validations_activites', id)).data.rang == resource.data.rang && get(chemin('validations_activites', id)).data.valide == false);
     }
+
     match /validations_activites/{id} {
       allow read: if voitProjets();
       allow create, update: if request.resource.data.keys().hasOnly(['valide', 'motif', 'rang', 'qualite', 'par', 'parNom', 'le', 'pour', 'assistance'])
@@ -1542,6 +1712,7 @@ service cloud.firestore {
         && autreQueSonAuteur(request.resource.data, get(chemin('activites', id)).data.par, get(chemin('activites', id)).data)
         && (resource == null || resource.data.valide == false && resource.data.rang < request.resource.data.rang);
     }
+
     match /indicateurs/{id} {
       allow read: if voitProjets();
       allow create, update: if tientProjets() && signeParLui(request.resource.data)
@@ -1551,6 +1722,7 @@ service cloud.firestore {
         && request.resource.data.cible is number && request.resource.data.cible >= 0
         && (resource == null || resource.data.projetId == request.resource.data.projetId);
     }
+
     // Résultats constatés : une nouvelle mesure s'ajoute, l'ancienne reste.
     match /mesures/{id} {
       allow read: if voitProjets();
@@ -1560,6 +1732,7 @@ service cloud.firestore {
         && datePassee(request.resource.data.date)
         && request.resource.data.valeur is number && request.resource.data.valeur >= 0;
     }
+
     // Rapports techniques des projets, et rapports périodiques de la chargée genre : des totaux, jamais un nom.
     match /rapports/{id} {
       allow read: if voitProjets();
@@ -1570,6 +1743,7 @@ service cloud.firestore {
         && texteCourt(request.resource.data.periode, 1) && texteLong(request.resource.data.texte, 1)
         && request.resource.data.chiffres is map && request.resource.data.chiffres.size() <= 40;
     }
+
     // Liste des dépenses de la période, telle qu'elle était à la transmission. Seuls ceux qui voient ces dépenses la lisent.
     match /depenses_rapports/{id} {
       allow read: if voitFinances() || aRole(['charge_projets']);
@@ -1582,11 +1756,13 @@ service cloud.firestore {
         && getAfter(chemin('rapports', id)).data.par == request.auth.uid
         && getAfter(chemin('rapports', id)).data.le == request.time;
     }
+
     match /receptions_rapports/{id} {
       allow read: if voitProjets();
       allow create: if request.resource.data.keys().hasOnly(['qualite', 'par', 'parNom', 'le', 'pour', 'assistance'])
         && parDirection(request.resource.data) && dejaAu('rapports', id);
     }
+
     // Demande de financement : même circuit que les dépenses. Elle autorise le budget ; chaque dépense est demandée ensuite.
     match /demandes_financement/{id} {
       allow read: if voitProjets();
@@ -1599,27 +1775,39 @@ service cloud.firestore {
         && totalCoherent(request.resource.data.devise == 'USD' ? request.resource.data.montant : 0, request.resource.data.devise == 'CDF' ? request.resource.data.montant : 0, request.resource.data)
         && texteCourt(request.resource.data.objet, 1);
     }
-    function financement(id) {
-      return get(chemin('demandes_financement', id)).data;
-    }
+
     match /avis_financements/{id} {
       allow read: if voitProjets();
       allow create: if avisValable(request.resource.data, financement(id), financement(id).par) && !dejaAu('decisions_financements', id);
     }
+
     match /decisions_financements/{id} {
       allow read: if voitProjets();
       allow create: if decisionValable(request.resource.data, financement(id), financement(id).par,
         auDessus(financement(id).cents), chemin('avis_financements', id), financement(id).cents);
     }
+  }
 
-    // --- Bénéficiaires et associations féminines. La chargée genre tient ce module avec le Directeur exécutif. Le Président n'en voit que des chiffres.
+  // --- Bénéficiaires et associations féminines. La chargée genre tient ce module avec le Directeur exécutif. Le Président n'en voit que des chiffres.
 
+  match /databases/{database}/documents {
     function voitSocial() {
       return aRole(['superadmin', 'admin_technique', 'chargee_genre', 'directeur']);
     }
-    function tientSocial() {
-      return ecrit(['superadmin', 'chargee_genre', 'directeur']);
+
+    // Accompagnements et formations : la chargée genre les enregistre, le Directeur exécutif les valide.
+    // Le secrétaire général ne lit pas ce module : il ne le remplace pas ici.
+    function enregistreActiviteSociale() {
+      return ecrit(['superadmin', 'chargee_genre']) && signeParLui(request.resource.data);
     }
+
+    function nouvelleOuCorrigee(id) {
+      return resource == null
+        ? request.resource.data.rang == 1
+        : request.resource.data.rang == resource.data.rang + 1
+          && get(chemin('validations_sociales', id)).data.rang == resource.data.rang && get(chemin('validations_sociales', id)).data.valide == false;
+    }
+
     match /beneficiaires/{id} {
       function beneficiaireValide(b) {
         return b.keys().hasOnly(['numero', 'nom', 'situation', 'dateNaissance', 'sexe', 'adresse', 'telephone', 'associationId', 'membreId', 'besoins', 'creePar', 'creeLe'])
@@ -1634,6 +1822,7 @@ service cloud.firestore {
         && numeroNouveau('beneficiaire', request.resource.data.numero, id);
       allow update: if tientSocial() && beneficiaireValide(request.resource.data) && !champsModifies().hasAny(['numero', 'creePar', 'creeLe']);
     }
+
     match /suivis/{id} {
       allow read: if voitSocial();
       allow create: if tientSocial() && signeParLui(request.resource.data)
@@ -1641,6 +1830,7 @@ service cloud.firestore {
         && dejaAu('beneficiaires', request.resource.data.beneficiaireId)
         && datePassee(request.resource.data.date) && texteLong(request.resource.data.note, 1);
     }
+
     match /associations_feminines/{id} {
       allow read: if voitSocial();
       allow create, update: if tientSocial() && signeParLui(request.resource.data)
@@ -1648,6 +1838,7 @@ service cloud.firestore {
         && texteCourt(request.resource.data.nom, 1) && texteCourt(request.resource.data.activite, 0) && texteCourt(request.resource.data.referente, 0) && texteCourt(request.resource.data.telephone, 0)
         && request.resource.data.membres is int && request.resource.data.membres >= 0 && request.resource.data.active is bool;
     }
+
     // Une aide ne nomme personne : elle porte le numéro du bénéficiaire. Le comptable la lit pour demander la dépense.
     match /aides/{id} {
       function remisePermise() {
@@ -1668,27 +1859,19 @@ service cloud.firestore {
         && datePassee(request.resource.data.remiseLe)
         && remisePermise() && existsAfter(chemin('decharges', id));
     }
+
     // Justificatif joint par la chargée genre. Le comptable le reprend dans la demande de dépense ; il ne change plus ensuite.
     match /pieces_aides/{id} {
       allow read: if voitSocial() || aRole(['comptable']);
       allow create, update: if tientSocial() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image)
         && getAfter(chemin('aides', id)).data.enDon == false && !exists(chemin('depenses', id));
     }
+
     match /decharges/{id} {
       allow read: if voitSocial();
       allow create: if tientSocial() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image) && dejaAu('aides', id);
     }
-    // Accompagnements et formations : la chargée genre les enregistre, le Directeur exécutif les valide.
-    // Le secrétaire général ne lit pas ce module : il ne le remplace pas ici.
-    function enregistreActiviteSociale() {
-      return ecrit(['superadmin', 'chargee_genre']) && signeParLui(request.resource.data);
-    }
-    function nouvelleOuCorrigee(id) {
-      return resource == null
-        ? request.resource.data.rang == 1
-        : request.resource.data.rang == resource.data.rang + 1
-          && get(chemin('validations_sociales', id)).data.rang == resource.data.rang && get(chemin('validations_sociales', id)).data.valide == false;
-    }
+
     match /validations_sociales/{id} {
       function activite() {
         return get(chemin(request.resource.data.genre, id)).data;
@@ -1703,6 +1886,7 @@ service cloud.firestore {
         && autreQueSonAuteur(request.resource.data, activite().par, activite())
         && (resource == null || resource.data.valide == false && resource.data.rang < request.resource.data.rang);
     }
+
     match /accompagnements/{id} {
       allow read: if voitSocial();
       allow create, update: if enregistreActiviteSociale() && nouvelleOuCorrigee(id)
@@ -1712,6 +1896,7 @@ service cloud.firestore {
         && datePassee(request.resource.data.date)
         && request.resource.data.participantes is int && request.resource.data.participantes >= 0 && texteLong(request.resource.data.compteRendu, 0);
     }
+
     match /formations/{id} {
       allow read: if voitSocial();
       allow create, update: if enregistreActiviteSociale() && nouvelleOuCorrigee(id)
@@ -1720,6 +1905,7 @@ service cloud.firestore {
         && datePassee(request.resource.data.date)
         && request.resource.data.femmes is int && request.resource.data.femmes >= 0 && request.resource.data.hommes is int && request.resource.data.hommes >= 0;
     }
+
     // Enfants et familles : deux profils seulement. Ni le Président, ni les administrateurs ne les lisent. Aucune photo.
     match /dossiers_sensibles/{id} {
       function dossierValide(d) {
@@ -1737,6 +1923,7 @@ service cloud.firestore {
         && champsModifies().hasOnly(['nom', 'motif', 'tuteur', 'closLe', 'notes'])
         && request.resource.data.notes.hasAll(resource.data.notes);
     }
+
     // Chiffres sans noms, recopiés par l'application de la chargée genre ou du Directeur exécutif.
     match /statistiques_sociales/{annee} {
       function entiers(d, champs) {
@@ -1750,15 +1937,19 @@ service cloud.firestore {
         && request.resource.data.enfants is int && request.resource.data.familles is int && request.resource.data.dossiersOuverts is int
         && request.resource.data.femmesAccompagnees is int && request.resource.data.femmesFormees is int && request.resource.data.hommesFormes is int;
     }
+  }
 
-    // --- Conseil d'administration
+  // --- Conseil d'administration
 
+  match /databases/{database}/documents {
     function voitConseil() {
       return aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'ca_lecture']);
     }
+
     function tientConseil() {
       return ecrit(['superadmin', 'secretaire_general']);
     }
+
     // Un projet de procès-verbal se corrige. La copie signée le fige.
     match /proces_verbaux/{numero} {
       allow read: if voitConseil();
@@ -1771,11 +1962,13 @@ service cloud.firestore {
         && (resource == null ? request.resource.data.signe == false : resource.data.signe == false)
         && (!request.resource.data.signe || existsAfter(chemin('copies_conseil', numero)));
     }
+
     match /copies_conseil/{numero} {
       allow read: if voitConseil();
       allow create: if tientConseil() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image)
         && existsAfter(chemin('proces_verbaux', numero)) && getAfter(chemin('proces_verbaux', numero)).data.signe == true;
     }
+
     // Actes, résolutions et décisions. Une décision stratégique attend la validation du Président.
     match /actes/{id} {
       allow read: if voitConseil() || aRole(['directeur']);
@@ -1785,6 +1978,7 @@ service cloud.firestore {
         && datePassee(request.resource.data.date) && request.resource.data.strategique is bool
         && (request.resource.data.pv == null || dejaAu('proces_verbaux', request.resource.data.pv));
     }
+
     match /validations_actes/{id} {
       allow read: if voitConseil() || aRole(['directeur']);
       allow create: if request.resource.data.keys().hasOnly(['valide', 'motif', 'qualite', 'delegation', 'par', 'parNom', 'le', 'pour', 'assistance'])
@@ -1793,15 +1987,19 @@ service cloud.firestore {
         && parPresidence(request.resource.data, 'decisions', 0)
         && autreQueSonAuteur(request.resource.data, get(chemin('actes', id)).data.par, get(chemin('actes', id)).data);
     }
+  }
 
-    // --- Courrier et archives
+  // --- Courrier et archives
 
+  match /databases/{database}/documents {
     function voitCourrier() {
       return aRole(['superadmin', 'admin_technique', 'president', 'secretaire_general', 'directeur', 'secretaire']);
     }
+
     function tientCourrier() {
       return ecrit(['superadmin', 'secretaire']);
     }
+
     // Le numéro est l'identifiant : deux courriers ne peuvent pas porter le même.
     match /courriers/{numero} {
       allow read: if voitCourrier();
@@ -1816,11 +2014,13 @@ service cloud.firestore {
         && (resource.data.suite == 'a_traiter' && request.resource.data.suite == 'traite'
           || resource.data.suite in ['traite', 'envoye'] && request.resource.data.suite == 'archive');
     }
+
     match /copies_courriers/{numero} {
       allow read: if voitCourrier();
       allow create: if tientCourrier() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image)
         && existsAfter(chemin('courriers', numero));
     }
+
     match /archives/{cote} {
       allow read: if voitCourrier();
       allow create: if tientCourrier() && signeParLui(request.resource.data)
@@ -1831,26 +2031,17 @@ service cloud.firestore {
         && datePassee(request.resource.data.date)
         && (request.resource.data.courrier == null || dejaAu('courriers', request.resource.data.courrier));
     }
+
     match /copies_archives/{cote} {
       allow read: if voitCourrier();
       allow create: if tientCourrier() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image)
         && existsAfter(chemin('archives', cote));
     }
+  }
 
-    // --- Dons et donateurs
+  // --- Dons et donateurs
 
-    function voitDons() {
-      return aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'directeur', 'comptable']);
-    }
-    // Recette d'un don en argent, créée avec lui.
-    function recetteDUnDon(id, e) {
-      let d = getAfter(chemin('dons', id)).data;
-      return e.get('donId', '') == id && e.type == 'recette' && e.rubrique == 'don'
-        && e.keys().hasOnly(['type', 'rubrique', 'donId', 'date', 'annee', 'montant', 'devise', 'taux', 'cents', 'compte', 'libelle', 'saisiPar', 'creeLe'])
-        && compteValide(e.compte) && d.creeLe == request.time && d.nature == 'argent'
-        && d.montant == e.montant && d.devise == e.devise && d.taux == e.taux && d.cents == e.cents && d.date == e.date && d.compte == e.compte
-        && e.libelle == 'Don DON-' + d.numero + '/' + d.date.split('-')[0];
-    }
+  match /databases/{database}/documents {
     match /donateurs/{id} {
       function contactsValides(d) {
         return texteCourt(d.contact, 0) && texteCourt(d.telephone, 0) && texteCourt(d.email, 0) && texteCourt(d.adresse, 0);
@@ -1862,6 +2053,7 @@ service cloud.firestore {
       // Le nom figure sur les reçus : il ne change pas.
       allow update: if saisitFinances() && champsModifies().hasOnly(['contact', 'telephone', 'email', 'adresse']) && contactsValides(request.resource.data);
     }
+
     // Un don s'ajoute avec son numéro, son reçu public et sa recette ou son bien. Il ne se modifie pas.
     match /dons/{id} {
       function natureCoherente(d) {
@@ -1885,6 +2077,7 @@ service cloud.firestore {
         && numeroNouveau('don', request.resource.data.numero, id)
         && getAfter(chemin('recus_publics', request.resource.data.codePublic)).data.numero == request.resource.data.numero;
     }
+
     match /pieces_dons/{id} {
       allow read: if voitDons();
       allow create: if saisitFinances() && request.resource.data.keys().hasOnly(['image', 'par', 'le'])
@@ -1892,15 +2085,19 @@ service cloud.firestore {
         && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
         && getAfter(chemin('dons', id)).data.par == request.auth.uid && getAfter(chemin('dons', id)).data.creeLe == request.time;
     }
+  }
 
-    // --- Inventaire
+  // --- Inventaire
 
-    function voitInventaire() {
-      return voitDons() || aRole(['secretaire']);
-    }
+  match /databases/{database}/documents {
     function tientInventaire() {
       return ecrit(['superadmin', 'secretaire']);
     }
+
+    function sortie(id) {
+      return get(chemin('sorties', id)).data;
+    }
+
     // Ce que le secrétaire administratif voit d'une dépense payée, pour inscrire le bien acheté.
     match /achats/{id} {
       allow read: if voitInventaire();
@@ -1911,6 +2108,7 @@ service cloud.firestore {
         && getAfter(chemin('ecritures', id)).data.date == request.resource.data.date
         && getAfter(chemin('ecritures', id)).data.cents == request.resource.data.cents;
     }
+
     // Un bien porte l'identifiant de sa dépense ou de son don : la même origine ne s'inscrit qu'une fois.
     match /biens/{id} {
       function lieuValide(b) {
@@ -1935,6 +2133,7 @@ service cloud.firestore {
         && numeroNouveau('bien', request.resource.data.numero, id);
       allow update: if tientInventaire() && champsModifies().hasOnly(['emplacement', 'detenteur', 'etat']) && lieuValide(request.resource.data);
     }
+
     // Demande de sortie : même circuit que les dépenses, selon la valeur d'acquisition. Après un refus, le rang suivant.
     match /sorties/{id} {
       function rangPermis(s) {
@@ -1954,17 +2153,17 @@ service cloud.firestore {
         && (request.resource.data.motif == 'vente' ? request.resource.data.prix is int && request.resource.data.prix > 0 : request.resource.data.prix == null)
         && texteCourt(request.resource.data.explication, 1);
     }
-    function sortie(id) {
-      return get(chemin('sorties', id)).data;
-    }
+
     match /avis_sorties/{id} {
       allow read: if voitInventaire();
       allow create: if avisValable(request.resource.data, sortie(id), sortie(id).par) && !exists(chemin('decisions_sorties', id));
     }
+
     match /decisions_sorties/{id} {
       allow read: if voitInventaire();
       allow create: if decisionValable(request.resource.data, sortie(id), sortie(id).par, auDessus(sortie(id).cents), chemin('avis_sorties', id), sortie(id).cents);
     }
+
     // Inventaire annuel : ouvert pour l'année en cours, puis terminé une fois. Les biens cochés sont figés avec lui.
     match /inventaires/{annee} {
       allow read: if voitInventaire();
@@ -1977,6 +2176,7 @@ service cloud.firestore {
         && champsModifies().hasOnly(['closLe', 'closPar', 'closParNom'])
         && request.resource.data.closLe == request.time && request.resource.data.closPar == request.auth.uid && texteCourt(request.resource.data.closParNom, 1);
     }
+
     match /pointages/{id} {
       allow read: if voitInventaire();
       allow create, update: if tientInventaire() && signeParLui(request.resource.data)
@@ -1985,9 +2185,11 @@ service cloud.firestore {
         && request.resource.data.vu is bool && dejaAu('biens', request.resource.data.bienId)
         && get(chemin('inventaires', string(request.resource.data.annee))).data.closLe == null;
     }
+  }
 
-    // --- Messages aux membres. L'application note seulement ce que la personne a confirmé avoir envoyé.
+  // --- Messages aux membres. L'application note seulement ce que la personne a confirmé avoir envoyé.
 
+  match /databases/{database}/documents {
     match /envois/{id} {
       allow read: if aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'directeur', 'comptable', 'secretaire']);
       allow create: if ecrit(['superadmin', 'comptable', 'secretaire']) && signeParLui(request.resource.data)
@@ -2000,12 +2202,15 @@ service cloud.firestore {
         && request.resource.data.confirmes.size() == resource.data.confirmes.size() + 1
         && request.resource.data.confirmes.hasAll(resource.data.confirmes);
     }
+  }
 
-    // --- Messagerie et forum. Le super admin ne lit que ses propres conversations.
+  // --- Messagerie et forum. Le super admin ne lit que ses propres conversations.
 
+  match /databases/{database}/documents {
     function texteDeMessage(t) {
       return t is string && t.size() > 0 && t.size() <= 4000;
     }
+
     function signeDernier(d) {
       return d.dernierPar == request.auth.uid && d.dernierLe == request.time;
     }

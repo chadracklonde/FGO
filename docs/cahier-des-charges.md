@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.12, 1er janvier 2027. Nom de la plateforme à choisir.
+Version 1.13, 1er janvier 2027. Nom de la plateforme à choisir.
 
 La version 1.2 est validée, avec les points qu'elle marquait « proposition ». Les ajouts suivants viennent des demandes et réponses données depuis.
 
@@ -26,6 +26,7 @@ L'application est en français.
 12. Inventaire
 13. Communication
 14. États annuels
+15. Messagerie et forum internes
 
 ## 3. Paramètres
 
@@ -238,6 +239,17 @@ La liste à payer approuvée vaut approbation de la dépense.
 
 - Annonces et rappels de cotisation préparés par l'application, à partir de modèles, pour un membre ou un groupe.
 - Envoi par WhatsApp ou SMS depuis le téléphone, confirmé par l'utilisateur. L'envoi automatique est payant et reste pour plus tard.
+
+### Messagerie et forum internes (à construire après le premier lot)
+
+- Chat en texte pour l'équipe dirigeante : conversations à deux et en groupe, messages non lus.
+- Forum : sujets et réponses.
+- Écriture possible hors ligne, envoi au retour du réseau.
+- L'application ne sonne pas quand elle est fermée. Les urgences passent par WhatsApp.
+- Les messages ne sont pas chiffrés de bout en bout : la personne qui administre Firebase peut les lire. Les utilisateurs en sont informés.
+- Un message envoyé ne se modifie pas.
+- Proposition : l'équipe dirigeante réunit le conseil d'administration, le Directeur exécutif, le secrétaire général, le secrétaire, le comptable et le super admin.
+- Images et sonnerie : à réexaminer plus tard.
 
 ## 7. Cartes de membre et QR code
 

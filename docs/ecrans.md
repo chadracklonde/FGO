@@ -97,6 +97,13 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 | 40 | Formulaire et impression de la carte de service | à maquetter |
 | 41 | Vérification publique d'une carte de service | à maquetter |
 
+### Messagerie et forum
+
+| N° | Écran | État |
+|---|---|---|
+| 57 | Conversations et messages | à maquetter |
+| 58 | Forum : sujets et réponses | à maquetter |
+
 ### Documents imprimés du lot 2
 
 | N° | Écran | État |

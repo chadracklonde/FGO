@@ -1,6 +1,6 @@
 # Hub FGO : cahier des charges
 
-Version 2.5, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
+Version 2.6, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
 
 Cette version reprend tout le document sur la base des orientations du Président du conseil d'administration. En cas de contradiction avec ce qui était décidé ou construit, les orientations du Président l'emportent ; la section 13 donne la liste des points remplacés. Les décisions prises ensuite sur les comptes d'administration sont à la section 8.
 
@@ -354,13 +354,20 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 ### Dons et donateurs
 
 - Registre des donateurs : nom ou anonyme, contacts, date, montant et devise, ou description et valeur d'un don en nature.
-- Un don peut être réservé à un projet. L'application montre ce qui en reste.
-- Chaque don reçoit un reçu. Un don en argent devient une recette, un bien durable entre à l'inventaire.
+- Le comptable enregistre les dons et les donateurs. Le Président, le Trésorier général et le Directeur exécutif consultent.
+- Un don peut être réservé à un projet. L'application montre ce qui en reste : les dépenses payées du projet s'imputent aux dons réservés, du plus ancien au plus récent.
+- Un don en argent devient une recette, rubrique Dons. Cette rubrique ne se choisit plus à la main.
+- Un bien durable reçu en don entre à l'inventaire, sans recette. Un don en nature non durable reste au registre, sans recette ni inventaire.
+- Chaque don reçoit un reçu, numéroté DON-A-000001/année (la lettre est la série de l'appareil, comme pour les autres reçus). Il porte le nom de la personne qui enregistre et un code QR, sans signature ni sceau.
+- Un don ne se modifie pas et ne s'efface pas. Il s'annule à la demande du comptable, avec l'accord du Directeur exécutif, ou du secrétaire général en son absence. L'annulation retire la recette, retire le bien de l'inventaire et marque le reçu public annulé.
 
 ### Inventaire
 
 - Bien, numéro, date et mode d'acquisition (achat ou don), valeur, emplacement, détenteur, état.
-- Sortie avec motif et approbation. Inventaire annuel à cocher.
+- Le secrétaire administratif tient l'inventaire. Le Président, le Trésorier général et le Directeur exécutif consultent. Le comptable voit la liste, le secrétaire général aussi, pour remplacer le Directeur exécutif absent.
+- Un bien acheté s'inscrit à partir d'une dépense approuvée et payée, qui donne sa valeur et sa date. Une dépense donne un seul bien. Un bien reçu en don s'inscrit avec le don.
+- Sortie (mise au rebut, vente, perte ou vol, don à un tiers) : même circuit que les dépenses, selon la valeur d'acquisition. Jusqu'au seuil, le Directeur exécutif approuve ; au-dessus, il donne son avis et le Président approuve. Le secrétaire général remplace le Directeur exécutif absent, et le Président sur délégation. Une sortie refusée peut être demandée à nouveau.
+- Inventaire annuel à cocher. À la clôture, un bien non coché est « non retrouvé ». Il reste inscrit jusqu'à une sortie approuvée.
 - Étiquettes à coller sur les biens : logo ou nom de la fondation, numéro d'inventaire, désignation et code QR. Le code ouvre la fiche du bien pour une personne connectée.
 - Deux modes d'impression au choix : feuille A4 de 40 étiquettes à découper (52,5 × 29,7 mm), pour plusieurs biens à la fois, ou une étiquette par bien sur une imprimante d'étiquettes (50 × 30 mm au départ, taille réglable dans les paramètres pour suivre le rouleau).
 - La feuille A4 sert d'abord, la fondation n'ayant pas encore d'imprimante d'étiquettes. Celle qu'elle achètera doit apparaître dans la fenêtre d'impression de l'appareil utilisé.
@@ -369,7 +376,9 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 ### Communication
 
 - Annonces et rappels de cotisation préparés par l'application, à partir de modèles, pour un membre ou un groupe.
-- Envoi par WhatsApp ou SMS depuis le téléphone, confirmé par l'utilisateur. L'envoi automatique est payant et reste pour plus tard.
+- Modèles : réunion, information générale, rappel de cotisation, second rappel. Le texte se modifie avant l'envoi ; le nom et le montant dû se remplissent pour chaque personne.
+- Envoi par WhatsApp ou SMS depuis le téléphone, une personne à la fois, confirmé par l'utilisateur. L'envoi automatique est payant et reste pour plus tard.
+- Le comptable et le secrétaire administratif envoient. Le Président, le Trésorier général et le Directeur exécutif consultent les envois.
 
 ### Messagerie et forum internes
 
@@ -384,7 +393,7 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 
 ### Notifications par e-mail (avec la messagerie et le forum)
 
-- Envoi immédiat à qui doit agir : dépense à approuver (Directeur exécutif, puis Président après l'avis), annulation de reçu à approuver, carte à valider, budget à transmettre, à examiner ou à approuver, décision stratégique à valider, activité à valider.
+- Envoi immédiat à qui doit agir : dépense à approuver (Directeur exécutif, puis Président après l'avis), sortie d'un bien à approuver (même ordre), annulation de reçu ou de don à approuver, carte à valider, budget à transmettre, à examiner ou à approuver, décision stratégique à valider, activité à valider.
 - Une fois par jour : un résumé des messages et des sujets non lus.
 - L'e-mail part quand l'appareil de l'auteur est connecté. Il ne reprend pas le contenu du message ni de montant.
 - Envoi par un relais Google Apps Script depuis un compte de la fondation, sans frais. Un compte Google ordinaire écrit à 100 destinataires par jour, un compte Google Workspace à 1 500 ([quotas](https://developers.google.com/apps-script/guides/services/quotas)). À essayer avant de s'y engager.
@@ -415,6 +424,7 @@ Propositions :
 |---|---|---|
 | Fiche d'adhésion | à la main, sur la fiche imprimée | signatures manuscrites, fiche signée conservée |
 | Reçu | aucun sceau, nom de la personne qui encaisse | numéro unique et QR code |
+| Reçu de don | ni signature ni sceau, nom de la personne qui enregistre | numéro unique et QR code |
 | Carte de membre, carte de service | signature, nom et titre de la personne qui valide la carte, avec le sceau | QR code |
 
 - Sans validation, la carte s'imprime sans signature ni sceau, pour être signée à la main.
@@ -427,18 +437,18 @@ Propositions :
 - La signature du Directeur exécutif enregistrée avant cette règle reste utilisée pour ses cartes, si elle est à son nom.
 - Les images ne sont jamais placées dans le dépôt GitHub.
 - Une image imprimée peut être recopiée. Le QR code permet de vérifier le document dans la base, une fois la saisie synchronisée.
-- La page de vérification d'un reçu montre seulement son numéro, sa date, son montant et s'il est annulé.
+- La page de vérification d'un reçu montre seulement son numéro, sa date, son montant et s'il est annulé. Celle d'un reçu de don montre la même chose, avec la valeur estimée pour un don en nature, sans le nom du donateur.
 
 ## 8. Utilisateurs et droits d'accès
 
 | N° | Profil | Accès |
 |---|---|---|
-| 1 | Président | lecture générale ; approuve les dépenses au-dessus du seuil, les budgets et les décisions stratégiques ; délègue ; règle le seuil ; voit la liste des comptes |
-| 2 | Trésorier général | lecture des finances, des pièces, de la paie, des budgets et des rapports ; marque « vérifié » ou observe |
-| 3 | Secrétaire général | procès-verbaux et actes ; remplace le Directeur exécutif absent pour les dépenses, les cartes et les reçus ; prérogatives du Président sur délégation |
-| 4 | Directeur exécutif | gestion générale ; approuve dans son seuil et donne son avis au-dessus ; valide les activités, les cartes et les reçus ; corrige une adhésion ; exempte de cotisation |
-| 5 | Comptable | cotisations, recettes, demandes de dépense, paiements autorisés, rapprochements, budget, paie, clôture, états financiers ; n'approuve rien |
-| 6 | Secrétaire administratif | membres, adhésions, fiches des agents, courrier, archives ; remplace le comptable pour les cotisations si une date le permet |
+| 1 | Président | lecture générale ; approuve les dépenses au-dessus du seuil, les budgets et les décisions stratégiques ; délègue ; règle le seuil ; voit la liste des comptes ; approuve la sortie des biens au-dessus du seuil ; consulte les dons, l'inventaire et les envois |
+| 2 | Trésorier général | lecture des finances, des pièces, de la paie, des budgets et des rapports ; marque « vérifié » ou observe ; consulte les dons, l'inventaire et les envois |
+| 3 | Secrétaire général | procès-verbaux et actes ; remplace le Directeur exécutif absent pour les dépenses, les cartes et les reçus ; prérogatives du Président sur délégation ; remplace aussi le Directeur exécutif absent pour l'annulation des dons et la sortie des biens |
+| 4 | Directeur exécutif | gestion générale ; approuve dans son seuil et donne son avis au-dessus ; valide les activités, les cartes et les reçus ; corrige une adhésion ; exempte de cotisation ; donne son accord à l'annulation d'un don ; approuve la sortie des biens dans son seuil ; consulte les dons, l'inventaire et les envois |
+| 5 | Comptable | cotisations, recettes, demandes de dépense, paiements autorisés, rapprochements, budget, paie, clôture, états financiers ; n'approuve rien ; dons et donateurs, messages aux membres |
+| 6 | Secrétaire administratif | membres, adhésions, fiches des agents, courrier, archives ; remplace le comptable pour les cotisations si une date le permet ; inventaire, étiquettes, messages aux membres |
 | 7 | Chargé des projets | projets, budgets prévisionnels, activités, indicateurs, rapports techniques, demandes de financement |
 | 8 | Chargée genre, famille, enfant et associations féminines | bénéficiaires, associations, dossiers sensibles, formations, rapports et indicateurs |
 | 9 | Administrateur technique | comptes, paramètres, appareils, journal, sauvegarde |
@@ -575,8 +585,11 @@ Si l'association dispose plus tard d'un budget, les photos pourront passer dans 
 | dossiers_sensibles | Enfants et familles, accès restreint | numéro, motif, responsable, suivi |
 | validations_activites, validations_sociales | Validation des activités par le Directeur | activité, décision, motif |
 | statistiques_sociales | Chiffres sans noms | totaux par période |
-| dons | Dons et donateurs | donateur, date, montant ou bien, devise, projet |
-| inventaire | Biens | numéro, bien, acquisition, valeur, détenteur, état |
+| donateurs, dons, pieces_dons | Dons et donateurs | nom, contacts ; numéro, donateur, date, montant ou bien, devise, projet ; pièce |
+| achats | Dépenses payées qui peuvent entrer à l'inventaire, lues par le secrétaire administratif | numéro, libellé, date, valeur |
+| biens, sorties, avis_sorties, decisions_sorties | Inventaire et circuit de sortie | numéro, bien, acquisition, valeur, emplacement, détenteur, état ; motif, avis, décision |
+| inventaires, pointages | Inventaire annuel | année, clôture ; bien vu ou non |
+| envois | Messages aux membres | modèle, texte, moyen d'envoi, personnes dont l'envoi est confirmé |
 | suppressions | Preuve d'une suppression par le super administrateur | objet, motif, ligne du journal |
 | journal | Trace des actions, que personne ne modifie ni n'efface | auteur, action, objet, date, motif |
 

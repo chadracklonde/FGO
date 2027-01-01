@@ -78,13 +78,20 @@ export function modifierMembre(uid: string, m: Membre, champs: Partial<Omit<Memb
 
 /**
  * Reprend l'ancienne liste : des fiches à compléter, sans versement ni recette.
+ * Une adhésion qui n'est pas antérieure à la mise en service est rendue.
  * La catégorie est celle dont l'adhésion correspond au montant ; sinon la ligne est rendue.
  */
-export function importerMembres(uid: string, lignes: LigneImportee[], categories: Categorie[]): { crees: Membre[]; sansCategorie: LigneImportee[] } {
+export function importerMembres(uid: string, lignes: LigneImportee[], categories: Categorie[], miseEnService: string): { crees: Membre[]; sansCategorie: LigneImportee[]; tropRecentes: LigneImportee[] } {
   exigerConnexion();
+  if (!miseEnService) throw new Error("La date de mise en service n'est pas réglée.");
   const crees: Membre[] = [];
   const sansCategorie: LigneImportee[] = [];
+  const tropRecentes: LigneImportee[] = [];
   for (const l of lignes) {
+    if (l.dateAdhesion >= miseEnService) {
+      tropRecentes.push(l);
+      continue;
+    }
     const mois = moisDe(l.dateAdhesion);
     const c = categories.find((x) => x.active && tarifDuMois(x.tarifs, mois).adhesionCents === l.montantCents);
     if (!c) {
@@ -111,7 +118,7 @@ export function importerMembres(uid: string, lignes: LigneImportee[], categories
       ),
     );
   }
-  return { crees, sansCategorie };
+  return { crees, sansCategorie, tropRecentes };
 }
 
 /** Lève une erreur si la photo n'est ni sur l'appareil ni accessible. */

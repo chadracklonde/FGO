@@ -1,9 +1,10 @@
 import { useState, type FormEvent, type HTMLInputTypeAttribute } from "react";
 import { Coquille } from "../composants/Coquille";
 import { Lien } from "../composants/Route";
+import { dateDeMiseEnService } from "../domaine/association";
 import { formatNumero } from "../domaine/numeros";
 import { estMineur, FICHE_VIDE, manquesDeLaFiche, nomComplet, numeroDeFiche, premierMoisApresAdhesion, SITUATIONS, STATUTS, type Membre, type SaisieFiche } from "../domaine/membre";
-import { aujourdhui, moisDe } from "../domaine/mois";
+import { aujourdhui, formatDate, moisDe } from "../domaine/mois";
 import { formatUsd, lireMontant } from "../domaine/montants";
 import { peutEditerFiches, peutEncaisser } from "../domaine/roles";
 import { tarifDuMois } from "../domaine/tarifs";
@@ -40,6 +41,7 @@ export function Adhesion() {
   const paye = lireMontant(f.adhesionPayee, "USD");
   const montant = f.ancien ? (paye === null ? null : formatUsd(paye)) : categorie ? formatUsd(tarifDuMois(categorie.tarifs, mois).adhesionCents) : null;
   const mineur = f.type === "personne" && f.dateNaissance !== "" && estMineur(f.dateNaissance, jour);
+  const miseEnService = dateDeMiseEnService(d.association);
   const appareil = lireAppareil(d.utilisateur.uid);
 
   async function choisirPhoto(fichier: File | undefined) {
@@ -54,7 +56,7 @@ export function Adhesion() {
 
   function enregistrer(e: FormEvent) {
     e.preventDefault();
-    const manque = manquesDeLaFiche(f, jour);
+    const manque = manquesDeLaFiche(f, jour, miseEnService);
     if (manque.length) return setErreur(`Pour enregistrer, complétez : ${manque.join(", ")}.`);
     if (!d.complet || !appareil) return setErreur("Cet appareil doit se connecter une première fois à internet pour recevoir les données et sa série de numéros.");
     setCree(creerMembre(d.utilisateur.uid, f, categorie!, photo));
@@ -134,9 +136,10 @@ export function Adhesion() {
             <div className="col" style={{ gap: 4 }}><span className="etiquette">Montant d'adhésion</span><strong style={{ fontSize: 22, color: "#1b7a2f" }} className="num">{montant ?? (f.ancien ? "À saisir" : "Selon la catégorie")}</strong></div>
           </div>
           <div className="col" style={{ gap: 6 }}>
-            <label className="ck"><input type="checkbox" checked={f.ancien} onChange={(e) => mettre({ ancien: e.target.checked, adhesionPayee: "" })} /><span>Membre déjà enregistré avant la mise en service</span></label>
+            <label className="ck"><input type="checkbox" checked={f.ancien} disabled={!miseEnService} onChange={(e) => mettre({ ancien: e.target.checked, adhesionPayee: "" })} /><span>Membre déjà enregistré avant la mise en service{miseEnService && ` (${formatDate(miseEnService)})`}</span></label>
             {f.ancien && <div className="g3 fixe">{champ("adhesionPayee", "Adhésion déjà payée (USD)", "text", { inputMode: "decimal", autoComplete: "off" })}</div>}
             <p className="note">{f.ancien ? "Ce montant est noté sur la fiche, sans reçu ni recette. L'adhésion est considérée comme payée à la date d'adhésion." : "Un nouveau membre paie l'adhésion au tarif de sa catégorie."}</p>
+            {!miseEnService && <p className="note">Le super admin doit d'abord régler la date de mise en service pour enregistrer un ancien membre.</p>}
           </div>
           {!f.premierMoisDu && <p className="note">Si vous ne changez pas le premier mois dû, il suivra le mois où l'adhésion sera entièrement payée.</p>}
           <div className="col" style={{ gap: 6 }} role="group" aria-label="Situation">

@@ -38,7 +38,8 @@ service cloud.firestore {
 
     match /parametres/{id} {
       allow read: if actif();
-      allow create, update: if administre();
+      allow create, update: if administre()
+        && (!('miseEnService' in request.resource.data) || request.resource.data.miseEnService == '' || dateValide(request.resource.data.miseEnService));
     }
 
     match /categories/{id} {
@@ -111,9 +112,13 @@ service cloud.firestore {
       return !exists(chemin) && getAfter(chemin).data.pour == pour;
     }
 
-    function ancienMembre(m) {
-      return m.ancien == true && datePassee(m.dateAdhesion)
-        && (m.reprises.size() == 0 && m.adhesionCents == 0
+    // Date réglée par le super admin. Tant qu'elle manque, aucun ancien membre n'est accepté.
+    function avantMiseEnService(m) {
+      let debut = get(/databases/$(database)/documents/parametres/association).data.miseEnService;
+      return m.ancien == true && dateValide(debut) && datePassee(m.dateAdhesion) && m.dateAdhesion < debut;
+    }
+    function adhesionDejaPayee(m) {
+      return (m.reprises.size() == 0 && m.adhesionCents == 0
           || m.reprises.size() == 1 && m.reprises[0].keys().hasOnly(['type', 'cents', 'date']) && m.reprises[0].type == 'adhesion'
             && m.reprises[0].cents == m.adhesionCents && m.reprises[0].date == m.dateAdhesion);
     }
@@ -127,9 +132,12 @@ service cloud.firestore {
         // Les sommes reçues avant la mise en service engagent l'argent de la fondation.
         // Le secrétaire n'en note qu'une, à la création : l'adhésion déjà payée d'un ancien membre.
         && (request.resource.data.reprises.size() == 0 && request.resource.data.ancien == false
-          || ancienMembre(request.resource.data)
-          || aRole(['superadmin', 'ca_ecriture']));
+          || avantMiseEnService(request.resource.data)
+            && (adhesionDejaPayee(request.resource.data) || aRole(['superadmin', 'ca_ecriture'])));
       allow update: if !champsModifies().hasAny(['numero', 'creePar', 'annee'])
+        && (!champsModifies().hasAny(['ancien', 'dateAdhesion', 'reprises'])
+          || request.resource.data.ancien == false && request.resource.data.reprises.size() == 0
+          || avantMiseEnService(request.resource.data))
         && (editeFiches()
             && request.resource.data.get('statut', 'actif') in ['actif', 'suspendu', 'sorti']
             && (!champsModifies().hasAny(['reprises', 'ancien', 'adhesionCents']) || aRole(['superadmin', 'ca_ecriture']))
@@ -156,9 +164,12 @@ service cloud.firestore {
       return aRole(['superadmin', 'ca_ecriture', 'comptable'])
         || actif() && moi().remplacantJusquau != null && date <= moi().remplacantJusquau;
     }
+    function dateValide(d) {
+      return d is string && d.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
     // Kindu est à UTC+2.
     function datePassee(d) {
-      return d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+      return dateValide(d)
         && timestamp.date(int(d.split('-')[0]), int(d.split('-')[1]), int(d.split('-')[2])) <= request.time + duration.value(2, 'h');
     }
     function montantsCoherents(v) {

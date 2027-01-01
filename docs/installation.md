@@ -44,4 +44,15 @@ Tant que l'écran Utilisateurs n'est pas construit, les autres comptes se créen
 
 Tant que l'écran Paramètres n'est pas construit, l'adresse, le téléphone et l'e-mail de la fondation se saisissent dans la console : collection `parametres`, document `association`, champs `adresse`, `telephone` et `email`. Ils apparaissent sur la carte de membre.
 
+## Régler la date de mise en service
+
+Le super admin règle cette date avant toute reprise des anciens membres. Tant que l'écran Paramètres n'est pas construit, elle se saisit dans la console : collection `parametres`, document `association`, champ `miseEnService`, type string, au format `AAAA-MM-JJ` (par exemple `2027-02-01`).
+
+- Un ancien membre doit avoir une date d'adhésion antérieure à cette date. L'application et les règles de sécurité refusent les autres, pour tous les rôles.
+- Si le champ manque, est vide ou n'a pas ce format, aucun ancien membre ne peut être enregistré. Les nouveaux membres ne sont pas concernés.
+- La console ne vérifie pas le format : relire la date après la saisie. Elle s'affiche sur le formulaire d'adhésion, à côté de la case « Membre déjà enregistré avant la mise en service ».
+- Changer la date ne modifie pas les fiches déjà enregistrées.
+
+## Avant les premières impressions
+
 Avant d'imprimer la première carte ou le premier reçu, renseigner `VITE_URL_PUBLIQUE` : les codes QR imprimés gardent cette adresse.

@@ -7,6 +7,7 @@ let env: RulesTestEnvironment;
 beforeAll(async () => { env = await ouvrir(); });
 afterAll(() => env.cleanup());
 beforeEach(() => semer(env, {
+  "parametres/association": { nom: "Essai", miseEnService: "2026-12-01" },
   "appareils/A": { uid: "secretaire", creeLe: 1 },
   "appareils/B": { uid: "comptable", creeLe: 1 },
   "appareils/C": { uid: "admin", creeLe: 1 },
@@ -52,7 +53,7 @@ test("le secrétaire ne touche plus à l'adhésion ni aux reprises une fois la f
 });
 
 test("le super admin et le conseil notent aussi les cotisations reçues avant la mise en service", async () => {
-  const reprise = { ancien: true, reprises: [{ type: "adhesion", cents: 500, date: "2026-07-03" }, { type: "cotisation", cents: 1000, date: "2026-09-01" }] };
+  const reprise = { ancien: true, dateAdhesion: "2026-07-03", reprises: [{ type: "adhesion", cents: 500, date: "2026-07-03" }, { type: "cotisation", cents: 1000, date: "2026-09-01" }] };
   await accepte(creer("admin", "C", reprise));
 });
 
@@ -79,4 +80,37 @@ test("les photos : image légère, écrite par qui modifie les fiches", async ()
   await refuse(setDoc(doc(en(env, "comptable"), "photos/m1"), { image }));
   await refuse(setDoc(doc(en(env, "secretaire"), "photos/m1"), { image: "https://exemple.org/x.png" }));
   await refuse(setDoc(doc(en(env, "secretaire"), "photos/m1"), { image: image + "A".repeat(80000) }));
+});
+
+test("un ancien membre a adhéré avant la mise en service, quel que soit le rôle", async () => {
+  const ancien = (dateAdhesion: string | null) => ({ ancien: true, adhesionCents: 0, dateAdhesion, reprises: [] });
+  for (const [uid, serie] of [["secretaire", "A"], ["admin", "C"]] as const) {
+    await refuse(creer(uid, serie, ancien("2026-12-01")));
+    await refuse(creer(uid, serie, ancien(null)));
+  }
+  await refuse(creer("admin", "C", { ancien: false, dateAdhesion: "2026-07-03", reprises: [{ type: "cotisation", cents: 1000, date: "2026-09-01" }] }));
+  await accepte(creer("secretaire", "A", ancien("2026-11-30")));
+  const fiche = doc(en(env, "secretaire"), "membres/n1");
+  await refuse(updateDoc(fiche, { dateAdhesion: "2026-12-01" }));
+  await accepte(updateDoc(fiche, { dateAdhesion: "2026-10-01" }));
+  await accepte(updateDoc(fiche, { telephone: "000" }));
+  await refuse(updateDoc(doc(en(env, "admin"), "membres/m1"), { ancien: true, dateAdhesion: "2026-12-01" }));
+});
+
+test("sans date de mise en service valable, aucun ancien membre ; un nouveau membre passe", async () => {
+  const ancien = { ancien: true, adhesionCents: 0, dateAdhesion: "2024-05-02", reprises: [] };
+  for (const miseEnService of [undefined, "", "31/12/2026"]) {
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore() as never, "parametres/association"), miseEnService === undefined ? { nom: "Essai" } : { nom: "Essai", miseEnService }));
+    await refuse(creer("secretaire", "A", ancien));
+    await refuse(creer("admin", "C", ancien));
+  }
+  await accepte(creer("secretaire", "A"));
+});
+
+test("seul le super admin règle la mise en service, au bon format", async () => {
+  const regler = (uid: string, miseEnService: unknown) => updateDoc(doc(en(env, uid), "parametres/association"), { miseEnService });
+  for (const uid of ["ca", "secretaire", "directeur", "comptable"]) await refuse(regler(uid, "2027-01-01"));
+  await refuse(regler("admin", "01/01/2027"));
+  await accepte(regler("admin", "2027-01-01"));
+  await accepte(regler("admin", ""));
 });

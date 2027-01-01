@@ -1,3 +1,4 @@
+import { dateDeMiseEnService } from "../../src/domaine/association";
 import { expect, test } from "vitest";
 import { adhesionALInscription, changerStatut, civilite, estMineur, FICHE_VIDE, initiales, manquesDeLaFiche, nomComplet, premierMoisApresAdhesion, type SaisieFiche } from "../../src/domaine/membre";
 
@@ -16,10 +17,10 @@ test("mineur jusqu'à la veille des 18 ans", () => {
 });
 
 test("ce qui manque pour enregistrer une fiche", () => {
-  expect(manquesDeLaFiche(fiche(), "2027-01-01")).toEqual([]);
-  expect(manquesDeLaFiche({ ...FICHE_VIDE }, "2027-01-01")).toEqual(["le nom", "le prénom", "la catégorie", "la déclaration"]);
-  expect(manquesDeLaFiche(fiche({ type: "groupe", prenom: "" }), "2027-01-01")).toEqual([]);
-  expect(manquesDeLaFiche(fiche({ dateNaissance: "2027-01-02" }), "2027-01-01")).toEqual(["une date de naissance passée"]);
+  expect(manquesDeLaFiche(fiche(), "2027-01-01", "")).toEqual([]);
+  expect(manquesDeLaFiche({ ...FICHE_VIDE }, "2027-01-01", "")).toEqual(["le nom", "le prénom", "la catégorie", "la déclaration"]);
+  expect(manquesDeLaFiche(fiche({ type: "groupe", prenom: "" }), "2027-01-01", "")).toEqual([]);
+  expect(manquesDeLaFiche(fiche({ dateNaissance: "2027-01-02" }), "2027-01-01", "")).toEqual(["une date de naissance passée"]);
 });
 
 test("nom affiché, initiales et civilité", () => {
@@ -46,8 +47,22 @@ test("un nouveau membre paie l'adhésion au tarif de sa catégorie, quoi qu'on s
 
 test("un autre montant n'est accepté que pour un membre déjà enregistré avant la mise en service", () => {
   expect(adhesionALInscription(fiche({ ancien: true, adhesionPayee: "3,50" }), 500)).toBe(350);
-  expect(manquesDeLaFiche(fiche({ ancien: true, adhesionPayee: "3", dateAdhesion: "2024-05-02" }), "2027-01-01")).toEqual([]);
-  expect(manquesDeLaFiche(fiche({ ancien: true, adhesionPayee: "", dateAdhesion: "2024-05-02" }), "2027-01-01")).toEqual(["le montant d'adhésion déjà payé"]);
-  expect(manquesDeLaFiche(fiche({ ancien: true, adhesionPayee: "3", dateAdhesion: "" }), "2027-01-01")).toEqual(["la date d'adhésion"]);
-  expect(manquesDeLaFiche(fiche({ ancien: true, adhesionPayee: "3", dateAdhesion: "2027-01-02" }), "2027-01-01")).toEqual(["une date d'adhésion passée"]);
+  expect(manquesDeLaFiche(fiche({ ancien: true, adhesionPayee: "3", dateAdhesion: "2024-05-02" }), "2027-01-01", "2026-12-01")).toEqual([]);
+  expect(manquesDeLaFiche(fiche({ ancien: true, adhesionPayee: "", dateAdhesion: "2024-05-02" }), "2027-01-01", "2026-12-01")).toEqual(["le montant d'adhésion déjà payé"]);
+  expect(manquesDeLaFiche(fiche({ ancien: true, adhesionPayee: "3", dateAdhesion: "" }), "2027-01-01", "2026-12-01")).toEqual(["la date d'adhésion"]);
+  expect(manquesDeLaFiche(fiche({ ancien: true, adhesionPayee: "3", dateAdhesion: "2027-01-02" }), "2027-01-01", "2026-12-01")).toEqual(["une date d'adhésion passée"]);
+});
+
+test("un ancien membre a une date d'adhésion antérieure à la mise en service, réglée par le super admin", () => {
+  const ancien = (dateAdhesion: string, miseEnService: string) => manquesDeLaFiche(fiche({ ancien: true, adhesionPayee: "3", dateAdhesion }), "2027-01-01", miseEnService);
+  expect(ancien("2026-11-30", "2026-12-01")).toEqual([]);
+  expect(ancien("2026-12-01", "2026-12-01")).toEqual(["une date d'adhésion antérieure au 01/12/2026"]);
+  expect(ancien("2024-05-02", "")).toEqual(["la date de mise en service, à régler par le super admin"]);
+  // Un nouveau membre n'en dépend pas.
+  expect(manquesDeLaFiche(fiche(), "2027-01-01", "")).toEqual([]);
+});
+
+test("une date de mise en service mal saisie compte comme non réglée", () => {
+  expect(dateDeMiseEnService({ miseEnService: "2026-12-01" })).toBe("2026-12-01");
+  for (const x of ["", "31/12/2026", "2026-13-01", undefined, 5]) expect(dateDeMiseEnService({ miseEnService: x as string })).toBe("");
 });

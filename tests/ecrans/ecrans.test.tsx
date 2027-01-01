@@ -122,9 +122,17 @@ test("la liste cherche et compte les membres", async () => {
 });
 
 test("adhésion : le secrétaire distingue un membre d'avant la mise en service et saisit ce qu'il a déjà payé", async () => {
-  afficher(<Adhesion />, "secretaire");
+  afficher(<Adhesion />, "secretaire", { association: { ...ASSOCIATION_DE_DEPART, miseEnService: aujourdhui() } });
   expect(screen.queryByLabelText(/Adhésion déjà payée/)).toBeNull();
   await userEvent.click(screen.getByLabelText(/déjà enregistré avant la mise en service/));
   await userEvent.type(screen.getByLabelText(/Adhésion déjà payée/), "3");
   expect(screen.getByText("3,00 $")).toBeTruthy();
+  await cliquer("Enregistrer la fiche");
+  expect(screen.getByRole("alert").textContent).toContain("une date d'adhésion antérieure au");
+});
+
+test("aucun ancien membre tant que la mise en service n'est pas réglée", () => {
+  afficher(<Adhesion />, "secretaire");
+  expect((screen.getByLabelText(/déjà enregistré avant la mise en service/) as HTMLInputElement).disabled).toBe(true);
+  expect(screen.getByText(/Le super admin doit d'abord régler la date de mise en service/)).toBeTruthy();
 });

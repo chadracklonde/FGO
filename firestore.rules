@@ -111,6 +111,13 @@ service cloud.firestore {
       return !exists(chemin) && getAfter(chemin).data.pour == pour;
     }
 
+    function ancienMembre(m) {
+      return m.ancien == true && datePassee(m.dateAdhesion)
+        && (m.reprises.size() == 0 && m.adhesionCents == 0
+          || m.reprises.size() == 1 && m.reprises[0].keys().hasOnly(['type', 'cents', 'date']) && m.reprises[0].type == 'adhesion'
+            && m.reprises[0].cents == m.adhesionCents && m.reprises[0].date == m.dateAdhesion);
+    }
+
     match /membres/{id} {
       allow read: if actif();
       allow create: if editeFiches()
@@ -118,7 +125,9 @@ service cloud.firestore {
         && request.resource.data.creePar == request.auth.uid
         && numeroNouveau('membre', request.resource.data.numero, id)
         // Les sommes reçues avant la mise en service engagent l'argent de la fondation.
+        // Le secrétaire n'en note qu'une, à la création : l'adhésion déjà payée d'un ancien membre.
         && (request.resource.data.reprises.size() == 0 && request.resource.data.ancien == false
+          || ancienMembre(request.resource.data)
           || aRole(['superadmin', 'ca_ecriture']));
       allow update: if !champsModifies().hasAny(['numero', 'creePar', 'annee'])
         && (editeFiches()

@@ -27,9 +27,6 @@ export const peutEncaisser = (u: Utilisateur, date: string): boolean =>
 
 export const peutEditerFiches = (u: Utilisateur): boolean => parmi(u, "superadmin", "ca_ecriture", "secretaire");
 
-/** Noter sur une fiche une somme reçue avant la mise en service, donc une adhésion hors tarif. */
-export const peutNoterReprise = (u: Utilisateur): boolean => parmi(u, "superadmin", "ca_ecriture");
-
 /** Le secrétaire général agit en l'absence du Directeur exécutif. */
 const dirige = (u: Utilisateur) => parmi(u, "directeur", "secretaire_general");
 

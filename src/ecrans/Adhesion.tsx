@@ -5,7 +5,7 @@ import { formatNumero } from "../domaine/numeros";
 import { estMineur, FICHE_VIDE, manquesDeLaFiche, nomComplet, numeroDeFiche, premierMoisApresAdhesion, SITUATIONS, STATUTS, type Membre, type SaisieFiche } from "../domaine/membre";
 import { aujourdhui, moisDe } from "../domaine/mois";
 import { formatUsd, lireMontant } from "../domaine/montants";
-import { peutEditerFiches, peutEncaisser, peutNoterReprise } from "../domaine/roles";
+import { peutEditerFiches, peutEncaisser } from "../domaine/roles";
 import { tarifDuMois } from "../domaine/tarifs";
 import { lireAppareil } from "../donnees/appareil";
 import { reduirePhoto } from "../donnees/images";
@@ -133,13 +133,11 @@ export function Adhesion() {
             </label>
             <div className="col" style={{ gap: 4 }}><span className="etiquette">Montant d'adhésion</span><strong style={{ fontSize: 22, color: "#1b7a2f" }} className="num">{montant ?? (f.ancien ? "À saisir" : "Selon la catégorie")}</strong></div>
           </div>
-          {peutNoterReprise(d.utilisateur) && (
-            <div className="col" style={{ gap: 6 }}>
-              <label className="ck"><input type="checkbox" checked={f.ancien} onChange={(e) => mettre({ ancien: e.target.checked, adhesionPayee: "" })} /><span>Membre déjà enregistré avant la mise en service</span></label>
-              {f.ancien && <div className="g3 fixe">{champ("adhesionPayee", "Adhésion déjà payée (USD)", "text", { inputMode: "decimal", autoComplete: "off" })}</div>}
-              <p className="note">{f.ancien ? "Ce montant est noté sur la fiche, sans reçu ni recette. L'adhésion est considérée comme payée à la date d'adhésion." : "Un nouveau membre paie l'adhésion au tarif de sa catégorie."}</p>
-            </div>
-          )}
+          <div className="col" style={{ gap: 6 }}>
+            <label className="ck"><input type="checkbox" checked={f.ancien} onChange={(e) => mettre({ ancien: e.target.checked, adhesionPayee: "" })} /><span>Membre déjà enregistré avant la mise en service</span></label>
+            {f.ancien && <div className="g3 fixe">{champ("adhesionPayee", "Adhésion déjà payée (USD)", "text", { inputMode: "decimal", autoComplete: "off" })}</div>}
+            <p className="note">{f.ancien ? "Ce montant est noté sur la fiche, sans reçu ni recette. L'adhésion est considérée comme payée à la date d'adhésion." : "Un nouveau membre paie l'adhésion au tarif de sa catégorie."}</p>
+          </div>
           {!f.premierMoisDu && <p className="note">Si vous ne changez pas le premier mois dû, il suivra le mois où l'adhésion sera entièrement payée.</p>}
           <div className="col" style={{ gap: 6 }} role="group" aria-label="Situation">
             <span className="etiquette">Situation</span>

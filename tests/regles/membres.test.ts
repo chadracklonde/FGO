@@ -29,9 +29,30 @@ test("le secrétaire crée une fiche avec son numéro, le comptable non", async 
   await accepte(creer("secretaire", "A"));
 });
 
-test("l'argent reçu avant la mise en service est noté par le super admin ou le conseil", async () => {
-  const reprise = { ancien: true, reprises: [{ type: "adhesion", cents: 500, date: "2026-07-03" }] };
-  await refuse(creer("secretaire", "A", reprise));
+test("le secrétaire enregistre un ancien membre : son adhésion déjà payée, et rien d'autre", async () => {
+  const ancien = { ancien: true, adhesionCents: 300, dateAdhesion: "2024-05-02", reprises: [{ type: "adhesion", cents: 300, date: "2024-05-02" }] };
+  await refuse(creer("comptable", "B", ancien));
+  await refuse(creer("secretaire", "A", { ...ancien, ancien: false }));
+  await refuse(creer("secretaire", "A", { ...ancien, adhesionCents: 500 }));
+  await refuse(creer("secretaire", "A", { ...ancien, reprises: [{ type: "adhesion", cents: 300, date: "2024-06-01" }] }));
+  await refuse(creer("secretaire", "A", { ...ancien, reprises: [{ type: "cotisation", cents: 300, date: "2024-05-02" }] }));
+  await refuse(creer("secretaire", "A", { ...ancien, reprises: [...ancien.reprises, { type: "cotisation", cents: 6000, date: "2024-06-01" }] }));
+  await refuse(creer("secretaire", "A", { ...ancien, reprises: [] }));
+  await refuse(creer("secretaire", "A", { ...ancien, dateAdhesion: "2099-01-01", reprises: [{ type: "adhesion", cents: 300, date: "2099-01-01" }] }));
+  await accepte(creer("secretaire", "A", ancien));
+});
+
+test("le secrétaire ne touche plus à l'adhésion ni aux reprises une fois la fiche créée", async () => {
+  await accepte(creer("secretaire", "A", { ancien: true, adhesionCents: 0, dateAdhesion: "2024-05-02", reprises: [] }));
+  const db = en(env, "secretaire");
+  await refuse(updateDoc(doc(db, "membres/n1"), { reprises: [{ type: "cotisation", cents: 6000, date: "2024-06-01" }] }));
+  await refuse(updateDoc(doc(db, "membres/n1"), { adhesionCents: 1 }));
+  await refuse(updateDoc(doc(db, "membres/n1"), { ancien: false }));
+  await refuse(updateDoc(doc(db, "membres/m1"), { ancien: true }));
+});
+
+test("le super admin et le conseil notent aussi les cotisations reçues avant la mise en service", async () => {
+  const reprise = { ancien: true, reprises: [{ type: "adhesion", cents: 500, date: "2026-07-03" }, { type: "cotisation", cents: 1000, date: "2026-09-01" }] };
   await accepte(creer("admin", "C", reprise));
 });
 

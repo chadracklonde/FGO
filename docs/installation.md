@@ -50,17 +50,13 @@ Le super admin règle cette date avant toute reprise des anciens membres. Elle s
 - Tant qu'elle n'est pas réglée, aucun ancien membre ne peut être enregistré. Les nouveaux membres ne sont pas concernés.
 - Changer la date ne modifie pas les fiches déjà enregistrées.
 
-## Ajouter les photos de la page de connexion
+## Photos de la page de connexion
 
-Le dépôt est public et les photos de la fondation n'y sont pas : `public/photos/` est ignoré par git. Avant `npm run build`, y déposer sur le poste qui construit l'application :
+Les deux images sont dans le dépôt :
 
-| Fichier | Taille |
+| Fichier | Format |
 |---|---|
-| `public/photos/connexion-ordinateur.webp` | environ 1200 px de large, 220 Ko au plus |
-| `public/photos/connexion-telephone.webp` | 1080 × 480 px, 150 Ko au plus |
+| `public/photos/connexion-ordinateur.webp` | 1150 × 1080 px |
+| `public/photos/connexion-telephone.webp` | 1080 × 480 px |
 
-- Les deux fichiers sont copiés dans `dist/photos/` et gardés sur l'appareil pour l'usage hors ligne. Après la construction, vérifier qu'ils s'y trouvent.
-- S'ils manquent, la construction réussit quand même et la page de connexion garde un fond bleu, sans photo ni légende.
-- Retouches admises : recadrage, lumière, couleur et netteté. Les personnes et les objets ne sont pas modifiés. Le voile bleu est ajouté par la feuille de style.
-
-La suite, jusqu'à l'ouverture du site, est décrite dans [mise-en-ligne.md](mise-en-ligne.md).
+Elles montrent des personnes reconnaissables. Pour les changer ou les retirer, remplacer ou supprimer ces fichiers. Sans eux, la page de connexion garde un fond bleu.

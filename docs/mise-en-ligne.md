@@ -11,7 +11,6 @@ Une mise en ligne d'essai a été faite le 1er janvier 2027 (base en `europe-wes
    - `VITE_URL_PUBLIQUE=https://app.fgeorgesokanda.org` : les codes QR imprimés gardent cette adresse. La régler avant la première carte et le premier reçu ;
    - `VITE_EMULATEURS=0`.
 3. Vérifier que `.env.local` et `.firebaserc` ne sont pas suivis par git.
-4. Déposer les deux photos de la page de connexion dans `public/photos/` (voir [installation.md](installation.md)).
 
 ## 2. Vérifications
 

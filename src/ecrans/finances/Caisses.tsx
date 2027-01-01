@@ -2,18 +2,18 @@ import { useState } from "react";
 import { useAction } from "../../composants/action";
 import { Lien } from "../../composants/Route";
 import type { AppareilEnregistre } from "../../domaine/administration";
-import { appareilsNonSynchronises, caissesACompter, controlerComptage, obstaclesALaCloture, souchesARegler } from "../../domaine/cloture";
+import { appareilsNonSynchronises, comptesARapprocher, obstaclesALaCloture, souchesARegler } from "../../domaine/cloture";
 import { deviseDuCompte, nomDuCompte, type CompteId } from "../../domaine/comptes";
 import { decouvert } from "../../domaine/depenses";
 import { soldes } from "../../domaine/livre";
 import { aujourdhui, formatDate } from "../../domaine/mois";
 import { equivalentCents, formatCdf, formatMontant, lireMontant } from "../../domaine/montants";
 import { controlerMouvement, estUnChange } from "../../domaine/operations";
-import { peutCloturer, peutRegler, peutSaisirFinances } from "../../domaine/roles";
+import { peutSaisirFinances } from "../../domaine/roles";
 import { lireSouches } from "../../domaine/souches";
 import { dernierTaux } from "../../domaine/versement";
 import { useListe } from "../../donnees/administration";
-import { cloturer, enregistrerComptage } from "../../donnees/finances";
+import { cloturer } from "../../donnees/finances";
 import { useMagasin } from "../../donnees/magasin";
 import { enregistrerMouvement } from "../../donnees/operations";
 import { CadreFinances, comptesActifs, DemanderAnnulation, depensesEtats, lireNombre, OptionsDeCompte, type Finances } from "./commun";
@@ -32,11 +32,11 @@ function Contenu({ f }: { f: Finances }) {
       <div className="cote">
         <div className="col">
           <Change f={f} soldesDuJour={s} />
-          <Comptages f={f} />
+          <div className="card"><h2>Rapprochements</h2><p>Chaque mois, comptez les caisses et pointez les relevés de banque et de monnaie mobile.</p><Lien className="btn s" a="/finances/rapprochements">Ouvrir les rapprochements</Lien></div>
         </div>
         <div className="col">
           <Cloture key={f.exercices.length} f={f} />
-          {peutRegler(u) && <Reglages f={f} />}
+          {peutSaisirFinances(u) && <Reglages f={f} />}
         </div>
       </div>
     </>
@@ -102,55 +102,6 @@ function Change({ f, soldesDuJour }: { f: Finances; soldesDuJour: Record<CompteI
   );
 }
 
-function Comptages({ f }: { f: Finances }) {
-  const { utilisateur: u } = useMagasin();
-  const jour = aujourdhui();
-  const [compte, setCompte] = useState<CompteId>("caisse_usd");
-  const [date, setDate] = useState(jour);
-  const [texte, setTexte] = useState("");
-  const [erreur, setErreur] = useState("");
-  const devise = deviseDuCompte(compte);
-  const liste = [...f.comptages].sort((a, b) => b.date.localeCompare(a.date) || b.le - a.le).slice(0, 5);
-
-  function enregistrer() {
-    const s = { compte, date, montant: lireMontant(texte, devise) };
-    const motifs = controlerComptage(s, jour);
-    if (motifs.length) return setErreur(motifs.join(" "));
-    enregistrerComptage(u, { ...s, montant: s.montant! });
-    setTexte("");
-  }
-
-  return (
-    <div className="card">
-      <h2>Caisses comptées</h2>
-      {peutSaisirFinances(u) && (
-        <>
-          <div className="g3 fixe">
-            <label className="f">Caisse comptée<select value={compte} onChange={(e) => setCompte(e.target.value as CompteId)}><OptionsDeCompte comptes={["caisse_usd", "caisse_cdf"]} /></select></label>
-            <label className="f">À la fin du<input type="date" max={jour} value={date} onChange={(e) => setDate(e.target.value)} /></label>
-            <label className="f">Somme comptée ({devise})<input inputMode="decimal" value={texte} onChange={(e) => { setTexte(e.target.value); setErreur(""); }} /></label>
-          </div>
-          {erreur && <div className="al bad" role="alert">{erreur}</div>}
-          <button type="button" className="btn s" onClick={enregistrer}>Enregistrer le comptage</button>
-        </>
-      )}
-      <div>
-        {liste.map((c) => {
-          const ecart = c.montant - soldes(f.livre.lignes, f.comptes, { date: c.date })[c.compte];
-          const d = deviseDuCompte(c.compte);
-          return (
-            <div className="inter" key={c.id}>
-              <span>{nomDuCompte(c.compte)}, le {formatDate(c.date)} : <span className="num">{formatMontant(c.montant, d)}</span><br /><span className="note">Par {c.parNom}</span></span>
-              <span className={`tag ${ecart ? "bad" : "ok"}`}>{ecart ? `Écart : ${ecart < 0 ? "− " : "+ "}${formatMontant(Math.abs(ecart), d)}` : "Juste"}</span>
-            </div>
-          );
-        })}
-        {!liste.length && <p className="note">Aucun comptage.</p>}
-      </div>
-    </div>
-  );
-}
-
 function Cloture({ f }: { f: Finances }) {
   const d = useMagasin();
   const u = d.utilisateur;
@@ -166,20 +117,18 @@ function Cloture({ f }: { f: Finances }) {
   const fin = `${annee}-12-31`;
   const etats = depensesEtats(f).filter((x) => x.d.date <= fin);
   const souches = souchesARegler(lireSouches(d), annee);
-  const sansDecision = etats.filter((x) => x.etat === "a_confirmer").length;
   const aRegulariser = etats.filter((x) => x.etat === "a_regulariser").length;
   const enAttente = d.saisies.filter((s) => s.etat === "attente").length;
   const absents = appareilsNonSynchronises(appareils ?? [], annee);
-  const caisses = caissesACompter({ annee, lignes: f.livre.lignes, comptes: f.comptes, comptages: f.comptages });
+  const caisses = comptesARapprocher({ annee, lignes: f.livre.lignes, comptes: f.comptes, comptages: f.comptages });
   const obstacles = obstaclesALaCloture({
-    annee, jour, exercices: f.exercices, anneesAvecLignes: annees, depensesSansDecision: sansDecision, depensesARegulariser: aRegulariser, saisiesEnAttente: enAttente, souches, appareils: absents, caisses,
+    annee, jour, exercices: f.exercices, anneesAvecLignes: annees, depensesARegulariser: aRegulariser, saisiesEnAttente: enAttente, souches, appareils: absents, caisses,
   });
   const points: [nom: string, reste: string][] = [
     ["Souches photographiées et vérifiées", souches ? `${souches} à traiter` : ""],
-    ["Dépenses payées approuvées ou rejetées", sansDecision ? `${sansDecision} en attente` : ""],
-    ["Dépenses rejetées régularisées", aRegulariser ? `${aRegulariser} à régulariser` : ""],
+    ["Anciennes dépenses payées sans approbation régularisées", aRegulariser ? `${aRegulariser} à régulariser` : ""],
     ["Saisies de tous les appareils envoyées", [enAttente && `${enAttente} sur cet appareil`, !appareils ? "lecture des appareils…" : absents.length && `pas synchronisé depuis la fin de ${annee} : ${absents.join(", ")}`].filter(Boolean).join(" ; ")],
-    ["Caisses comptées et justes", caisses.length ? `à compter : ${caisses.map(nomDuCompte).join(" ; ")}` : ""],
+    ["Caisses, banque et monnaie mobile rapprochées, sans écart", caisses.length ? `à rapprocher : ${caisses.map(nomDuCompte).join(" ; ")}` : ""],
   ];
   const autres = obstacles.filter((o) => /terminée|d'abord/.test(o));
   const taux = lireNombre(tx);
@@ -191,7 +140,7 @@ function Cloture({ f }: { f: Finances }) {
       <h2>Clôture de l'année {annee}</h2>
       <div>{points.map(([nom, reste]) => <div className="inter" key={nom}><span>{nom}</span><span className={`tag ${reste ? "warn" : "ok"}`}>{reste || "Réglé"}</span></div>)}</div>
       {autres.map((o) => <div className="al info" key={o}>{o}</div>)}
-      {peutCloturer(u) ? (
+      {peutSaisirFinances(u) ? (
         <>
           <label className="f">Taux de clôture au {formatDate(fin)} (1 USD = … CDF)<input inputMode="decimal" value={tx} onChange={(e) => setTx(e.target.value)} /></label>
           {confirmer && (
@@ -207,7 +156,7 @@ function Cloture({ f }: { f: Finances }) {
           <button type="button" className="btn" disabled={bloque || !(taux > 0) || confirmer} onClick={() => setConfirmer(true)}>Clôturer {annee}</button>
           {!d.enLigne && <p className="note">La clôture demande internet.</p>}
         </>
-      ) : <p className="note">L'année est close par le super admin, une fois chaque point réglé.</p>}
+      ) : <p className="note">L'année est close par le comptable, une fois chaque point réglé.</p>}
       <p className="note">La clôture reste bloquée tant qu'un point n'est pas réglé.</p>
       {derniere && <div className="al ok">Année {derniere.annee} close le {formatDate(aujourdhui(new Date(derniere.le)))}. <Lien a="/finances/etats">Préparer les états annuels</Lien></div>}
     </div>

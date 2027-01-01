@@ -62,6 +62,6 @@ test("à contrôler", () => {
   expect(aControler({
     souches: [{ etat: "a_verifier" }, { etat: "a_verifier" }, { etat: "souche_manquante" }, { etat: "ecart" }, { etat: "verifie" }],
     cartes: [{ code: "a", active: true }, { code: "b", active: true }, { code: "c", active: false }], cartesValidees: [{ code: "a" }],
-    depenses: ["a_approuver", "a_confirmer", "payee", "a_regulariser"],
+    depenses: ["a_approuver", "au_president", "payee", "a_regulariser"],
   })).toEqual({ souchesAVerifier: 2, souchesManquantes: 1, ecarts: 1, cartesAValider: 1, depensesAApprouver: 2, depensesARegulariser: 1 });
 });

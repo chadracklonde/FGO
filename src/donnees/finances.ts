@@ -1,5 +1,6 @@
 import { collection, doc, getDocs, serverTimestamp } from "firebase/firestore";
-import type { Budget } from "../domaine/budget";
+import { versionDuBudget, type AvisDuTresorier, type Budget } from "../domaine/budget";
+import type { Qualite } from "../domaine/circuit";
 import type { SaisieComptage } from "../domaine/cloture";
 import { nomDuCompte, type CompteDeTresorerie, type CompteId } from "../domaine/comptes";
 import type { EtapeDesEtats } from "../domaine/etats";
@@ -8,8 +9,9 @@ import { RUBRIQUES_DE_DEPART, type Rubrique } from "../domaine/rubriques";
 import { auNom } from "./assistance";
 import { ecrireEnLigne, envoyerLot, exigerConnexion, nouvelId } from "./envoi";
 import { db } from "./firebase";
+import { signaler } from "./signaux";
 
-/** Ajoute les rubriques de départ qui manquent, sans toucher aux autres. Super admin, en ligne. */
+/** Ajoute les rubriques de départ qui manquent, sans toucher aux autres. Comptable, en ligne. */
 export async function initialiserRubriques(uid: string): Promise<void> {
   exigerConnexion();
   const deja = new Set((await getDocs(collection(db, "rubriques"))).docs.map((d) => d.id));
@@ -34,10 +36,13 @@ export const reglerCompte = (uid: string, avant: CompteDeTresorerie, { id, ...c 
   );
 
 /** La saisie a déjà été contrôlée par `controlerComptage`. */
-export function enregistrerComptage(u: Utilisateur, s: SaisieComptage & { montant: number }): void {
+export function enregistrerComptage(u: Utilisateur, s: SaisieComptage & { montant: number; piece: string }): void {
   const id = nouvelId();
-  void envoyerLot({ uid: u.uid, action: "caisse comptée", objet: `comptages/${id}`, resume: `Comptage : ${nomDuCompte(s.compte)}`, donnees: s }, (lot) =>
-    lot.set(doc(db, "comptages", id), { compte: s.compte, date: s.date, montant: s.montant, par: u.uid, parNom: auNom(u).nom, le: serverTimestamp() }));
+  const { piece, ...saisie } = s;
+  void envoyerLot({ uid: u.uid, action: "compte rapproché", objet: `comptages/${id}`, resume: `Rapprochement : ${nomDuCompte(s.compte)}`, donnees: saisie, image: piece }, (lot) => {
+    lot.set(doc(db, "copies_comptages", id), { image: piece });
+    lot.set(doc(db, "comptages", id), { compte: s.compte, date: s.date, montant: s.montant, explication: s.explication.trim(), nonPointees: s.nonPointees, par: u.uid, parNom: auNom(u).nom, le: serverTimestamp() });
+  });
 }
 
 /** Sans retour possible. `soldes` vient du livre, à la fin de l'année ; `obstacles`, de `obstaclesALaCloture`. */
@@ -47,12 +52,35 @@ export async function cloturer(u: Utilisateur, annee: number, soldes: Record<Com
     lot.set(doc(db, "exercices", String(annee)), { annee, soldes, taux, par: u.uid, parNom: auNom(u).nom, le: serverTimestamp() }));
 }
 
-/** Un seul document par année : la dernière version remplace la précédente, que le journal garde. */
-export const enregistrerBudget = (uid: string, avant: Budget | null, b: Budget): Promise<void> =>
-  ecrireEnLigne({ uid, action: avant ? "budget modifié" : "budget créé", objet: `budgets/${b.annee}`, ...(avant && { avant: { lignes: avant.lignes } }) }, (lot) =>
-    lot.set(doc(db, "budgets", String(b.annee)), { annee: b.annee, lignes: b.lignes, par: uid, le: serverTimestamp() }));
+/** Un seul document par année. Chaque version prend le rang suivant et reprend le circuit ; le journal garde la précédente. */
+export async function enregistrerBudget(u: Utilisateur, avant: Budget | null, b: Pick<Budget, "annee" | "lignes">): Promise<void> {
+  const rang = (avant?.rang ?? 0) + 1;
+  await ecrireEnLigne({ uid: u.uid, action: avant ? "budget modifié" : "budget préparé", objet: `budgets/${b.annee}`, ...(avant && { avant: { lignes: avant.lignes } }) }, (lot) =>
+    lot.set(doc(db, "budgets", String(b.annee)), { annee: b.annee, lignes: b.lignes, rang, par: u.uid, parNom: auNom(u).nom, le: serverTimestamp() }));
+  signaler(u.uid, "budget", `${b.annee}_${rang}`);
+}
 
-/** Les états de l'année close sont vérifiés par le comptable, puis signés sur papier. */
+const etapeDuBudget = async (u: Utilisateur, collection: string, budget: Budget, action: string, champs: object) => {
+  const id = versionDuBudget(budget);
+  await ecrireEnLigne({ uid: u.uid, action, objet: `budgets/${budget.annee}` }, (lot, lien) =>
+    lot.set(doc(db, collection, id), { ...champs, par: u.uid, parNom: auNom(u).nom, le: serverTimestamp(), ...lien }));
+};
+
+export async function transmettreBudget(u: Utilisateur, b: Budget, qualite: Qualite): Promise<void> {
+  await etapeDuBudget(u, "transmissions_budgets", b, "budget transmis", { qualite });
+  signaler(u.uid, "budget_transmis", versionDuBudget(b));
+}
+export async function donnerAvisBudget(u: Utilisateur, b: Budget, avis: AvisDuTresorier, observations: string): Promise<void> {
+  await etapeDuBudget(u, "avis_budgets", b, "avis sur le budget", { avis, observations: observations.trim() });
+  signaler(u.uid, "budget_avis", versionDuBudget(b));
+}
+/** La décision garde la copie des lignes. */
+export const deciderBudget = (u: Utilisateur, b: Budget, approuve: boolean, motif: string, a: { qualite: Qualite; delegation?: string }): Promise<void> =>
+  etapeDuBudget(u, "decisions_budgets", b, approuve ? "budget approuvé" : "budget renvoyé", {
+    approuve, motif: motif.trim(), annee: b.annee, lignes: b.lignes, qualite: a.qualite, ...(a.delegation ? { delegation: a.delegation } : {}),
+  });
+
+/** Les états de l'année close sont vérifiés par le Trésorier général, puis signés sur papier. */
 export const marquerEtats = (u: Utilisateur, annee: number, etape: EtapeDesEtats): Promise<void> =>
   ecrireEnLigne({ uid: u.uid, action: etape === "verifies" ? "états annuels vérifiés" : "états annuels signés", objet: `exercices/${annee}` }, (lot, lien) =>
     lot.set(doc(db, "etats_annuels", `${annee}_${etape}`), { annee, etape, par: u.uid, parNom: auNom(u).nom, le: serverTimestamp(), ...lien }));

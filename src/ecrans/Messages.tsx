@@ -85,7 +85,7 @@ function Choix({ d, ouvrir, fermer }: { d: Messagerie; ouvrir: (c: Conversation)
         <span className="etiquette" id="destinataires">Destinataires (un seul, ou plusieurs pour un groupe)</span>
         <div className="row" style={{ gap: 6 }}>{gens.map((p) => { const on = choisis.includes(p.uid); return <button type="button" key={p.uid} className={`chip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => { setChoisis(on ? choisis.filter((x) => x !== p.uid) : [...choisis, p.uid]); setErreur(""); }}>{p.nom}</button>; })}</div>
       </div>
-      {!gens.length && <p className="note">L'annuaire est vide. Il se remplit quand le super admin ouvre « Utilisateurs ».</p>}
+      {!gens.length && <p className="note">L'annuaire est vide. Il se remplit quand un administrateur ouvre « Utilisateurs ».</p>}
       {choisis.length > 1 && <label className="f">Nom du groupe<input value={nom} onChange={(e) => { setNom(e.target.value); setErreur(""); }} /></label>}
       {erreur && <div className="al bad" role="alert">{erreur}</div>}
       <div className="row"><button type="button" className="btn" onClick={valider}>Ouvrir</button><button type="button" className="chip" onClick={fermer}>Fermer</button></div>

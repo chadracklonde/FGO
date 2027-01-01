@@ -40,7 +40,7 @@ test("le montant lu se compare dans la devise reçue", () => {
 });
 
 test("qui voit les souches", () => {
-  for (const r of ["superadmin", "ca_ecriture", "ca_lecture", "comptable", "directeur", "secretaire_general"] as const) expect(voitToutesLesSouches(u(r))).toBe(true);
+  for (const r of ["superadmin", "president", "tresorier", "ca_lecture", "comptable", "directeur", "secretaire_general"] as const) expect(voitToutesLesSouches(u(r))).toBe(true);
   expect(peutVoirSouches(u("secretaire"))).toBe(false);
   // Après son remplacement, la personne peut encore ajouter ses photos.
   expect(peutVoirSouches(u("secretaire", "2026-01-01"))).toBe(true);

@@ -11,7 +11,7 @@ export type M = NonNullable<ReturnType<typeof useMessagerie>>;
 /** Données fictives des finances, avec un livre tenu comme dans l'application. */
 export function finances(o: Partial<Omit<F, "livre" | "annulees" | "comptes">> & { comptes?: Parameters<typeof lireComptes>[0] } = {}): F {
   const d = {
-    ecritures: [], rubriques: RUBRIQUES_DE_DEPART, exercices: [], comptages: [], budgets: [], depenses: [], decisions_depenses: [], mouvements: [], demandes_finances: [], decisions_finances: [], etats_annuels: [], assistances: [], ...o,
+    ecritures: [], rubriques: RUBRIQUES_DE_DEPART, exercices: [], comptages: [], budgets: [], transmissions_budgets: [], avis_budgets: [], decisions_budgets: [], controles: [], delegations: [], avis_depenses: [], depenses: [], decisions_depenses: [], mouvements: [], demandes_finances: [], decisions_finances: [], etats_annuels: [], assistances: [], ...o,
     comptes: lireComptes(o.comptes ?? []),
   };
   const annulees = datesDAnnulation(d.ecritures, [], d.decisions_finances);
@@ -19,7 +19,7 @@ export function finances(o: Partial<Omit<F, "livre" | "annulees" | "comptes">> &
 }
 
 export const agents = (o: Partial<A> = {}): A => ({
-  agents: [], remunerations: [], conges: [], agents_comptes: [], avances: [], paies: [], approbations_paies: [], refus_paies: [], cartes_service: [], validations_service: [], impressions_service: [], assistances: [], ...o,
+  agents: [], remunerations: [], conges: [], agents_comptes: [], avances: [], paies: [], avis_paies: [], approbations_paies: [], refus_paies: [], cartes_service: [], validations_service: [], impressions_service: [], assistances: [], ...o,
 });
 
 export const ecriture = (o: Partial<Ecriture> = {}): Ecriture => ({

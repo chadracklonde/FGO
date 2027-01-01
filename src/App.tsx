@@ -5,7 +5,7 @@ import { useRoute } from "./composants/Route";
 import { codeDuLien } from "./domaine/publique";
 import type { Utilisateur } from "./domaine/roles";
 import { codeDeService } from "./domaine/service";
-import { definirAssistance } from "./donnees/assistance";
+import { ouvrirSession } from "./donnees/assistance";
 import { auth } from "./donnees/firebase";
 import { FournisseurDeDonnees, useMagasin } from "./donnees/magasin";
 import { envoyerSignaux } from "./donnees/signaux";
@@ -47,6 +47,8 @@ import { Modeles } from "./ecrans/parametres/Modeles";
 import { PagePublique } from "./ecrans/parametres/PagePublique";
 import { Sauvegarde } from "./ecrans/parametres/Sauvegarde";
 import { Signature } from "./ecrans/parametres/Signature";
+import { Suppression } from "./ecrans/parametres/Suppression";
+import { Rapprochements } from "./ecrans/finances/Rapprochements";
 import { Utilisateurs } from "./ecrans/parametres/Utilisateurs";
 import { Tableau } from "./ecrans/Tableau";
 import { TicketDeCaisse } from "./ecrans/TicketDeCaisse";
@@ -89,10 +91,12 @@ function Ecran() {
   if (chemin === "/parametres/appareils") return <Appareils />;
   if (chemin === "/parametres/journal") return <Journal />;
   if (chemin === "/parametres/sauvegarde") return <Sauvegarde />;
+  if (chemin === "/parametres/suppression") return <Suppression />;
   if (chemin === "/finances") return <Operations />;
   if (chemin === "/finances/depense") return <SaisieDepense key={parametres.get("reprise")} reprise={parametres.get("reprise")} />;
   if (chemin === "/finances/approbations") return <AApprouver />;
   if (chemin === "/finances/caisses") return <Caisses />;
+  if (chemin === "/finances/rapprochements") return <Rapprochements />;
   if (chemin === "/finances/budget") return <Budget />;
   if (chemin === "/finances/etats") return <EtatsAnnuels />;
   if (chemin === "/parametres/modeles") return <Modeles />;
@@ -127,7 +131,7 @@ function Prive() {
     () =>
       onAuthStateChanged(auth, (c) => {
         setUtilisateur(null);
-        definirAssistance("", null);
+        ouvrirSession(null);
         setCompte(c);
       }),
     [],
@@ -141,8 +145,11 @@ function Prive() {
       uid,
       (u) => {
         setSansCache(false);
-        if (u?.actif && u.role) return setUtilisateur(u);
-        setMotif(u && !u.actif ? "Ce compte est désactivé. Voyez le super admin." : "Ce compte n'a pas encore de rôle. Voyez le super admin.");
+        if (u?.actif && u.role) {
+          ouvrirSession(u);
+          return setUtilisateur(u);
+        }
+        setMotif(u && !u.actif ? "Ce compte est désactivé. Voyez l'administrateur technique." : "Ce compte n'a pas encore de rôle. Voyez l'administrateur technique.");
         void signOut(auth);
       },
       () => setSansCache(true),

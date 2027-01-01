@@ -3,7 +3,7 @@ import { useAction } from "../../composants/action";
 import { useRoute } from "../../composants/Route";
 import type { Compte } from "../../domaine/administration";
 import { aujourdhui } from "../../domaine/mois";
-import { LIBELLES, peutRegler, type Role } from "../../domaine/roles";
+import { LIBELLES, peutModifierCompte, peutRegler, peutVoirComptes, rolesAttribuables, type Role } from "../../domaine/roles";
 import { useListe } from "../../donnees/administration";
 import { adresseValide, ERREUR_ADRESSE, EXEMPLE_ADRESSE } from "../../donnees/adresse";
 import { envoyerLien } from "../../donnees/compte";
@@ -15,20 +15,25 @@ import { lierCompte } from "../../donnees/agents";
 import { useAnnuaireAJour } from "../messagerie/annuaire";
 import { Cadre } from "./Cadre";
 
-export const Utilisateurs = () => <Cadre titre="Utilisateurs et rôles" chemin="/parametres/utilisateurs" ouvert={peutRegler}>{() => <Comptes />}</Cadre>;
+export const Utilisateurs = () => <Cadre titre="Utilisateurs et rôles" chemin="/parametres/utilisateurs" ouvert={peutVoirComptes}>{() => <Comptes />}</Cadre>;
 
 /** Membres et cotisations, finances, paramètres et comptes. */
 const DROITS: Record<Role, [string, string, string]> = {
-  superadmin: ["tous les droits, au nom d'une personne pour encaisser ou décider", "tous les droits, au nom d'une personne pour saisir ou décider une dépense", "écriture"],
-  ca_ecriture: ["écriture", "écriture", "lecture"],
-  ca_lecture: ["lecture", "lecture", "aucun"],
+  president: ["lecture", "lecture, approbation au-dessus du seuil, budget", "seuil d'approbation, liste des comptes"],
+  tresorier: ["lecture", "lecture, contrôle et observations", "aucun"],
+  secretaire_general: ["lecture, validation des cartes en l'absence du Directeur exécutif", "lecture, dépenses en l'absence du Directeur exécutif ou par délégation du Président", "sa signature"],
+  directeur: ["lecture, adhésions, validation des cartes et des reçus", "lecture, dépenses jusqu'au seuil, avis au-dessus", "sa signature et le sceau"],
+  comptable: ["fiches en lecture, cotisations en écriture", "écriture, paiement après approbation", "aucun"],
   secretaire: ["fiches en écriture, cotisations en lecture", "aucun", "aucun"],
-  comptable: ["fiches en lecture, cotisations en écriture", "écriture", "aucun"],
-  directeur: ["lecture, validation des cartes et des reçus", "lecture, approbation des dépenses", "sa signature et le sceau"],
-  secretaire_general: ["lecture, validation des cartes en l'absence du directeur", "lecture, approbation des dépenses", "sa signature"],
+  charge_projets: ["aucun", "dépenses de ses projets, en lecture", "aucun"],
+  chargee_genre: ["aucun", "suite des aides, en lecture", "aucun"],
+  ca_lecture: ["lecture", "lecture, rémunérations en total", "aucun"],
+  admin_technique: ["aucun", "aucun", "comptes, paramètres, appareils, journal, sauvegarde"],
+  superadmin: ["tous les droits et la suppression, avec un motif", "tous les droits et la suppression, au nom d'une personne pour décider", "écriture"],
 };
 
 function Comptes() {
+  const { utilisateur: u } = useMagasin();
   const { liste, erreur } = useListe<Compte>("utilisateurs");
   const { parametres } = useRoute();
   useAnnuaireAJour();
@@ -48,7 +53,7 @@ function Comptes() {
             <span className={`tag ${c.actif ? (c.role ? "ok" : "warn") : ""}`}>{c.actif ? (c.role ? "actif" : "sans accès") : "désactivé"}</span>
           </button>
         ))}
-        <button type="button" className="btn s" onClick={() => setNouveau(true)}>Créer un compte</button>
+        {peutRegler(u) && <button type="button" className="btn s" onClick={() => setNouveau(true)}>Créer un compte</button>}
       </div>
       {nouveau ? <Nouveau fermer={() => setNouveau(false)} /> : choisi && <Detail key={choisi.id} c={choisi} />}
     </div>
@@ -85,6 +90,8 @@ function Detail({ c }: { c: Compte }) {
   const [f, setF] = useState<{ role?: Role | ""; remplacant?: boolean; fin?: string }>({});
   const { lancer, attente, avis, refuser, effacer } = useAction();
   const soi = c.id === u.uid;
+  const modifiable = !soi && peutModifierCompte(u, c);
+  const roles = rolesAttribuables(u);
   const role = f.role ?? c.role ?? "";
   const remplacant = role === "secretaire" && (f.remplacant ?? c.remplacantJusquau !== null);
   const fin = f.fin ?? c.remplacantJusquau ?? "";
@@ -101,13 +108,13 @@ function Detail({ c }: { c: Compte }) {
       <h2>{c.nom}</h2>
       <div className="note coupe">{c.email}</div>
       <label className="f">Rôle
-        <select value={role} disabled={soi} onChange={(e) => poser({ role: e.target.value as Role | "", remplacant: undefined })}>
+        <select value={role} disabled={!modifiable} onChange={(e) => poser({ role: e.target.value as Role | "", remplacant: undefined })}>
           <option value="">Sans rôle</option>
-          {Object.entries(LIBELLES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+          {(Object.keys(LIBELLES) as Role[]).filter((k) => k === role || roles.includes(k)).map((k) => <option key={k} value={k}>{LIBELLES[k]}</option>)}
         </select>
       </label>
       <div>{["Membres et cotisations", "Finances", "Paramètres et comptes"].map((t, i) => <div className="dl" key={t}><span>{t}</span><span>{droits[i]}</span></div>)}</div>
-      {role === "secretaire" && (
+      {role === "secretaire" && modifiable && (
         <div className="col" style={{ gap: 10 }}>
           <label className="ck"><input type="checkbox" checked={remplacant} onChange={(e) => poser({ remplacant: e.target.checked })} />Remplaçant du comptable (temporaire)</label>
           {remplacant && (
@@ -118,9 +125,9 @@ function Detail({ c }: { c: Compte }) {
           )}
         </div>
       )}
-      {role && role !== "superadmin" && <AgentDuCompte compte={c.id} />}
+      {modifiable && role && role !== "superadmin" && <AgentDuCompte compte={c.id} />}
       {avis}
-      {soi ? <p className="note">Vous ne pouvez ni désactiver votre propre compte ni changer son rôle.</p> : (
+      {soi ? <p className="note">Vous ne pouvez ni désactiver votre propre compte ni changer son rôle.</p> : !modifiable ? <p className="note">{peutRegler(u) ? "Seul un super administrateur modifie ce compte." : "Lecture seule : l'administrateur technique tient les comptes."}</p> : (
         <>
           <button type="button" className="btn" disabled={attente} onClick={() => void enregistrer()}>Enregistrer</button>
           <div className="row">

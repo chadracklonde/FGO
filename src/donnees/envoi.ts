@@ -1,8 +1,8 @@
-import { collection, doc, getDocFromServer, serverTimestamp, waitForPendingWrites, writeBatch, type WriteBatch } from "firebase/firestore";
+import { collection, doc, getDocFromServer, serverTimestamp, waitForPendingWrites, writeBatch, type Transaction, type WriteBatch } from "firebase/firestore";
 import { typeDAction } from "../domaine/administration";
 import { porteeDe, type AuNomDe } from "../domaine/assistance";
 import type { Utilisateur } from "../domaine/roles";
-import { assistanceDe, auNom } from "./assistance";
+import { assistanceDe, auNom, motifDIntervention } from "./assistance";
 import { db } from "./firebase";
 import { ajouterSaisie, lireSaisies, refuserSaisie, retirerSaisie } from "./rejets";
 
@@ -29,6 +29,8 @@ export interface Trace {
   avant?: Record<string, unknown>;
   /** Auteur de la saisie sur laquelle porte une décision. */
   saisiePar?: string;
+  /** Documents effacés par le super administrateur, « collection/identifiant ». */
+  supprime?: string[];
 }
 
 /** `lien` : à ajouter aux documents qui portent un nom ou une décision. Vide si chacun agit pour soi. */
@@ -37,27 +39,41 @@ type Remplir = (lot: WriteBatch, lien: AuNomDe) => void;
 /** Décision du Directeur exécutif, ou du secrétaire général qui déclare son absence. */
 export const decision = (u: Utilisateur, lien: AuNomDe) => ({ par: u.uid, le: serverTimestamp(), absenceDirecteur: auNom(u).role === "secretaire_general", ...lien });
 
-/** Le journal nomme les opérations des finances et des agents par leur résumé. */
-const precision = (t: Omit<Trace, "resume"> & { resume?: string }) => t.detail ?? (["Finances", "Agents"].includes(typeDAction(t)) ? t.resume : undefined);
+/** Le journal nomme les opérations des finances, des agents et des modules suivants par leur résumé. */
+const precision = (t: Omit<Trace, "resume"> & { resume?: string }) => t.detail ?? (["Finances", "Agents", "Projets", "Bénéficiaires", "Conseil", "Courrier"].includes(typeDAction(t)) ? t.resume : undefined);
 
-function preparerLot(trace: Omit<Trace, "resume"> & { resume?: string }, remplir: Remplir) {
-  const id = nouvelId();
-  const lot = writeBatch(db);
-  const a = assistanceDe(trace.uid);
-  remplir(lot, a ? { pour: a.pour.uid, assistance: id } : {});
-  if (a)
-    lot.set(doc(db, "assistances", id), {
-      par: trace.uid, pour: a.pour.uid, pourNom: a.pour.nom, motif: a.motif, action: trace.action, objet: trace.objet, portee: porteeDe(trace.objet), propre: trace.saisiePar === trace.uid, le: serverTimestamp(),
-    });
+/**
+ * Ligne du journal d'une opération. Pour le super administrateur, elle porte son motif, et `traces` la désigne :
+ * les règles refusent son écriture sans elle.
+ */
+export function inscrire(lot: Pick<WriteBatch, "set"> | Transaction, id: string, trace: Omit<Trace, "resume"> & { resume?: string }, motif = motifDIntervention(trace.uid)): void {
+  const poser = (chemin: [string, string], d: object) => { (lot as WriteBatch).set(doc(db, ...chemin), d); };
   const detail = precision(trace);
-  lot.set(doc(db, "journal", id), {
+  poser(["journal", id], {
     auteur: trace.uid,
     action: trace.action,
     objet: trace.objet,
     date: serverTimestamp(),
     ...(trace.avant ? { avant: trace.avant } : {}),
     ...(detail ? { detail: detail.slice(0, 300) } : {}),
+    ...(motif ? { motif } : {}),
+    ...(trace.supprime ? { supprime: trace.supprime } : {}),
   });
+  if (motif) poser(["traces", trace.uid], { journal: id, le: serverTimestamp() });
+}
+
+function preparerLot(trace: Omit<Trace, "resume"> & { resume?: string }, remplir: Remplir) {
+  const id = nouvelId();
+  const lot = writeBatch(db);
+  const a = assistanceDe(trace.uid);
+  // Avant tout : un numéro pris par `remplir` serait perdu si le motif manquait.
+  const motif = motifDIntervention(trace.uid);
+  remplir(lot, a ? { pour: a.pour.uid, assistance: id } : {});
+  if (a)
+    lot.set(doc(db, "assistances", id), {
+      par: trace.uid, pour: a.pour.uid, pourNom: a.pour.nom, motif: a.motif, action: trace.action, objet: trace.objet, portee: porteeDe(trace.objet), propre: trace.saisiePar === trace.uid, le: serverTimestamp(),
+    });
+  inscrire(lot, id, trace, motif);
   return { id, lot };
 }
 

@@ -59,8 +59,13 @@ test("les états restent un modèle provisoire tant qu'il manque quelque chose ;
   const r = lireReglagesEtats({});
   expect(r).toMatchObject({ valide: false, signataires: ["Le Comptable", "Le Directeur Exécutif", "Pour le Conseil d'Administration"], correspondance: {} });
   expect(PROPOSITIONS.loyer).toBe("JB");
-  expect(manquesDesEtats({ clos: false, verifie: false, sansPoste: ["Dons"], reglages: r })).toEqual(["L'année n'est pas close.", "Rubriques sans poste officiel : Dons.", "Le modèle n'est pas encore validé par un comptable.", "Les états ne sont pas encore vérifiés par le comptable."]);
+  expect(manquesDesEtats({ clos: false, verifie: false, sansPoste: ["Dons"], reglages: r })).toEqual(["L'année n'est pas close.", "Rubriques sans poste officiel : Dons.", "Le modèle n'est pas encore validé par un comptable.", "Les états ne sont pas encore vérifiés par le Trésorier général."]);
   expect(manquesDesEtats({ clos: true, verifie: true, sansPoste: [], reglages: { ...r, valide: true } })).toEqual([]);
   expect(lireReglagesEtats({ titres: { recettes: "X" } }).titres).toEqual({ recettes: "X", tresorerie: "Situation de trésorerie" });
   expect(lireReglagesEtats({ postes: { KA: "Revenus" } }).postes).toMatchObject({ KA: "Revenus", JB: "Dépenses sur loyers" });
+});
+
+test("sans aucun taux connu, l'état s'affiche : les dollars comptent, les francs attendent un taux", () => {
+  const e = etatAnnuel({ annee: 2026, lignes: [], comptes: [], exercices: [], correspondance: {}, tauxCloture: null });
+  expect(e.tresorerie).toHaveLength(6);
 });

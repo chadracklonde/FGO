@@ -4,20 +4,20 @@ import { assistables, nomEtRole, type Assistance } from "../domaine/assistance";
 import { formatInstant } from "../domaine/mois";
 import type { Utilisateur } from "../domaine/roles";
 import { useListe } from "../donnees/administration";
-import { definirAssistance, useAssistance } from "../donnees/assistance";
+import { definirAssistance, definirMotif, useAssistance } from "../donnees/assistance";
 import { useMagasin } from "../donnees/magasin";
 
-/** Bande du super admin : au nom de qui il agit, et pourquoi. */
+/** Bande du super administrateur : pourquoi il intervient et, s'il le faut, au nom de qui. */
 export function BandeAssistance() {
   const { utilisateur: u } = useMagasin();
   return u.role === "superadmin" ? <Bande u={u} /> : null;
 }
 
 function Bande({ u }: { u: Utilisateur }) {
-  const { enCours, attendu } = useAssistance(u.uid);
+  const { enCours, attendu, motif, motifManque } = useAssistance(u.uid);
   const [coche, setCoche] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (attendu) ref.current?.scrollIntoView?.({ block: "center" }); }, [attendu]);
+  useEffect(() => { if (attendu || motifManque) ref.current?.scrollIntoView?.({ block: "center" }); }, [attendu, motifManque]);
   const ouvert = coche || !!attendu;
   const fermer = () => { setCoche(false); definirAssistance(u.uid, enCours); };
 
@@ -32,10 +32,26 @@ function Bande({ u }: { u: Utilisateur }) {
           </span>
         </div>
       ) : (
-        <label className="ck"><input type="checkbox" checked={ouvert} onChange={(e) => (e.target.checked ? setCoche(true) : fermer())} />J'agis au nom de quelqu'un</label>
+        <>
+          <Motif key={motif} uid={u.uid} motif={motif} />
+          <label className="ck"><input type="checkbox" checked={ouvert} onChange={(e) => (e.target.checked ? setCoche(true) : fermer())} />J'agis au nom de quelqu'un</label>
+        </>
       )}
+      {motifManque && <div className="al bad" role="alert">Écrivez d'abord pourquoi vous intervenez, puis recommencez l'action.</div>}
       {attendu && <div className="al bad" role="alert">{enCours ? `${enCours.pour.nom} n'a pas le droit de faire cette action. Choisissez une autre personne, puis recommencez.` : "Indiquez au nom de qui vous agissez, et pourquoi, puis recommencez l'action."}</div>}
-      {ouvert && <Choix u={u} motifDeDepart={enCours?.motif ?? ""} permis={attendu} fini={() => setCoche(false)} />}
+      {ouvert && <Choix u={u} motifDeDepart={enCours?.motif ?? motif} permis={attendu} fini={() => setCoche(false)} />}
+    </div>
+  );
+}
+
+/** Chaque écriture du super administrateur porte ce motif au journal. */
+function Motif({ uid, motif }: { uid: string; motif: string }) {
+  const [texte, setTexte] = useState(motif);
+  const note = !!motif && texte.trim() === motif;
+  return (
+    <div className="row" style={{ alignItems: "flex-end" }}>
+      <label className="f" style={{ flex: 1 }}>Pourquoi j'interviens<input maxLength={200} value={texte} onChange={(e) => setTexte(e.target.value)} /></label>
+      <button type="button" className="btn s" disabled={!texte.trim() || note} onClick={() => definirMotif(uid, texte)}>{note ? "Motif noté" : "Noter le motif"}</button>
     </div>
   );
 }
@@ -67,7 +83,7 @@ function Choix({ u, motifDeDepart, permis, fini }: { u: Utilisateur; motifDeDepa
   );
 }
 
-/** Ce que le super admin a fait sur cet objet au nom d'une autre personne. `dans` : traces des finances ou des agents. */
+/** Ce que le super administrateur a fait sur cet objet au nom d'une autre personne. `dans` : traces des finances ou des agents. */
 export function NotesAssistance({ objet, seulement, dans }: { objet: string; seulement?: RegExp; dans?: Assistance[] }) {
   const { assistances } = useMagasin();
   const notes = (dans ?? assistances).filter((a) => a.objet === objet && (!seulement || seulement.test(a.action))).sort((a, b) => b.le - a.le);

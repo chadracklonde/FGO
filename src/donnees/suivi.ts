@@ -1,17 +1,20 @@
 import { collection, doc, limit, onSnapshot, orderBy, query, where, type Query } from "firebase/firestore";
 import { useEffect, useMemo, useState } from "react";
 import type { Agent, Conditions, Conge } from "../domaine/agents";
-import type { Assistance, AuNomDe, Portee } from "../domaine/assistance";
-import type { Budget } from "../domaine/budget";
+import type { Assistance, Portee } from "../domaine/assistance";
+import type { AvisBudget, Budget, DecisionBudget, Transmission } from "../domaine/budget";
+import type { Avis, DecisionDuCircuit, Delegation } from "../domaine/circuit";
 import type { Comptage } from "../domaine/cloture";
 import type { Validation } from "../domaine/carte";
 import { lireComptes, type CompteDeTresorerie } from "../domaine/comptes";
-import type { DecisionDepense, Depense } from "../domaine/depenses";
+import type { Controle } from "../domaine/controle";
+import type { AvisDepense, DecisionDepense, Depense } from "../domaine/depenses";
 import { tenirLivre, type Ecriture, type Exercice, type Mouvement } from "../domaine/livre";
 import type { MarqueDesEtats } from "../domaine/etats";
 import type { Conversation, Lectures, Message, Personne, Sujet } from "../domaine/messagerie";
 import { avecInstants, datesDAnnulation, type DecisionFinance, type DemandeFinance } from "../domaine/operations";
 import type { Avance, Paie } from "../domaine/paie";
+import { peutVoirPaie } from "../domaine/roles";
 import type { Rubrique } from "../domaine/rubriques";
 import type { CarteDeService, Support } from "../domaine/service";
 import { db } from "./firebase";
@@ -24,13 +27,20 @@ interface Finances {
   exercices: Exercice[];
   comptages: Comptage[];
   budgets: Budget[];
+  transmissions_budgets: Transmission[];
+  avis_budgets: AvisBudget[];
+  decisions_budgets: DecisionBudget[];
   depenses: Depense[];
+  avis_depenses: AvisDepense[];
   decisions_depenses: DecisionDepense[];
   mouvements: Mouvement[];
   demandes_finances: DemandeFinance[];
   decisions_finances: DecisionFinance[];
   etats_annuels: MarqueDesEtats[];
-  /** Actes du super admin au nom d'une autre personne. */
+  /** Marques du Trésorier général. */
+  controles: Controle[];
+  delegations: Delegation[];
+  /** Actes du super administrateur au nom d'une autre personne. */
   assistances: Assistance[];
 }
 
@@ -42,8 +52,10 @@ interface Agents {
   agents_comptes: { id: string; agentId: string }[];
   avances: Avance[];
   paies: Paie[];
-  approbations_paies: ({ id: string; paieId: string; par: string; parNom: string; le: number } & AuNomDe)[];
-  refus_paies: ({ id: string; motif: string; par: string; parNom: string; le: number } & AuNomDe)[];
+  /** Avis, approbation et refus portent l'identifiant de la liste. */
+  avis_paies: Avis[];
+  approbations_paies: DecisionDuCircuit[];
+  refus_paies: DecisionDuCircuit[];
   cartes_service: (CarteDeService & { id: string })[];
   validations_service: ({ id: string } & Validation)[];
   impressions_service: { id: string; code: string; signee: boolean; support: Support; le: number }[];
@@ -52,12 +64,16 @@ interface Agents {
 
 /** Champ qui reçoit l'identifiant du document. */
 export const SUIVI_FINANCES: Record<keyof Finances, string> = {
-  ecritures: "id", comptes: "id", rubriques: "id", exercices: "id", comptages: "id", budgets: "id", depenses: "id", decisions_depenses: "id", mouvements: "id", demandes_finances: "id", decisions_finances: "id", etats_annuels: "id", assistances: "id",
+  ecritures: "id", comptes: "id", rubriques: "id", exercices: "id", comptages: "id", budgets: "id", transmissions_budgets: "id", avis_budgets: "id", decisions_budgets: "id", depenses: "id", avis_depenses: "id", decisions_depenses: "id", mouvements: "id", demandes_finances: "id", decisions_finances: "id", etats_annuels: "id", controles: "id", delegations: "id", assistances: "id",
 };
 export const SUIVI_AGENTS: Record<keyof Agents, string> = {
-  agents: "id", remunerations: "id", conges: "id", agents_comptes: "id", avances: "id", paies: "id", approbations_paies: "id", refus_paies: "id",
+  agents: "id", remunerations: "id", conges: "id", agents_comptes: "id", avances: "id", paies: "id", avis_paies: "id", approbations_paies: "id", refus_paies: "id",
   cartes_service: "code", validations_service: "id", impressions_service: "id", assistances: "id",
 };
+
+/** Le secrétaire administratif tient les fiches sans voir les sommes : ces collections lui sont fermées. */
+const SANS_LES_SOMMES = { remunerations: [], agents_comptes: [], avances: [], paies: [], avis_paies: [], approbations_paies: [], refus_paies: [] } satisfies Partial<Agents>;
+export const SUIVI_FICHES = Object.fromEntries(Object.entries(SUIVI_AGENTS).filter(([nom]) => !(nom in SANS_LES_SOMMES))) as Record<Exclude<keyof Agents, keyof typeof SANS_LES_SOMMES>, string>;
 
 const ecouter = (q: Query, cle: string, recevoir: (liste: unknown[]) => void) =>
   onSnapshot(q, (s) => recevoir(s.docs.map((d) => ({ ...lireDoc(d.data({ serverTimestamps: "estimate" })), [cle]: d.id }))));
@@ -66,7 +82,7 @@ const ecouter = (q: Query, cle: string, recevoir: (liste: unknown[]) => void) =>
 export const sourceSuivie = (nom: string, portee: Portee): Query => (nom === "assistances" ? query(collection(db, nom), where("portee", "==", portee)) : collection(db, nom));
 
 /** Écoute ces collections tant que l'écran en a besoin. Rend null jusqu'à leur arrivée à toutes. */
-function useCollections<T>(champs: Record<keyof T & string, string>, actif: boolean, portee: Portee): T | null {
+export function useCollections<T>(champs: Record<keyof T & string, string>, actif: boolean, portee: Portee): T | null {
   const [recues, setRecues] = useState<Partial<T>>({});
   useEffect(() => {
     if (!actif) return;
@@ -92,7 +108,12 @@ export function useFinances(actif: boolean) {
   }, [d, versements, approbations]);
 }
 
-export const useAgents = (actif: boolean): Agents | null => useCollections<Agents>(SUIVI_AGENTS, actif, "agents");
+export function useAgents(actif: boolean): Agents | null {
+  const { utilisateur: u } = useMagasin();
+  const tout = peutVoirPaie(u);
+  const d = useCollections<Agents>(tout ? SUIVI_AGENTS : (SUIVI_FICHES as typeof SUIVI_AGENTS), actif, "agents");
+  return useMemo(() => d && (tout ? d : { ...SANS_LES_SOMMES, ...d }), [d, tout]);
+}
 
 export const mesConversations = (uid: string): Query => query(collection(db, "conversations"), where("membres", "array-contains", uid));
 

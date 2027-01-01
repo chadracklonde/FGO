@@ -6,7 +6,7 @@ const TOUS = Object.keys(LIBELLES) as Role[];
 const ceuxQui = (f: (x: Utilisateur) => boolean) => TOUS.filter((r) => f(u(r))).sort();
 
 test("qui encaisse", () => {
-  expect(ceuxQui((x) => peutEncaisser(x, "2027-01-15"))).toEqual(["ca_ecriture", "comptable", "superadmin"]);
+  expect(ceuxQui((x) => peutEncaisser(x, "2027-01-15"))).toEqual(["comptable", "superadmin"]);
 });
 
 test("un remplaçant encaisse jusqu'à sa date incluse, jugée sur la date du versement", () => {
@@ -16,7 +16,7 @@ test("un remplaçant encaisse jusqu'à sa date incluse, jugée sur la date du ve
 });
 
 test("qui modifie les fiches", () => {
-  expect(ceuxQui(peutEditerFiches)).toEqual(["ca_ecriture", "secretaire", "superadmin"]);
+  expect(ceuxQui(peutEditerFiches)).toEqual(["secretaire", "superadmin"]);
 });
 
 test("la vérification revient au directeur ou au secrétaire général, jamais à la personne qui a encaissé", () => {
@@ -49,6 +49,6 @@ test("un compte inactif n'a aucun droit", () => {
 });
 
 test("le secrétaire n'a pas le module Finances", () => {
-  expect(modulesDuRole(u("secretaire"))).not.toContain("Finances");
-  expect(modulesDuRole(u("comptable"))).toContain("Finances");
+  expect(modulesDuRole(u("secretaire")).map((m) => m.nom)).not.toContain("Finances");
+  expect(modulesDuRole(u("comptable")).map((m) => m.nom)).toContain("Finances");
 });

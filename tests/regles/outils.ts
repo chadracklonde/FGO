@@ -1,12 +1,12 @@
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { doc, serverTimestamp, setDoc, writeBatch, type Firestore } from "firebase/firestore";
 import { readFileSync } from "node:fs";
-import type { Role } from "../../src/domaine/roles";
 
 export const refuse = assertFails;
 export const accepte = assertSucceeds;
 
-const COMPTES: [string, Role, object?][] = [
+/** « ca » garde l'ancien rôle « modification », qui ne donne plus que la lecture. */
+const COMPTES: [string, string, object?][] = [
   ["admin", "superadmin"],
   ["ca", "ca_ecriture"],
   ["lecteur", "ca_lecture"],
@@ -15,6 +15,11 @@ const COMPTES: [string, Role, object?][] = [
   ["comptable2", "comptable"],
   ["directeur", "directeur"],
   ["sg", "secretaire_general"],
+  ["president", "president"],
+  ["tresorier", "tresorier"],
+  ["projets", "charge_projets"],
+  ["genre", "chargee_genre"],
+  ["technique", "admin_technique"],
   ["remplacant", "secretaire", { remplacantJusquau: "2099-12-31" }],
   ["expire", "secretaire", { remplacantJusquau: "2026-07-31" }],
   ["inactif", "superadmin", { actif: false }],
@@ -64,5 +69,14 @@ export function lotDeVersement(db: Firestore, uid: string, o: { id?: string; n?:
   }
   poser(`numeros/recu_${numero}`, { type: "recu", numero, serie, pour: id });
   poser(`recus_publics/${code}`, { numero, date: v.date, montant: total, devise: v.devise, annule: false, ...o.recuPublic });
+  return b;
+}
+
+/** Lot du super administrateur : sa ligne du journal porte le motif, et `traces` la désigne. */
+export function lotTrace(db: Firestore, uid = "admin", plus: object = {}) {
+  const b = writeBatch(db);
+  const id = `j${Math.random().toString(36).slice(2)}`;
+  b.set(doc(db, "journal", id), { auteur: uid, action: "essai", objet: "essai", date: serverTimestamp(), motif: "Essai des règles", ...plus });
+  b.set(doc(db, "traces", uid), { journal: id, le: serverTimestamp() });
   return b;
 }

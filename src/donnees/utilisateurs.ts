@@ -2,7 +2,7 @@ import { deleteApp, initializeApp } from "firebase/app";
 import { connectAuthEmulator, createUserWithEmailAndPassword, deleteUser, getAuth, inMemoryPersistence, setPersistence } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import type { Compte } from "../domaine/administration";
-import type { Role, Utilisateur } from "../domaine/roles";
+import { lireRole, type Role, type Utilisateur } from "../domaine/roles";
 import { envoyerLien } from "./compte";
 import { ecrireEnLigne, exigerConnexion } from "./envoi";
 import { configuration, db, emulateurs } from "./firebase";
@@ -12,7 +12,7 @@ export function suivreUtilisateur(uid: string, suite: (u: Utilisateur | null) =>
   return onSnapshot(
     doc(db, "utilisateurs", uid),
     (s) => {
-      if (s.exists()) suite({ uid, ...(s.data() as Omit<Utilisateur, "uid">) });
+      if (s.exists()) suite({ uid, ...(s.data() as Omit<Utilisateur, "uid">), role: lireRole(s.data().role) as Role });
       else if (!s.metadata.fromCache) suite(null);
       else erreur();
     },
@@ -21,7 +21,7 @@ export function suivreUtilisateur(uid: string, suite: (u: Utilisateur | null) =>
 }
 
 /**
- * Crée un compte sans rôle et sans déconnecter le super admin (seconde instance Firebase),
+ * Crée un compte sans rôle et sans déconnecter le super administrateur (seconde instance Firebase),
  * puis envoie à la personne le lien qui lui permet de choisir son mot de passe.
  */
 export async function creerCompte(par: string, email: string, nom: string): Promise<void> {

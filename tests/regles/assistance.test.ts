@@ -10,15 +10,16 @@ import type { Membre } from "../../src/domaine/membre";
 import { ajouterMois, aujourdhui, moisDe } from "../../src/domaine/mois";
 import type { Paie } from "../../src/domaine/paie";
 import { agir, definirAssistance } from "../../src/donnees/assistance";
-import { enregistrerSignature, lireImages, noterImpression, validerCarte } from "../../src/donnees/cartes";
-import { deciderDepense, saisirDepense } from "../../src/donnees/depenses";
+import { enregistrerSceau, enregistrerSignature, lireImages, noterImpression, validerCarte } from "../../src/donnees/cartes";
+import { saisirDepense } from "../../src/donnees/depenses";
 import { modifierMembre } from "../../src/donnees/membres";
 import { deciderAnnulationFinance, demanderAnnulationFinance } from "../../src/donnees/operations";
-import { approuverPaie, envoyerPaie, payerPaie } from "../../src/donnees/paie";
+import { envoyerPaie, payerPaie } from "../../src/donnees/paie";
 import { preparerCarteService, validerCarteService } from "../../src/donnees/service";
 import { ajouterSouche, signalerEcart, verifierRecu } from "../../src/donnees/souches";
 import { approuverAnnulation, demanderAnnulation, encaisser, refuserAnnulation, type RecuEmis } from "../../src/donnees/versements";
 import { aider, APPAREILS, comme, oublier, refusees } from "./application";
+import { objetDepense, objetPaie, trancher } from "./decisions";
 
 const image = "data:image/webp;base64,AAAA";
 const code = "c".repeat(32);
@@ -54,7 +55,8 @@ test("le super admin n'encaisse qu'au nom d'une personne qui en a le droit ; le 
   expect(v).toMatchObject({ encaissePar: "admin", encaisseParNom: "comptable", pour: "comptable" });
   expect(await lire(`assistances/${v.assistance}`, "lecteur")).toMatchObject({ par: "admin", pour: "comptable", pourNom: "comptable", motif: "Téléphone en panne", action: "versement", objet: `versements/${r.recuId}`, portee: "membres", propre: false });
   expect(await lire(`journal/${v.assistance}`)).toMatchObject({ auteur: "admin", action: "versement" });
-  for (const uid of ["ca", "remplacant"]) { verser(aider(env, uid)); await ok(); }
+  verser(aider(env, "remplacant")); await ok();
+  verser(aider(env, "ca")); await non();
 });
 
 test("le plus gros encaissement passe aussi au nom d'une autre personne", async () => {
@@ -67,14 +69,14 @@ test("une assistance se crée avec sa ligne de journal, par le super admin, et n
   const poser = (uid: string, o: object = {}, journal: object | null = {}) => {
     const db = en(env, uid);
     const b = writeBatch(db);
-    if (journal) b.set(doc(db, "journal/j1"), { auteur: uid, action: "versement", objet: "versements/v1", date: serverTimestamp(), ...journal });
+    if (journal) b.set(doc(db, "journal/j1"), { auteur: uid, action: "versement", objet: "versements/v1", date: serverTimestamp(), ...(uid === "admin" ? { motif: "Panne" } : {}), ...journal });
     b.set(doc(db, "assistances/j1"), { par: uid, pour: "comptable", pourNom: "comptable", motif: "Panne", action: "versement", objet: "versements/v1", portee: "membres", propre: false, le: serverTimestamp(), ...o });
     return b.commit();
   };
   await refuse(poser("comptable"));
   await refuse(poser("directeur", { par: "admin" }));
   await refuse(poser("admin", {}, null));
-  for (const o of [{ motif: "" }, { motif: "x".repeat(201) }, { pour: "admin", pourNom: "admin" }, { pour: "absent" }, { pourNom: "Autre" }, { par: "comptable" }, { objet: "versements/v2" }, { portee: "agents" }, { propre: "oui" }]) await refuse(poser("admin", o));
+  for (const o of [{ motif: "" }, { motif: "x".repeat(201) }, { pour: "admin", pourNom: "admin" }, { pour: "absent" }, { pourNom: "Autre" }, { par: "comptable" }, { motif: "Autre motif" }, { objet: "versements/v2" }, { portee: "agents" }, { propre: "oui" }]) await refuse(poser("admin", o));
   await accepte(poser("admin"));
   await refuse(updateDoc(doc(en(env, "admin"), "assistances/j1"), { motif: "Autre" }));
   // Une ancienne assistance ne couvre pas une nouvelle action.
@@ -116,8 +118,11 @@ test("vérifier : au nom du directeur ou du secrétaire général, même son pro
 });
 
 test("la personne au nom de qui un versement a été encaissé ne le vérifie pas", async () => {
-  await env.withSecurityRulesDisabled(async (c) => { await updateDoc(doc(c.firestore() as never, "utilisateurs/directeur"), { remplacantJusquau: "2099-12-31" }); });
-  const r = verser(aider(env, "directeur", { remplacantJusquau: "2099-12-31" }), manuel, image); await ok();
+  // La personne remplaçait le comptable, puis est passée à la direction.
+  const changer = (role: string, remplacantJusquau: string | null) => env.withSecurityRulesDisabled(async (c) => { await updateDoc(doc(c.firestore() as never, "utilisateurs/directeur"), { role, remplacantJusquau }); });
+  await changer("secretaire", "2099-12-31");
+  const r = verser(aider(env, "directeur", { role: "secretaire", remplacantJusquau: "2099-12-31" }), manuel, image); await ok();
+  await changer("directeur", null);
   verifierRecu(comme(env, "directeur"), carnet(r, "admin")); await non();
   verifierRecu(aider(env, "directeur"), carnet(r, "admin")); await non();
   verifierRecu(comme(env, "sg"), carnet(r, "admin")); await ok();
@@ -148,7 +153,7 @@ test("annulation d'un reçu : demandée, refusée puis approuvée au nom des per
 test("la carte porte le nom, le titre et la signature de la personne assistée, jamais ceux du super admin", async () => {
   await accepte(enregistrerSignature(comme(env, "sg"), image, "Secrétaire général"));
   await refuse(enregistrerSignature(comme(env, "admin"), image, "Super administrateur"));
-  await accepte(setDoc(doc(en(env, "admin"), "signatures/sceau"), { image, par: "admin", parNom: "x", le: serverTimestamp() }));
+  await accepte(enregistrerSceau(comme(env, "directeur"), image));
   validerCarte(comme(env, "admin"), carte, "A-000001", "Directeur exécutif"); await non();
   validerCarte(aider(env, "comptable"), carte, "A-000001", "Comptable"); await non();
   validerCarte(aider(env, "sg"), carte, "A-000001", "Directeur exécutif"); await non();
@@ -163,7 +168,7 @@ test("la carte porte le nom, le titre et la signature de la personne assistée, 
 });
 
 test("carte de service : même règle", async () => {
-  const c = preparerCarteService(comme(env, "comptable"), agent, image, "2026-12-01", "2027-12-01"); await ok();
+  const c = preparerCarteService(comme(env, "secretaire"), agent, image, "2026-12-01", "2027-12-01"); await ok();
   validerCarteService(comme(env, "admin"), c, "Directeur exécutif"); await non();
   validerCarteService(aider(env, "directeur"), c, "Directeur exécutif"); await ok();
   expect(await lire(`validations_service/${c.code}`)).toMatchObject({ par: "admin", pour: "directeur", nom: "directeur" });
@@ -182,41 +187,40 @@ test("exemption : au nom du directeur, avec d'autres changements de la fiche s'i
   await refuse(updateDoc(doc(en(env, "secretaire"), "membres/m1"), { assistance: deleteField() }));
 });
 
-const saisie = { rubrique: "loyer", libelle: "Loyer", beneficiaire: "", montant: 20000, devise: "USD" as const, taux: 2800, tauxConfirme: true, date: "2026-12-01", bon: null };
+const saisie = { rubrique: "loyer", libelle: "Loyer", beneficiaire: "", montant: 20000, devise: "USD" as const, taux: 2800, tauxConfirme: true, date: "2026-12-01" };
 test("dépense : saisie et décidée au nom d'une personne, y compris ce que le super admin a saisi", async () => {
-  saisirDepense(comme(env, "admin"), saisie, null); await non();
-  const d = saisirDepense(aider(env, "comptable"), saisie, null); await ok();
+  saisirDepense(comme(env, "admin"), saisie, image); await non();
+  const d = saisirDepense(aider(env, "comptable"), saisie, image); await ok();
   expect(d).toMatchObject({ saisiPar: "admin", saisiParNom: "comptable", pour: "comptable" });
-  deciderDepense(comme(env, "admin"), d, true, ""); await non();
-  deciderDepense(aider(env, "comptable"), d, true, ""); await non();
-  deciderDepense(comme(env, "comptable"), d, true, ""); await non();
-  deciderDepense(aider(env, "directeur"), d, true, ""); await ok();
+  trancher(comme(env, "admin"), objetDepense(d)); await non();
+  trancher(aider(env, "comptable"), objetDepense(d)); await non();
+  trancher(comme(env, "comptable"), objetDepense(d)); await non();
+  trancher(aider(env, "directeur"), objetDepense(d)); await ok();
   const x = (await lire(`decisions_depenses/${d.id}`, "lecteur"))!;
   expect(x).toMatchObject({ par: "admin", parNom: "directeur", pour: "directeur" });
   expect(await lire(`assistances/${x.assistance}`, "lecteur")).toMatchObject({ propre: true, portee: "finances" });
 });
 
 test("annulation dans les finances : demande et décision au nom d'une personne", async () => {
-  const d = saisirDepense(comme(env, "comptable"), saisie, null); await ok();
+  const d = saisirDepense(comme(env, "comptable"), saisie, image); await ok();
   demanderAnnulationFinance(comme(env, "admin"), "depenses", d.id, "Loyer", "Erreur", 1); await non();
-  demanderAnnulationFinance(aider(env, "ca"), "depenses", d.id, "Loyer", "Erreur", 1); await ok();
-  const demande = { id: d.id, cible: "depenses" as const, rang: 1, demandeePar: "admin", pour: "ca" };
+  demanderAnnulationFinance(aider(env, "comptable2"), "depenses", d.id, "Loyer", "Erreur", 1); await ok();
+  const demande = { id: d.id, cible: "depenses" as const, rang: 1, demandeePar: "admin", pour: "comptable2" };
   deciderAnnulationFinance(comme(env, "admin"), demande, true); await non();
   deciderAnnulationFinance(aider(env, "sg"), demande, true); await ok();
 });
 
 test("paie : préparée, approuvée au nom du secrétaire général, puis payée", async () => {
   const lignes = { a1: { matricule: "X", nom: "Essai", fonction: "Agent", elements: [{ nature: "salaire" as const, libelle: "Salaire", montant: 10000, devise: "USD" as const }], net: { USD: 10000, CDF: 0 } } };
-  const payer = (p: Paie, par: string[]) => payerPaie(comme(env, "comptable"), p, par, { comptes: { USD: "caisse_usd", CDF: "caisse_cdf" }, taux: 2800, date: "2026-12-01" });
+  const payer = (p: Paie) => payerPaie(comme(env, "comptable"), p, { comptes: { USD: "caisse_usd", CDF: "caisse_cdf" }, taux: 2800, date: "2026-12-01" });
   envoyerPaie(comme(env, "admin"), "2026-11", 1, lignes); await non();
   const p = envoyerPaie(aider(env, "comptable"), "2026-11", 1, lignes); await ok();
   expect(p).toMatchObject({ prepareePar: "admin", prepareeParNom: "comptable", pour: "comptable" });
-  approuverPaie(comme(env, "admin"), p); await non();
-  approuverPaie(aider(env, "comptable"), p); await non();
-  approuverPaie(comme(env, "comptable"), p); await non();
-  approuverPaie(aider(env, "sg"), p); await ok();
-  payer(p, ["admin"]); await non();
-  payer(p, ["sg"]); await ok();
+  trancher(comme(env, "admin"), objetPaie(p)); await non();
+  trancher(aider(env, "comptable"), objetPaie(p)); await non();
+  trancher(comme(env, "comptable"), objetPaie(p)); await non();
+  trancher(aider(env, "sg"), objetPaie(p)); await ok();
+  payer(p); await ok();
 });
 
 test("agir : une action qui demande un nom attend le choix d'une personne qui en a le droit", () => {

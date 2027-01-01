@@ -24,7 +24,7 @@ function Images() {
   }
   return (
     <>
-      <div className="al warn">Ces images restent dans la base de l'application. Votre signature n'est lue que par vous et par le super admin, pour imprimer les cartes que vous avez validées.</div>
+      <div className="al warn">Ces images restent dans la base de l'application. Votre signature n'est lue que par vous et par le super administrateur, pour imprimer les cartes que vous avez validées.</div>
       <div className="grille">
         {peutSigner(u) && (
           <Bloc titre="Ma signature" lire={lireLaMienne} detail={`Imprimée avec : ${u.nom}, ${titre}`}

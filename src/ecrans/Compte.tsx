@@ -47,7 +47,7 @@ export function Compte() {
             <div className="dl"><span>Dernière synchronisation</span><span className="num">{derniereSynchro ? formatInstant(derniereSynchro) : "jamais"}</span></div>
           </div>
           {entreeDesParametres(u) && <Lien a={entreeDesParametres(u)!} className="btn s">Ouvrir les paramètres</Lien>}
-          <p className="note">Le rôle est attribué par le super admin. Chaque appareil est personnel.</p>
+          <p className="note">Le rôle est attribué par l'administrateur technique. Chaque appareil est personnel.</p>
         </div>
         <div className="col">
           <form className="card" onSubmit={changer} noValidate>

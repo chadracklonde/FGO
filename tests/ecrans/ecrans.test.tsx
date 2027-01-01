@@ -134,5 +134,5 @@ test("adhésion : le secrétaire distingue un membre d'avant la mise en service 
 test("aucun ancien membre tant que la mise en service n'est pas réglée", () => {
   afficher(<Adhesion />, "secretaire");
   expect((screen.getByLabelText(/déjà enregistré avant la mise en service/) as HTMLInputElement).disabled).toBe(true);
-  expect(screen.getByText(/Le super admin doit d'abord régler la date de mise en service/)).toBeTruthy();
+  expect(screen.getByText(/L'administrateur technique doit d'abord régler la date de mise en service/)).toBeTruthy();
 });

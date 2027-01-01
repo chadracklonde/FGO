@@ -8,10 +8,10 @@ import type { Membre } from "../domaine/membre";
 import { aujourdhui, moisDe } from "../domaine/mois";
 import { motifDuRecu, reconstruireRecu, type DonneesRecu } from "../domaine/recu";
 import { categorieDuMois } from "../domaine/repartition";
-import type { Utilisateur } from "../domaine/roles";
+import { peutRegler, peutVoirMembres, type Utilisateur } from "../domaine/roles";
 import type { Categorie } from "../domaine/types";
 import { recusAnnules, type Annulation, type Versement } from "../domaine/versement";
-import { enregistrerAppareil, lireAppareil, surveillerAppareil, viderAppareil } from "./appareil";
+import { enregistrerAppareil, lireAppareil, reprendreAUn, surveillerAppareil, viderAppareil } from "./appareil";
 import type { Assistance } from "../domaine/assistance";
 import { verifierEnvois } from "./envoi";
 import { db } from "./firebase";
@@ -36,6 +36,9 @@ const SUIVIES = {
   assistances: "id",
 } as const;
 
+/** Le chargé des projets et la chargée genre n'ont pas les membres. L'administration technique les lit pour la sauvegarde et les copies de cartes. */
+const suiviesPour = (u: Utilisateur): Partial<typeof SUIVIES> => (peutVoirMembres(u) || peutRegler(u) ? SUIVIES : { categories: "id" });
+
 export interface Controle extends Decision {
   recuId: string;
 }
@@ -53,7 +56,7 @@ interface Collections {
   cartes_membres: CarteMembre[];
   validations_cartes: ({ code: string } & Validation)[];
   impressions_cartes: { code: string; le: number; signee: boolean; tirages?: { le: number; signee: boolean }[] }[];
-  /** Actes du super admin au nom d'une autre personne, sur les fiches et les reçus. */
+  /** Actes du super administrateur au nom d'une autre personne, sur les fiches et les reçus. */
   assistances: Assistance[];
 }
 
@@ -123,7 +126,7 @@ export function FournisseurDeDonnees({ utilisateur: u, children }: { utilisateur
         const etat = fromCache ? "cache" : "serveur";
         return r[nom] === etat ? r : { ...r, [nom]: etat };
       });
-    const arrets = Object.entries(SUIVIES).map(([nom, cle]) => {
+    const arrets = Object.entries(suiviesPour(u)).map(([nom, cle]) => {
       let premier = true;
       const source = nom === "assistances" ? query(collection(db, nom), where("portee", "==", "membres")) : collection(db, nom);
       return onSnapshot(source, { includeMetadataChanges: true }, (s) => {
@@ -141,19 +144,23 @@ export function FournisseurDeDonnees({ utilisateur: u, children }: { utilisateur
         marquer("association", s.metadata.fromCache);
       }),
     );
+    arrets.push(onSnapshot(doc(db, "parametres", "remise"), (s) => {
+      if (s.exists() && !s.metadata.fromCache && !s.metadata.hasPendingWrites) reprendreAUn(u.uid, s.data().le.toMillis());
+    }, () => {}));
     return () => arrets.forEach((f) => f());
-  }, [u.uid]);
+    // Le rôle décide de ce qui est lu.
+  }, [u.uid, u.role]);
 
   useEffect(() => {
     if (!enLigne) return;
     void verifierEnvois(u.uid).catch(() => {});
     if (!serie) void enregistrerAppareil(u.uid).then((a) => setSerie(a.serie), () => {});
-    if (u.role === "superadmin") void initialiserParametres().catch(() => {});
-  }, [enLigne, u.uid, u.role, serie]);
+    if (peutRegler(u)) void initialiserParametres(u).catch(() => {});
+  }, [enLigne, u, serie]);
 
   useEffect(() => (serie ? surveillerAppareil(serie, () => void viderAppareil(u.uid)) : undefined), [serie, u.uid]);
 
-  const attendus = Object.keys(SUIVIES).length + 1;
+  const attendus = Object.keys(suiviesPour(u)).length + 1;
   const charge = Object.keys(recus).length === attendus;
   // Les collections arrivent séparément : rien n'est calculé tant qu'il en manque une (membres sans tarifs, par exemple).
   const donnees = charge ? recues : VIDE;

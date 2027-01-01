@@ -6,7 +6,7 @@ import type { Utilisateur } from "../domaine/roles";
 import { ecrireEnLigne, exigerConnexion, nouvelId } from "./envoi";
 import { db } from "./firebase";
 
-/** Suit une collection réservée au super admin. `tri` : champ d'instant, du plus récent au plus ancien. Sans nom, rien n'est lu. */
+/** Suit une collection réservée au super administrateur. `tri` : champ d'instant, du plus récent au plus ancien. Sans nom, rien n'est lu. */
 export function useListe<T>(nom: string | null, tri?: string, nombre?: number): { liste: T[] | undefined; erreur: boolean } {
   const [etat, setEtat] = useState<{ liste: T[] | undefined; erreur: boolean }>({ liste: undefined, erreur: false });
   useEffect(

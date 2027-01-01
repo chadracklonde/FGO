@@ -17,7 +17,7 @@ const remplir = () => {
   const o = { date: jour, annee };
   faux.donnees = finances({
     ecritures: [ecriture(o), ecriture({ ...o, id: "s", type: "depense", rubrique: "remuneration", montant: 20000, cents: 20000 })],
-    budgets: [{ annee, lignes: { don: 100000, loyer: 10000 }, par: "u", le: 1 } as never],
+    decisions_budgets: [{ id: `${annee}_1`, annee, lignes: { don: 100000, loyer: 10000 }, approuve: true, motif: "", par: "u", parNom: "P", le: 1 }],
     depenses: [{ id: "d1", numero: "D-1", rubrique: "loyer", libelle: "Loyer", beneficiaire: "", date: jour, montant: 100, devise: "USD", taux: 2800, cents: 100, bon: false, saisiPar: "x", saisiParNom: "X", creeLe: 1 }],
   });
 };

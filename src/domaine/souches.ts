@@ -10,7 +10,7 @@ export interface Souche extends Pick<AuNomDe, "pour"> {
   recuId: string;
   numero: string;
   numeroCarnet: string;
-  /** Personne qui a encaissé : elle seule ajoute la photo, avec le super admin. */
+  /** Personne qui a encaissé : elle seule ajoute la photo, avec le super administrateur. */
   par: string;
   encaisseParNom: string;
   membreId: string;

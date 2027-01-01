@@ -4,7 +4,7 @@ import type { Role } from "./roles";
 /** À montrer dans la messagerie : le cahier des charges demande d'en informer les utilisateurs. */
 export const AVERTISSEMENT = "Les messages ne sont pas chiffrés de bout en bout : la personne qui administre la base de données peut les lire.";
 
-/** Fiche de l'annuaire interne. Les comptes eux-mêmes ne se lisent que par le super admin. */
+/** Fiche de l'annuaire interne. Les comptes eux-mêmes ne se lisent que par le super administrateur. */
 export interface Personne {
   uid: string;
   nom: string;

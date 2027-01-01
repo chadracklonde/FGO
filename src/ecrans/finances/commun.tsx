@@ -31,8 +31,9 @@ export const nomDeRubrique = (f: Pick<Finances, "rubriques">, id: string | null)
 export const depensesEtats = (f: Finances) => {
   const payees = new Set(f.ecritures.map((e) => e.id));
   const decisions = new Map(f.decisions_depenses.map((x) => [x.id, x]));
+  const avis = new Map(f.avis_depenses.map((x) => [x.id, x]));
   return f.depenses
-    .map((d) => ({ d, decision: decisions.get(d.id), etat: etatDepense(d, decisions.get(d.id), payees.has(d.id), f.annulees.has(d.id)) }))
+    .map((d) => ({ d, avis: avis.get(d.id), decision: decisions.get(d.id), etat: etatDepense(d, avis.get(d.id), decisions.get(d.id), payees.has(d.id), f.annulees.has(d.id)) }))
     .sort((a, b) => b.d.date.localeCompare(a.d.date) || b.d.numero.localeCompare(a.d.numero));
 };
 

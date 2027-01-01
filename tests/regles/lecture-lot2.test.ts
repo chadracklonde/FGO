@@ -4,29 +4,33 @@ import { afterAll, beforeAll, beforeEach, test, vi } from "vitest";
 import { accepte, en, ouvrir, refuse, semer } from "./outils";
 
 vi.mock("../../src/donnees/firebase", async () => (await import("./application")).fauxFirebase);
-import { COLLECTIONS_DU_LOT_2 } from "../../src/domaine/administration";
-import { peutVoirAgents, peutVoirFinances } from "../../src/domaine/roles";
-import { mesConversations, sourceSuivie, SUIVI_AGENTS, SUIVI_FINANCES } from "../../src/donnees/suivi";
+import { COLLECTIONS_DES_ORIENTATIONS, COLLECTIONS_DU_LOT_2 } from "../../src/domaine/administration";
+import { peutVoirAgents, peutVoirFinances, peutVoirPaie } from "../../src/domaine/roles";
+import { mesConversations, sourceSuivie, SUIVI_AGENTS, SUIVI_FICHES, SUIVI_FINANCES } from "../../src/donnees/suivi";
 import { APPAREILS, comme, oublier } from "./application";
 
 let env: RulesTestEnvironment;
 beforeAll(async () => { env = await ouvrir(); });
 afterAll(() => env.cleanup());
 beforeEach(async () => { await semer(env, APPAREILS); oublier(); });
-const UIDS = ["admin", "ca", "lecteur", "secretaire", "comptable", "directeur", "sg"];
+const UIDS = ["admin", "ca", "lecteur", "secretaire", "comptable", "directeur", "sg", "president", "tresorier", "projets", "genre", "technique"];
 
 test("le super admin lit tout ce qui est à sauvegarder, réponses du forum comprises", async () => {
-  for (const c of [...COLLECTIONS_DU_LOT_2, "sujets/s1/reponses"]) await accepte(getDocs(collection(en(env, "admin"), c)));
+  for (const c of [...COLLECTIONS_DU_LOT_2, ...COLLECTIONS_DES_ORIENTATIONS, "sujets/s1/reponses"]) await accepte(getDocs(collection(en(env, "admin"), c)));
 });
 
 test("chaque écoute des finances et des agents est permise aux rôles qui voient l'écran, et à eux seuls", async () => {
-  for (const [collections, voit, portee] of [[SUIVI_FINANCES, peutVoirFinances, "finances"], [SUIVI_AGENTS, peutVoirAgents, "agents"]] as const)
+  for (const [collections, voit, portee] of [[SUIVI_FINANCES, peutVoirFinances, "finances"], [SUIVI_AGENTS, peutVoirPaie, "agents"], [SUIVI_FICHES, peutVoirAgents, "agents"]] as const)
     for (const uid of UIDS) {
       const permis = voit(comme(env, uid));
       for (const c of Object.keys(collections)) {
-        // Les écritures, déjà en ligne, gardent leur règle de lecture.
-        if (!permis && c === "ecritures") continue;
-        await (permis ? accepte : refuse)(getDocs(sourceSuivie(c, portee)));
+        // Chacun lit les délégations et ses propres écritures.
+        if (!permis && (c === "ecritures" || c === "delegations")) continue;
+        // Ces deux profils suivent l'état de leurs dépenses, sans les montants.
+        if (!permis && (uid === "projets" || uid === "genre") && ["decisions_depenses", "decisions_finances"].includes(c)) continue;
+        // L'administrateur technique n'a pas ces écrans, mais lit pour la sauvegarde ; le secrétaire administratif lit les fiches.
+        if (!permis && (uid === "technique" || uid === "secretaire" && portee === "agents" && c in SUIVI_FICHES)) continue;
+        await (permis ? accepte : refuse)(getDocs(sourceSuivie(c, portee))).catch((e: unknown) => { throw new Error(`${uid}, ${c}`, { cause: e }); });
       }
     }
 });

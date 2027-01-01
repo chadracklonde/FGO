@@ -80,7 +80,7 @@ export function controlerSaisie(m: Membre, depart: SaisieDeFiche, f: SaisieDeFic
   if (!r.peutModifierAdhesion || !adhesionChangee(depart, f)) return manque;
   if (!f.dateAdhesion) manque.push("la date d'adhésion");
   else if (f.dateAdhesion > r.jour) manque.push("une date d'adhésion passée");
-  else if (m.ancien && !r.miseEnService) manque.push("la date de mise en service, à régler par le super admin");
+  else if (m.ancien && !r.miseEnService) manque.push("la date de mise en service, à régler par l'administrateur technique");
   else if (m.ancien && f.dateAdhesion >= r.miseEnService) manque.push(`une date d'adhésion antérieure au ${formatDate(r.miseEnService)}`);
   if (lireMontant(f.adhesion, "USD") === null) manque.push("le montant de l'adhésion");
   return manque;

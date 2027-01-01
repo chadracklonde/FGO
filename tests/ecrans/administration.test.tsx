@@ -34,9 +34,9 @@ beforeEach(() => { Object.values(faux).forEach((f) => f.mockReset().mockResolved
 afterEach(cleanup);
 const cliquer = (nom: string | RegExp) => userEvent.click(screen.getByRole("button", { name: nom }));
 
-test("ces écrans sont réservés au super admin", () => {
+test("ces écrans sont réservés aux administrateurs", () => {
   for (const ecran of [<Utilisateurs />, <Appareils />, <Journal />, <Sauvegarde />])
-    for (const role of ["ca_ecriture", "directeur", "secretaire", "comptable"] as const) {
+    for (const role of ["ca_lecture", "directeur", "secretaire", "comptable"] as const) {
       afficher(ecran, role);
       expect(screen.getByText(/Votre rôle ne donne pas accès/), role).toBeTruthy();
       cleanup();

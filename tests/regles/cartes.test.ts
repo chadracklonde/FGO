@@ -1,7 +1,7 @@
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { arrayUnion, deleteDoc, deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { accepte, en, ficheTest, lotDeVersement, ouvrir, refuse, semer } from "./outils";
+import { accepte, en, ficheTest, lotDeVersement, ouvrir, refuse, semer, lotTrace } from "./outils";
 
 const code = "c".repeat(32);
 const image = "data:image/webp;base64,AAAA";
@@ -102,7 +102,9 @@ test("chacun enregistre sa propre signature, sous son nom et son titre", async (
 
 test("le sceau : réglé par le super admin et le directeur, lu aussi par le secrétaire général", async () => {
   const poser = (uid: string, o: object = {}) => setDoc(doc(en(env, uid), "signatures/sceau"), { image, par: uid, parNom: "Démo", le: serverTimestamp(), ...o });
-  await accepte(poser("admin"));
+  await refuse(poser("admin"));
+  const secours = en(env, "admin");
+  await accepte(lotTrace(secours).set(doc(secours, "signatures/sceau"), { image, par: "admin", parNom: "Démo", le: serverTimestamp() }).commit());
   await accepte(poser("directeur"));
   for (const uid of ["sg", "secretaire", "comptable"]) await refuse(poser(uid));
   await refuse(poser("directeur", { par: "admin" }));
@@ -151,7 +153,9 @@ test("l'impression avec signature est réservée à la personne qui a validé et
   await refuse(noter("directeur", true, { par: "admin" }));
   await accepte(noter("sg", false));
   await accepte(noter("directeur", true));
-  await accepte(noter("admin", true));
+  await refuse(noter("admin", true));
+  const secours = en(env, "admin");
+  await accepte(lotTrace(secours).set(doc(secours, "impressions_cartes", code), { par: "admin", le: serverTimestamp(), signee: true, tirages: arrayUnion({ le: ++instant, signee: true }) }, { merge: true }).commit());
   const s = await getDoc(doc(en(env, "ca"), "impressions_cartes", code));
   expect(s.data()!.tirages).toEqual([false, true, true].map((signee) => ({ le: expect.any(Number), signee })));
   await refuse(noter("admin", true, { tirages: [] }));
@@ -180,11 +184,11 @@ test("une carte perdue est remplacée en une opération", async () => {
   await accepte(b.commit());
 });
 
-test("le super admin réécrit les copies publiques quand une information est masquée, par groupes de cinq", async () => {
+test("l'administrateur technique réécrit les copies publiques quand une information est masquée, par groupes de cinq", async () => {
   const codes = ["1", "2", "3", "4", "5"].map((x) => x.repeat(32));
   await accepte(preparer("comptable", "m1", { photo: image, historique: [], resteCents: 0, resteAu: "2027-01-01" }));
   for (const [i, c] of codes.slice(0, 4).entries()) await accepte(preparer("comptable", i % 2 ? "mineur" : "m1", {}, c));
-  const db = en(env, "admin");
+  const db = en(env, "technique");
   const b = writeBatch(db);
   for (const c of [code, ...codes.slice(0, 4)]) b.set(doc(db, "cartes", c), { mention: false, active: true });
   await accepte(b.commit());

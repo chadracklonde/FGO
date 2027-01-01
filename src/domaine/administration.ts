@@ -3,7 +3,7 @@ import { formatUsd } from "./montants";
 import type { Periode } from "./repartition";
 import { LIBELLES, type Role } from "./roles";
 
-/** Compte tel que le super admin le voit : il peut ne pas encore avoir de rôle. */
+/** Compte tel que l'administration technique le voit : il peut ne pas encore avoir de rôle. */
 export interface Compte {
   id: string;
   nom: string;
@@ -31,6 +31,10 @@ export interface LigneDeJournal {
   date: number;
   avant?: Record<string, unknown>;
   detail?: string;
+  /** Pourquoi le super administrateur est intervenu. */
+  motif?: string;
+  /** Documents qu'il a supprimés. */
+  supprime?: string[];
 }
 
 export interface SauvegardeFaite {
@@ -46,26 +50,40 @@ const COLLECTIONS_DU_LOT_1 = [
   "verifications", "ecarts", "cartes_membres", "validations_cartes", "impressions_cartes", "assistances", "utilisateurs", "appareils", "journal",
 ] as const;
 
-/** Les conversations et les lectures n'y sont pas : le super admin n'y a pas accès. Les réponses du forum suivent chaque sujet. */
+/** Les conversations et les lectures n'y sont pas : le super administrateur n'y a pas accès. Les réponses du forum suivent chaque sujet. */
 export const COLLECTIONS_DU_LOT_2 = [
   "comptes", "rubriques", "exercices", "comptages", "budgets", "depenses", "decisions_depenses", "pieces", "mouvements", "demandes_finances", "decisions_finances", "etats_annuels",
   "agents", "remunerations", "photos_agents", "contrats", "conges", "agents_comptes", "avances", "paies", "approbations_paies", "refus_paies",
   "cartes_service", "validations_service", "impressions_service", "annuaire", "sujets",
 ] as const;
 
-/** Les signatures, les copies publiques et les réservations de numéros n'y sont pas : elles se refont. */
-export const COLLECTIONS_SAUVEGARDEES: readonly string[] = [...COLLECTIONS_DU_LOT_1, ...COLLECTIONS_DU_LOT_2];
+export const COLLECTIONS_DES_ORIENTATIONS = [
+  "copies_comptages", "controles", "delegations", "avis_depenses", "avis_paies", "transmissions_budgets", "avis_budgets", "decisions_budgets",
+  "projets", "activites", "validations_activites", "indicateurs", "mesures", "rapports", "receptions_rapports", "demandes_financement", "avis_financements", "decisions_financements",
+  "beneficiaires", "suivis", "associations_feminines", "aides", "decharges", "accompagnements", "formations", "validations_sociales", "statistiques_sociales",
+  "proces_verbaux", "copies_conseil", "actes", "validations_actes", "courriers", "copies_courriers", "archives", "copies_archives",
+] as const;
 
-export const TYPES_DACTION = ["Versements", "Fiches", "Cartes", "Finances", "Agents", "Messages", "Paramètres"] as const;
+/** Dossiers d'enfants et de familles : seuls la chargée genre et le Directeur exécutif les lisent. Ils ne vont dans aucune sauvegarde. */
+export const COLLECTION_SENSIBLE = "dossiers_sensibles";
+
+/** Les signatures, les copies publiques et les réservations de numéros n'y sont pas : elles se refont. */
+export const COLLECTIONS_SAUVEGARDEES: readonly string[] = [...COLLECTIONS_DU_LOT_1, ...COLLECTIONS_DU_LOT_2, ...COLLECTIONS_DES_ORIENTATIONS];
+
+export const TYPES_DACTION = ["Versements", "Fiches", "Cartes", "Finances", "Agents", "Projets", "Bénéficiaires", "Conseil", "Courrier", "Messages", "Suppressions", "Paramètres"] as const;
 export type TypeDAction = (typeof TYPES_DACTION)[number];
 
 const TYPE_DE_LA_COLLECTION: Record<string, TypeDAction> = {
   versements: "Versements", membres: "Fiches",
   ecritures: "Finances", depenses: "Finances", mouvements: "Finances", comptes: "Finances", rubriques: "Finances", exercices: "Finances", comptages: "Finances", budgets: "Finances",
+  projets: "Projets", activites: "Projets", indicateurs: "Projets", rapports: "Projets", demandes_financement: "Projets",
+  beneficiaires: "Bénéficiaires", associations_feminines: "Bénéficiaires", aides: "Bénéficiaires", accompagnements: "Bénéficiaires", formations: "Bénéficiaires", dossiers_sensibles: "Bénéficiaires",
+  delegations: "Conseil", proces_verbaux: "Conseil", actes: "Conseil", courriers: "Courrier", archives: "Courrier",
   agents: "Agents", conges: "Agents", avances: "Agents", paies: "Agents", cartes_service: "Cartes", messagerie: "Messages",
 };
 
-export function typeDAction(l: Pick<LigneDeJournal, "action" | "objet">): TypeDAction {
+export function typeDAction(l: Pick<LigneDeJournal, "action" | "objet" | "supprime">): TypeDAction {
+  if (l.supprime?.length) return "Suppressions";
   if (l.action.startsWith("carte")) return "Cartes";
   return TYPE_DE_LA_COLLECTION[l.objet.split("/")[0]!] ?? "Paramètres";
 }
@@ -85,7 +103,7 @@ function valeur(champ: string, v: unknown): string {
   if (champ === "adhesionCents") return formatUsd(Number(v));
   if (champ === "situations") return (v as string[]).join(", ") || "vide";
   if (champ === "exemptions" || champ === "sansCotisation") return (v as Periode[]).map((p) => `${nomLong(p.de).toLowerCase()}${p.a ? ` à ${nomLong(p.a).toLowerCase()}` : " sans date de fin"}`).join(", ") || "vide";
-  if (champ === "role") return LIBELLES[v as Role] ?? String(v);
+  if (champ === "role") return v === "ca_ecriture" ? "Conseil d'administration, modification (rôle supprimé)" : LIBELLES[v as Role] ?? String(v);
   return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDate(v) : String(v);
 }
 

@@ -20,19 +20,19 @@ const [caisse] = lireComptes([]);
 const soldes = { caisse_usd: 1, caisse_cdf: 0, banque_usd: 0, banque_cdf: 0, mobile_usd: 0, mobile_cdf: -5 };
 const anneePassee = new Date().getFullYear() - 1;
 
-test("le super admin règle les comptes de trésorerie et les rubriques, personne d'autre", async () => {
-  await accepte(reglerCompte(comme(env, "admin").uid, caisse!, { ...caisse!, ouverture: 5000, ouvertLe: "2026-12-01" }));
-  await accepte(initialiserRubriques("admin"));
-  await accepte(initialiserRubriques("admin"));
-  await accepte(enregistrerRubrique("admin", RUBRIQUES_DE_DEPART[2]!, { ...RUBRIQUES_DE_DEPART[2]!, nom: "Dons reçus" }));
-  for (const uid of ["ca", "comptable", "directeur", "secretaire"]) {
+test("le comptable règle les comptes de trésorerie et les rubriques", async () => {
+  await accepte(reglerCompte(comme(env, "comptable").uid, caisse!, { ...caisse!, ouverture: 5000, ouvertLe: "2026-12-01" }));
+  await accepte(initialiserRubriques("comptable"));
+  await accepte(initialiserRubriques("comptable"));
+  await accepte(enregistrerRubrique("comptable", RUBRIQUES_DE_DEPART[2]!, { ...RUBRIQUES_DE_DEPART[2]!, nom: "Dons reçus" }));
+  for (const uid of ["ca", "president", "tresorier", "technique", "directeur", "secretaire"]) {
     await refuse(reglerCompte(comme(env, uid).uid, caisse!, caisse!));
     await refuse(enregistrerRubrique(uid, null, { id: "x", nom: "X", sens: "depense", active: true }));
   }
 });
 
 test("compte inconnu, ouverture sans date ou future, rubrique qui change de sens : refusés", async () => {
-  const db = en(env, "admin");
+  const db = en(env, "comptable");
   const c = { actif: true, ouverture: 0, ouvertLe: null, taux: null };
   await refuse(setDoc(doc(db, "comptes/coffre_usd"), c));
   await refuse(setDoc(doc(db, "comptes/caisse_usd"), { ...c, ouverture: 10 }));
@@ -49,9 +49,9 @@ test("le secrétaire ne lit pas les finances, le conseil en lecture oui", async 
   }
 });
 
-test("une année terminée se clôture une fois, par le super admin, et ne se rouvre pas", async () => {
-  await refuse(cloturer(comme(env, "comptable"), anneePassee, soldes, 2800, []));
-  const admin = comme(env, "admin");
+test("une année terminée se clôture une fois, par le comptable, et ne se rouvre pas", async () => {
+  for (const uid of ["tresorier", "president", "directeur", "ca"]) await refuse(cloturer(comme(env, uid), anneePassee, soldes, 2800, []));
+  const admin = comme(env, "comptable");
   await refuse(cloturer(admin, anneePassee + 1, soldes, 2800, []));
   await refuse(cloturer(admin, anneePassee, soldes, 0, []));
   await refuse(cloturer(admin, anneePassee, { ...soldes, banque_usd: 1.5 }, 2800, []));
@@ -83,10 +83,13 @@ test("les nouveaux numéros suivent la série de l'appareil sans toucher aux re�
 
 test("le budget s'écrit par qui saisit les finances, tant que l'année est ouverte", async () => {
   const b = { annee: anneePassee, lignes: { loyer: 1000 } };
-  for (const uid of ["comptable", "ca", "admin"]) await accepte(enregistrerBudget(comme(env, uid).uid, b, b));
-  for (const uid of ["directeur", "lecteur", "secretaire"]) await refuse(enregistrerBudget(comme(env, uid).uid, b, b));
+  const version = (rang: number) => ({ ...b, rang, par: "comptable", parNom: "comptable", le: 1 });
+  await accepte(enregistrerBudget(comme(env, "comptable"), null, b));
+  await accepte(enregistrerBudget(comme(env, "admin"), version(1), b));
+  await refuse(enregistrerBudget(comme(env, "comptable"), version(1), b));
+  for (const uid of ["directeur", "lecteur", "secretaire", "ca", "tresorier", "president"]) await refuse(enregistrerBudget(comme(env, uid), version(2), b));
   await accepte(cloturer(comme(env, "admin"), anneePassee, soldes, 2800, []));
-  await refuse(enregistrerBudget(comme(env, "comptable").uid, b, b));
+  await refuse(enregistrerBudget(comme(env, "comptable"), version(2), b));
 });
 
 test("une clôture ne part pas tant qu'un point reste à régler", async () => {
@@ -94,9 +97,9 @@ test("une clôture ne part pas tant qu'un point reste à régler", async () => {
   expect((await getDocs(collection(en(env, "admin"), "exercices"))).size).toBe(0);
 });
 
-test("le comptage d'une caisse s'ajoute et ne se corrige pas", async () => {
+test("un rapprochement s'ajoute avec sa pièce et ne se corrige pas", async () => {
   const compter = async (uid: string, o = {}) => {
-    enregistrerComptage(comme(env, uid), { compte: "caisse_usd", date: "2026-12-31", montant: 0, ...o });
+    enregistrerComptage(comme(env, uid), { compte: "caisse_usd", date: "2026-12-31", montant: 0, explication: "", nonPointees: [], piece: "data:image/webp;base64,AAAA", ...o });
     return (await refusees()).length;
   };
   expect(await compter("comptable")).toBe(0);
@@ -107,13 +110,13 @@ test("le comptage d'une caisse s'ajoute et ne se corrige pas", async () => {
   await refuse(deleteDoc(doc(en(env, "admin"), `comptages/${d.id}`)));
 });
 
-test("états annuels : vérifiés après la clôture par le comptable, puis signés, une fois chacun", async () => {
-  await refuse(marquerEtats(comme(env, "comptable"), anneePassee, "verifies"));
+test("états annuels : vérifiés par le Trésorier général après la clôture, puis signés, une fois chacun", async () => {
+  await refuse(marquerEtats(comme(env, "tresorier"), anneePassee, "verifies"));
   await accepte(cloturer(comme(env, "admin"), anneePassee, soldes, 2800, []));
   await refuse(marquerEtats(comme(env, "comptable"), anneePassee, "signes"));
-  for (const uid of ["directeur", "secretaire", "admin"]) await refuse(marquerEtats(comme(env, uid), anneePassee, "verifies"));
-  await accepte(marquerEtats(aider(env, "comptable"), anneePassee, "verifies"));
-  await refuse(marquerEtats(comme(env, "comptable"), anneePassee, "verifies"));
+  for (const uid of ["directeur", "secretaire", "admin", "comptable"]) await refuse(marquerEtats(comme(env, uid), anneePassee, "verifies"));
+  await accepte(marquerEtats(aider(env, "tresorier"), anneePassee, "verifies"));
+  await refuse(marquerEtats(comme(env, "tresorier"), anneePassee, "verifies"));
   await refuse(marquerEtats(comme(env, "lecteur"), anneePassee, "signes"));
   await accepte(marquerEtats(comme(env, "comptable"), anneePassee, "signes"));
 });

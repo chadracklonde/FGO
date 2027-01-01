@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { useAction } from "../../composants/action";
-import { comparerBudget, controlerBudget } from "../../domaine/budget";
-import { aujourdhui } from "../../domaine/mois";
+import { Etapes } from "../../composants/Circuit";
+import { AVIS_DU_TRESORIER, budgetApprouve, comparerBudget, controlerAvisBudget, controlerBudget, ETATS_BUDGET, suivreBudget, type AvisDuTresorier, type EtatBudget } from "../../domaine/budget";
+import { controlerMotif, qualiteDePresidence, titreDuCircuit, type Qualite } from "../../domaine/circuit";
+import { aujourdhui, formatDate } from "../../domaine/mois";
 import { formatUsd, lireMontant } from "../../domaine/montants";
-import { peutSaisirFinances } from "../../domaine/roles";
+import { peutSaisirFinances, type Utilisateur } from "../../domaine/roles";
 import type { Sens } from "../../domaine/rubriques";
-import { enregistrerBudget } from "../../donnees/finances";
+import { agir, auNom } from "../../donnees/assistance";
+import { deciderBudget, donnerAvisBudget, enregistrerBudget, transmettreBudget } from "../../donnees/finances";
 import { useMagasin } from "../../donnees/magasin";
 import { CadreFinances, type Finances } from "./commun";
 
@@ -16,6 +19,7 @@ const TITRES: [Sens, string][] = [["recette", "Recettes"], ["depense", "Dépense
 function Contenu({ f }: { f: Finances }) {
   const { utilisateur: u } = useMagasin();
   const annee = Number(aujourdhui().slice(0, 4));
+  const [vue, setVue] = useState(annee);
   /** Année du budget à saisir ; vide : suivi de l'année en cours. */
   const [saisie, setSaisie] = useState<number | null>(null);
   const saisit = peutSaisirFinances(u);
@@ -23,19 +27,22 @@ function Contenu({ f }: { f: Finances }) {
     <>
       <div className="card">
         <div className="row" style={{ gap: 8 }}>
-          <button type="button" className={`chip ${saisie ? "" : "on"}`} aria-pressed={!saisie} onClick={() => setSaisie(null)}>Budget {annee}, suivi</button>
-          {saisit && [annee, annee + 1].map((a) => <button type="button" key={a} className={`chip ${saisie === a ? "on" : ""}`} aria-pressed={saisie === a} onClick={() => setSaisie(a)}>Budget {a}, à saisir</button>)}
+          {[annee, annee + 1].map((a) => <button type="button" key={a} className={`chip ${!saisie && vue === a ? "on" : ""}`} aria-pressed={!saisie && vue === a} onClick={() => { setSaisie(null); setVue(a); }}>Budget {a}, suivi</button>)}
+          {saisit && [annee, annee + 1].map((a) => <button type="button" key={`s${a}`} className={`chip ${saisie === a ? "on" : ""}`} aria-pressed={saisie === a} onClick={() => setSaisie(a)}>Budget {a}, à préparer</button>)}
         </div>
-        <p className="note">Le budget est facultatif. Les montants sont en dollars ; les francs comptent à leur équivalent au taux de chaque opération.</p>
+        <p className="note">Le comptable prépare, le Directeur exécutif transmet, le Trésorier général donne son avis, le Président approuve. Les montants sont en dollars ; les francs comptent à leur équivalent au taux de chaque opération.</p>
       </div>
-      {saisie ? <Saisie key={saisie} f={f} annee={saisie} /> : <Suivi f={f} annee={annee} />}
+      {saisie ? <Saisie key={saisie} f={f} annee={saisie} /> : <><CircuitDuBudget key={vue} f={f} annee={vue} /><Suivi f={f} annee={vue} /></>}
     </>
   );
 }
 
 function Suivi({ f, annee }: { f: Finances; annee: number }) {
-  const lignes = comparerBudget(f.budgets.find((b) => b.annee === annee), f.livre.lignes, f.rubriques, annee);
+  const approuve = budgetApprouve(annee, f.decisions_budgets);
+  const lignes = comparerBudget(approuve, f.livre.lignes, f.rubriques, annee);
   return (
+    <>
+    {!approuve && <div className="al info">Aucun budget {annee} approuvé : le réalisé s'affiche sans prévision.</div>}
     <div className="cote">
       {TITRES.map(([sens, titre]) => {
         const liste = lignes.filter((l) => l.sens === sens);
@@ -61,6 +68,88 @@ function Suivi({ f, annee }: { f: Finances; annee: number }) {
         );
       })}
     </div>
+    </>
+  );
+}
+
+const CLASSES: Partial<Record<EtatBudget, string>> = { approuve: "ok", renvoye: "bad", a_preparer: "" };
+type Jour = { le: number };
+const leJour = (x: Jour) => formatDate(aujourdhui(new Date(x.le)));
+
+/** Étapes du budget et action de la personne connectée. Chaque version suit tout le circuit. */
+export function CircuitDuBudget({ f, annee }: { f: Finances; annee: number }) {
+  const { utilisateur: u, enLigne } = useMagasin();
+  const s = suivreBudget(annee, f);
+  const { budget, transmission, avis, decision, etat } = s;
+  const [choix, setChoix] = useState<AvisDuTresorier>("favorable");
+  const [texte, setTexte] = useState("");
+  const [voir, setVoir] = useState(false);
+  const { lancer, attente, avis: retour, refuser, effacer } = useAction();
+  const secours = u.role === "superadmin";
+  const direction = (x: Utilisateur): Qualite | null => (x.role === "directeur" ? "directeur" : x.role === "secretaire_general" ? "absence" : null);
+  const presidence = (x: Utilisateur) => ((transmission?.pour ?? transmission?.par) === x.uid ? null : qualiteDePresidence(x, "budgets", 0, f.delegations, aujourdhui()));
+  const total = (sens: Sens) => f.rubriques.filter((r) => r.sens === sens).reduce((t, r) => t + (budget?.lignes[r.id] ?? 0), 0);
+  const faire = (permis: (x: Utilisateur) => boolean, ecrire: () => Promise<void>, succes: string) => agir(u, permis, () => void lancer(ecrire, succes).then((ok) => { if (ok) setTexte(""); }));
+  const champ = (nom: string) => <label className="f">{nom}<textarea maxLength={300} value={texte} onChange={(e) => { setTexte(e.target.value); effacer(); }} /></label>;
+
+  function decider(approuve: boolean) {
+    const motifs = controlerMotif(approuve, texte);
+    if (motifs.length) return refuser("Indiquez le motif du renvoi.");
+    faire((x) => !!presidence(x), () => deciderBudget(u, budget!, approuve, texte, presidence(auNom(u))!), approuve ? `Budget ${annee} approuvé.` : "Budget renvoyé au comptable.");
+  }
+  const desactive = attente || !enLigne;
+  return (
+    <>
+      <div className="card">
+        <div className="mt"><h2>Budget annuel {annee}</h2><span className={`tag ${CLASSES[etat] ?? "warn"}`}>{ETATS_BUDGET[etat]}</span></div>
+        {!!budget && (
+          <>
+            <div>
+              <div className="dl"><span>Recettes prévues</span><span className="num">{formatUsd(total("recette"))}</span></div>
+              <div className="dl"><span>Dépenses prévues</span><span className="num">{formatUsd(total("depense"))}</span></div>
+            </div>
+            <button type="button" className="chip" style={{ alignSelf: "flex-start" }} aria-expanded={voir} onClick={() => setVoir(!voir)}>{voir ? "Masquer les rubriques" : "Voir les rubriques"}</button>
+            {voir && <div>{f.rubriques.filter((r) => budget.lignes[r.id]).map((r) => <div className="dl" key={r.id}><span>{r.nom}</span><span className="num">{formatUsd(budget.lignes[r.id]!)}</span></div>)}</div>}
+            {budget.parNom && <p className="note">Version {budget.rang}, préparée par {budget.parNom}{budget.le && `, le ${leJour({ le: budget.le })}`}.</p>}
+          </>
+        )}
+      </div>
+      <div className="card">
+        <h3>Avis et décision</h3>
+        <Etapes etapes={[
+          ["Préparation par le comptable", etat === "a_preparer" ? "attendue" : "faite", etat !== "a_preparer"],
+          ["Transmission par le Directeur exécutif", transmission ? `faite par ${titreDuCircuit(transmission)}, le ${leJour(transmission)}` : "attendue", !!transmission],
+          ["Avis du Trésorier général", avis ? `${AVIS_DU_TRESORIER[avis.avis]}, ${avis.parNom}, le ${leJour(avis)}` : "attendu", !!avis],
+          ["Approbation du Président", decision ? `${decision.approuve ? "donnée" : "renvoyé"} par ${titreDuCircuit(decision)}, le ${leJour(decision)}` : "attendue", !!decision?.approuve],
+        ]} />
+        {avis?.observations && <div className="al warn">Observations du Trésorier : {avis.observations}</div>}
+        {decision?.motif && <div className="al warn">Motif : {decision.motif}</div>}
+      </div>
+      {etat === "a_transmettre" && (secours || direction(u)) && (
+        <div className="card"><h3>Transmission</h3><button type="button" className="btn" disabled={desactive} onClick={() => faire((x) => !!direction(x), () => transmettreBudget(u, budget!, direction(auNom(u))!), "Budget transmis au Trésorier général.")}>Transmettre au Trésorier général</button></div>
+      )}
+      {etat === "au_tresorier" && (secours || u.role === "tresorier") && (
+        <div className="card">
+          <h3>Avis du Trésorier</h3>
+          <label className="f">Avis<select value={choix} onChange={(e) => { setChoix(e.target.value as AvisDuTresorier); effacer(); }}>{Object.entries(AVIS_DU_TRESORIER).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+          {champ("Observations")}
+          <button type="button" className="btn" disabled={desactive} onClick={() => {
+            const motifs = controlerAvisBudget(choix, texte);
+            if (motifs.length) return refuser(motifs.join(" "));
+            faire((x) => x.role === "tresorier", () => donnerAvisBudget(u, budget!, choix, texte), "Avis transmis au Président.");
+          }}>Transmettre au Président</button>
+        </div>
+      )}
+      {etat === "au_president" && (secours || presidence(u)) && (
+        <div className="card">
+          <h3>Décision du Président</h3>
+          {champ("Motif, si renvoi")}
+          <div className="row"><button type="button" className="btn" disabled={desactive} onClick={() => decider(true)}>Approuver le budget</button><button type="button" className="btn s" disabled={desactive} onClick={() => decider(false)}>Renvoyer pour révision</button></div>
+        </div>
+      )}
+      {retour}
+      {!enLigne && etat !== "approuve" && <p className="note">Les étapes du budget demandent internet.</p>}
+    </>
   );
 }
 
@@ -91,7 +180,7 @@ function Saisie({ f, annee }: { f: Finances; annee: number }) {
     if (!Object.keys(lignes).length) return refuser("Saisissez au moins un montant.");
     const motifs = controlerBudget(b, f.rubriques);
     if (motifs.length) return refuser(motifs.join(" "));
-    void lancer(() => enregistrerBudget(u.uid, existant, b), `Budget ${annee} enregistré.`);
+    void lancer(() => enregistrerBudget(u, existant, b), `Budget ${annee} enregistré. Le Directeur exécutif peut le transmettre.`);
   }
 
   const depasse = total("depense") > total("recette");

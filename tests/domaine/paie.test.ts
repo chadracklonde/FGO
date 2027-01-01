@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Agent, Conditions } from "../../src/domaine/agents";
 import type { Ecriture } from "../../src/domaine/livre";
-import { agentsDejaListes, approbateursRetenus, bulletin, controlerAvance, controlerPaie, ecritureDePaie, etatPaie, preparerLignes, restesDesAvances, totauxDePaie, type Avance, type LigneDePaie, type Paie } from "../../src/domaine/paie";
+import { agentsDejaListes, concerneLeDirecteur, sommesDePaie, bulletin, controlerAvance, controlerPaie, ecritureDePaie, etatPaie, preparerLignes, restesDesAvances, totauxDePaie, type Avance, type LigneDePaie, type Paie } from "../../src/domaine/paie";
 
 const agent = (id: string, o: Partial<Agent> = {}) => ({ id, matricule: id.toUpperCase(), nom: id, postnom: "", prenom: "Essai", fonction: "Agent", debut: "2026-01-01", fin: null, ...o }) as Agent;
 const salaire = (montant: number, o: Partial<Conditions> = {}): Conditions[] => [{ depuis: "2026-01", salaire: { montant, devise: "USD" }, primes: [], ...o }];
@@ -69,34 +69,31 @@ test("un agent n'est repris dans le mois que si sa liste est refusée ou annulé
   expect(deja([], [ecritureDePaie(p.id, "USD"), ecritureDePaie(p.id, "CDF")])).toEqual([]);
 });
 
-test("un approbateur absent de la liste suffit, un approbateur présent en demande un second", () => {
+test("une liste où figure le Directeur exécutif va au Président, même sous le seuil", () => {
   const p = paie(preparer());
-  const liens = { directeur: "a", sg: "b" };
-  expect(approbateursRetenus(p, [], liens)).toBe(null);
-  expect(approbateursRetenus(p, ["sg"], liens)).toEqual(["sg"]);
-  expect(approbateursRetenus(p, ["directeur"], liens)).toBe(null);
-  expect(approbateursRetenus(p, ["directeur", "sg"], liens)).toEqual(["sg"]);
-  expect(approbateursRetenus(p, ["directeur", "sg"], { directeur: "a", sg: "a" })).toEqual(["directeur", "sg"]);
-  expect(approbateursRetenus(p, ["comptable"], {})).toBe(null);
-  expect(approbateursRetenus({ ...p, prepareePar: "admin", pour: "comptable" }, ["comptable"], {})).toBe(null);
+  const gens = [{ uid: "directeur", role: "directeur", actif: true }, { uid: "sg", role: "secretaire_general", actif: true }] as never;
+  expect(concerneLeDirecteur(p, [{ id: "directeur", agentId: "a" }], gens)).toBe(true);
+  expect(concerneLeDirecteur(p, [{ id: "sg", agentId: "a" }], gens)).toBe(false);
+  expect(concerneLeDirecteur(p, [{ id: "directeur", agentId: "b" }], gens)).toBe(false);
+  expect(sommesDePaie(p)).toContainEqual({ montant: 30000, devise: "USD" });
 });
 
 test("états d'une liste", () => {
   const p = paie(preparer());
-  const e = (o: object) => etatPaie(p, { refusee: false, approbations: [], liens: { directeur: "a" }, ecritures: new Set(), annulees: new Set(), ...o });
+  const e = (o: object) => etatPaie(p, { avis: undefined, decision: undefined, ecritures: new Set(), annulees: new Set(), ...o });
   expect(e({})).toBe("a_approuver");
-  expect(e({ approbations: ["directeur"] })).toBe("a_completer");
-  expect(e({ approbations: ["sg"] })).toBe("approuvee");
-  expect(e({ approbations: ["sg"], ecritures: new Set([ecritureDePaie(p.id, "USD")]) })).toBe("payee");
-  expect(e({ refusee: true })).toBe("refusee");
-  expect(e({ approbations: ["sg"], ecritures: new Set([ecritureDePaie(p.id, "USD")]), annulees: new Set([ecritureDePaie(p.id, "USD")]) })).toBe("annulee");
+  expect(e({ avis: {} })).toBe("au_president");
+  expect(e({ decision: { approuve: true } })).toBe("approuvee");
+  expect(e({ decision: { approuve: true }, ecritures: new Set([ecritureDePaie(p.id, "USD")]) })).toBe("payee");
+  expect(e({ decision: { approuve: false } })).toBe("refusee");
+  expect(e({ decision: { approuve: true }, ecritures: new Set([ecritureDePaie(p.id, "USD")]), annulees: new Set([ecritureDePaie(p.id, "USD")]) })).toBe("annulee");
 });
 
 test("bulletin d'un agent et contrôle d'une avance", () => {
   const p = paie(preparer({ avances: [avance], restes: new Map([["av", 10000]]) }));
   expect(bulletin(p, "a")).toMatchObject({ mois: "2027-01", matricule: "A", gains: [{ montant: 30000 }], retenues: [{ montant: 4000 }], net: { USD: 26000, CDF: 0 } });
   expect(bulletin(p, "z")).toBe(null);
-  const s = { montant: 10000, devise: "USD" as const, taux: 2800, tauxConfirme: true, date: "2027-01-05", motif: "Santé", mensualite: 4000, bon: null };
+  const s = { montant: 10000, devise: "USD" as const, taux: 2800, tauxConfirme: true, date: "2027-01-05", motif: "Santé", mensualite: 4000 };
   expect(controlerAvance(s, "2027-01-06", ["USD"])).toEqual([]);
   expect(controlerAvance({ ...s, mensualite: 20000 }, "2027-01-06", ["USD"])).toHaveLength(1);
   expect(controlerAvance({ ...s, devise: "CDF", montant: 100000 }, "2027-01-06", ["USD"])[0]).toMatch(/francs/);

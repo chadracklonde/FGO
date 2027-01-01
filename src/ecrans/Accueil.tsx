@@ -3,7 +3,7 @@ import { Lien } from "../composants/Route";
 import { carteAProposer } from "../domaine/carte";
 import { statutDeCotisation } from "../domaine/cotisant";
 import { aujourdhui, formatInstant, moisDe } from "../domaine/mois";
-import { ECRANS_DES_MODULES, modulesDuRole, peutApprouverAnnulation, peutEditerFiches, peutEncaisser, peutValiderCarte } from "../domaine/roles";
+import { modulesDuRole, peutApprouverAnnulation, peutEditerFiches, peutEncaisser, peutValiderCarte, peutVoirMembres } from "../domaine/roles";
 import { useMagasin } from "../donnees/magasin";
 
 function useTaches(): { nom: string; n: number }[] {
@@ -32,7 +32,7 @@ function useTaches(): { nom: string; n: number }[] {
     taches.push({ nom: "Fiches incomplètes", n: d.membres.filter((m) => m.type === "personne" && m.statut === "actif" && (!m.dateNaissance || !m.prenom || !m.declarationLe)).length });
     taches.push({ nom: "Cartes à préparer", n: etats.filter(({ m, e }) => m.statut === "actif" && carteAProposer(m.id, e.adhesion.soldee, d.cartes_membres)).length });
   }
-  taches.push({ nom: "Membres en retard", n: etats.filter(({ m, e }) => statutDeCotisation(m, e, mois).cle === "retard").length });
+  if (peutVoirMembres(u)) taches.push({ nom: "Membres en retard", n: etats.filter(({ m, e }) => statutDeCotisation(m, e, mois).cle === "retard").length });
   return taches;
 }
 
@@ -65,19 +65,22 @@ export function Accueil() {
       <div className="g3 fixe">
         {peutEncaisser(u, aujourdhui()) && <Lien a="/encaisser" className="btn">Encaisser une cotisation</Lien>}
         {peutEditerFiches(u) && <Lien a="/adhesion" className="btn">Nouvelle adhésion</Lien>}
-        <Lien a="/membres" className="btn s">Chercher un membre</Lien>
+        {peutVoirMembres(u) && <Lien a="/membres" className="btn s">Chercher un membre</Lien>}
+        {u.role === "charge_projets" && <Lien a="/projets" className="btn">Projets</Lien>}
+        {u.role === "chargee_genre" && <Lien a="/beneficiaires" className="btn">Bénéficiaires</Lien>}
       </div>
       <div className="g2 large">
-        <div className="card">
-          <h3>À faire</h3>
-          <div>{taches.map((t) => <div className="dl" key={t.nom}><span>{t.nom}</span><span className="num">{t.n}</span></div>)}</div>
-        </div>
+        {taches.length > 0 && (
+          <div className="card">
+            <h3>À faire</h3>
+            <div>{taches.map((t) => <div className="dl" key={t.nom}><span>{t.nom}</span><span className="num">{t.n}</span></div>)}</div>
+          </div>
+        )}
         <div className="card">
           <h3>Modules de votre rôle</h3>
           <div className="row" style={{ gap: 8 }}>
-            {modulesDuRole(u).map((m) => (ECRANS_DES_MODULES[m] ? <Lien key={m} a={ECRANS_DES_MODULES[m]} className="tag module ok">{m}</Lien> : <span key={m} className="tag module">{m}</span>))}
+            {modulesDuRole(u).map((m) => <Lien key={m.nom} a={m.ecran} className="tag module ok">{m.nom}</Lien>)}
           </div>
-          <p className="note">Vert : disponible. Gris : à venir.</p>
         </div>
       </div>
     </Coquille>

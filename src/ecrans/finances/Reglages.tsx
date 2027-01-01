@@ -8,7 +8,7 @@ import { enregistrerRubrique, initialiserRubriques, reglerCompte } from "../../d
 import { useMagasin } from "../../donnees/magasin";
 import { lireNombre, type Finances } from "./commun";
 
-/** Solde d'ouverture des comptes et liste des rubriques. Réservé au super admin, avec internet. */
+/** Solde d'ouverture des comptes et liste des rubriques. Réservé au comptable, avec internet. */
 export function Reglages({ f }: { f: Finances }) {
   return (
     <>

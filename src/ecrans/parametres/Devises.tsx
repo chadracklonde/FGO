@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { useAction } from "../../composants/action";
 import { formatDate } from "../../domaine/mois";
-import { formatUsd, SEUIL_RESTE_MAX_CDF } from "../../domaine/montants";
-import { peutRegler } from "../../domaine/roles";
+import { controlerSeuils, lireSeuils, type Seuils } from "../../domaine/circuit";
+import { formatUsd, lireMontant, SEUIL_RESTE_MAX_CDF } from "../../domaine/montants";
+import { peutRegler, peutReglerSeuil, peutVoirDevises } from "../../domaine/roles";
 import { dernierTaux } from "../../domaine/versement";
 import { useMagasin } from "../../donnees/magasin";
 import { enregistrerAssociation } from "../../donnees/parametres";
+import { enregistrerParametre, useParametre } from "../../donnees/reglages";
 import { Cadre } from "./Cadre";
 
-export const Devises = () => <Cadre titre="Devises et taux" chemin="/parametres/devises">{() => <Reglages />}</Cadre>;
+export const Devises = () => <Cadre titre="Devises et taux" chemin="/parametres/devises" ouvert={peutVoirDevises}>{() => <Reglages />}</Cadre>;
 
 const nombre = (n: number) => n.toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, " ");
 
@@ -47,6 +49,7 @@ function Reglages() {
           <p className="note">Au taux de {nombre(reference)}, {valide ? nombre(Number(seuil)) : "…"} CDF valent {valide ? formatUsd((Number(seuil) * 100) / reference) : "…"}. Un reste dû inférieur ou égal compte comme payé quand le versement est en francs.</p>
           {ecrit && <button type="button" className="btn" disabled={attente} onClick={() => void enregistrer()}>Enregistrer</button>}
         </div>
+        <Approbation />
       </div>
       <div className="card">
         <h2>Taux de change</h2>
@@ -56,6 +59,38 @@ function Reglages() {
         </div>
         <p className="note">Le taux se saisit à chaque versement et reste attaché à l'opération. Le dernier est proposé et doit être confirmé ; un écart de plus de 10 % déclenche une alerte.</p>
       </div>
+    </div>
+  );
+}
+
+/** Jusqu'à ces sommes, le Directeur exécutif approuve. */
+function Approbation() {
+  const s = useParametre("seuils", lireSeuils);
+  return s && <FormulaireDuSeuil key={`${s.usd}_${s.cdf}`} s={s} />;
+}
+
+function FormulaireDuSeuil({ s }: { s: Seuils }) {
+  const { utilisateur: u } = useMagasin();
+  const ecrit = peutReglerSeuil(u);
+  const [usd, setUsd] = useState((s.usd / 100).toFixed(2).replace(".", ","));
+  const [cdf, setCdf] = useState(String(s.cdf));
+  const { lancer, attente, avis, refuser, effacer } = useAction();
+  function enregistrer() {
+    const lu = { usd: lireMontant(usd, "USD"), cdf: lireMontant(cdf, "CDF") };
+    const motifs = controlerSeuils(lu);
+    if (motifs.length) return refuser(motifs.join(" "));
+    void lancer(() => enregistrerParametre(u.uid, "seuils", s, lu), "Seuil d'approbation enregistré.");
+  }
+  return (
+    <div className="card">
+      <h2>Seuil d'approbation des dépenses</h2>
+      <div className="g2 large">
+        <label className="f">En dollars<input inputMode="decimal" disabled={!ecrit} value={usd} onChange={(e) => { setUsd(e.target.value); effacer(); }} /></label>
+        <label className="f">En francs<input inputMode="numeric" disabled={!ecrit} value={cdf} onChange={(e) => { setCdf(e.target.value); effacer(); }} /></label>
+      </div>
+      {avis}
+      {ecrit && <button type="button" className="btn" disabled={attente} onClick={enregistrer}>Enregistrer le seuil</button>}
+      <p className="note">Jusqu'à cette somme comprise, le Directeur exécutif approuve. Au-dessus, il donne son avis et le Président approuve. Seul le Président change ce seuil.</p>
     </div>
   );
 }

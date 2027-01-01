@@ -5,9 +5,10 @@ import { accepte, en, ficheTest, lotDeVersement, ouvrir, refuse, semer } from ".
 
 vi.mock("../../src/donnees/firebase", async () => (await import("./application")).fauxFirebase);
 import type { SaisieDepense } from "../../src/domaine/depenses";
-import { deciderDepense, payerDepense, saisirDepense } from "../../src/donnees/depenses";
+import { payerDepense, saisirDepense } from "../../src/donnees/depenses";
 import { deciderAnnulationFinance, demanderAnnulationFinance, enregistrerMouvement, enregistrerRecette } from "../../src/donnees/operations";
 import { APPAREILS, comme, oublier, refusees } from "./application";
+import { objetDepense, trancher } from "./decisions";
 
 let env: RulesTestEnvironment;
 beforeAll(async () => { env = await ouvrir(); });
@@ -16,6 +17,7 @@ beforeEach(async () => {
   await semer(env, { ...APPAREILS, "membres/m1": ficheTest(), "rubriques/loyer": { nom: "Loyer", sens: "depense", active: true }, "rubriques/don": { nom: "Dons", sens: "recette", active: true }, "rubriques/cotisation": { nom: "Cotisations", sens: "recette", active: true } });
   oublier();
 });
+const image = "data:image/webp;base64,AAAA";
 const ok = async () => expect(await refusees()).toEqual([]);
 const non = async () => expect(await refusees()).toHaveLength(1);
 
@@ -27,8 +29,8 @@ const demander = (uid: string, cible: Parameters<typeof demanderAnnulationFinanc
 const decider = (uid: string, cible: Parameters<typeof demanderAnnulationFinance>[1], id: string, oui = true, rang = 1) => deciderAnnulationFinance(comme(env, uid), { id, cible, rang, demandeePar: "" }, oui);
 
 test("les autres recettes : saisies par les finances, jamais sous une rubrique de cotisation", async () => {
-  for (const uid of ["comptable", "admin", "ca"]) { recette(uid); await ok(); }
-  for (const uid of ["secretaire", "directeur", "lecteur"]) { recette(uid); await non(); }
+  for (const uid of ["comptable", "admin"]) { recette(uid); await ok(); }
+  for (const uid of ["secretaire", "directeur", "lecteur", "ca", "tresorier", "president", "technique"]) { recette(uid); await non(); }
   for (const o of [{ rubrique: "cotisation" }, { rubrique: "loyer" }, { compte: "caisse_usd" }, { date: "2099-01-01" }, { libelle: "" }]) { recette("comptable", o); await non(); }
 });
 
@@ -71,9 +73,9 @@ test("une recette de cotisation s'annule par son reçu, un paiement par sa dépe
   await accepte(lotDeVersement(en(env, "comptable"), "comptable", { serie: "E" }).commit());
   demander("comptable", "ecritures", "v1"); await non();
   demander("comptable", "ecritures", "absente"); await non();
-  const s: SaisieDepense & { montant: number } = { rubrique: "loyer", libelle: "Loyer", beneficiaire: "", montant: 200, devise: "USD", taux: 2800, tauxConfirme: true, date: "2026-12-01", bon: null };
-  const d = saisirDepense(comme(env, "ca"), s, null); await ok();
-  deciderDepense(comme(env, "directeur"), d, true, ""); await ok();
+  const s: SaisieDepense & { montant: number } = { rubrique: "loyer", libelle: "Loyer", beneficiaire: "", montant: 200, devise: "USD", taux: 2800, tauxConfirme: true, date: "2026-12-01" };
+  const d = saisirDepense(comme(env, "comptable"), s, image); await ok();
+  trancher(comme(env, "directeur"), objetDepense(d)); await ok();
   const payer = () => payerDepense(comme(env, "admin"), d, { compte: "caisse_usd", taux: 2800, tauxConfirme: true, date: "2026-12-02" });
   demander("comptable", "depenses", d.id); await ok();
   decider("directeur", "depenses", d.id); await ok();
@@ -81,8 +83,8 @@ test("une recette de cotisation s'annule par son reçu, un paiement par sa dépe
 });
 
 test("un paiement ne s'annule pas sans sa dépense", async () => {
-  const s: SaisieDepense & { montant: number } = { rubrique: "loyer", libelle: "Loyer", beneficiaire: "", montant: 200, devise: "USD", taux: 2800, tauxConfirme: true, date: "2026-12-01", bon: { compte: "caisse_usd", image: "data:image/webp;base64,AAAA" } };
-  const d = saisirDepense(comme(env, "comptable"), s, null); await ok();
+  const s: SaisieDepense & { montant: number } = { rubrique: "loyer", libelle: "Loyer", beneficiaire: "", montant: 200, devise: "USD", taux: 2800, tauxConfirme: true, date: "2026-12-01" };
+  const d = saisirDepense(comme(env, "comptable"), s, image); await ok();
   demander("comptable", "ecritures", d.id); await non();
   demander("comptable", "depenses", d.id); await ok();
 });

@@ -9,7 +9,8 @@ import { PagePublique } from "../../src/ecrans/parametres/PagePublique";
 import { Signature } from "../../src/ecrans/parametres/Signature";
 import { afficher } from "./outils";
 
-const faux = vi.hoisted(() => ({ enregistrerAssociation: vi.fn(), enregistrerCategorie: vi.fn(), enregistrerPublique: vi.fn(), lireSignataire: vi.fn(), enregistrerSignature: vi.fn(), retirerSignature: vi.fn(), lirePhoto: vi.fn(), reduireImage: vi.fn() }));
+const faux = vi.hoisted(() => ({ enregistrerAssociation: vi.fn(), enregistrerCategorie: vi.fn(), enregistrerPublique: vi.fn(), lireSignataire: vi.fn(), enregistrerSignature: vi.fn(), retirerSignature: vi.fn(), lirePhoto: vi.fn(), reduireImage: vi.fn(), enregistrerParametre: vi.fn() }));
+vi.mock("../../src/donnees/reglages", () => ({ enregistrerParametre: faux.enregistrerParametre, useParametre: (_: string, lire: (x: unknown) => unknown) => lire({}) }));
 vi.mock("../../src/donnees/images", async (reel) => ({ ...(await reel<object>()), reduireImage: faux.reduireImage }));
 vi.mock("../../src/donnees/parametres", () => faux);
 vi.mock("../../src/donnees/cartes", () => ({ ...faux, ANCIENNE_SIGNATURE: "signature" }));
@@ -19,22 +20,36 @@ afterEach(cleanup);
 const cliquer = (nom: string | RegExp) => userEvent.click(screen.getByRole("button", { name: nom }));
 const bouton = (nom: string | RegExp) => screen.queryByRole("button", { name: nom });
 
-test("les paramètres : super admin en écriture, conseil d'administration en lecture, les autres sans accès", () => {
+test("les paramètres : réservés aux administrateurs ; le Président voit les devises et règle le seuil", () => {
   for (const ecran of [<Identite />, <Categories />, <Devises />, <PagePublique />]) {
-    afficher(ecran, "ca_ecriture");
-    expect(bouton(/^Enregistrer/)).toBeNull();
-    expect(screen.getByText(/Lecture seule/)).toBeTruthy();
-    cleanup();
     for (const role of ["ca_lecture", "secretaire", "comptable", "directeur", "secretaire_general"] as const) {
       afficher(ecran, role);
       expect(screen.getByText(/Votre rôle ne donne pas accès/), role).toBeTruthy();
       cleanup();
     }
   }
+  afficher(<Devises />, "president");
+  expect(screen.queryByText(/Votre rôle ne donne pas accès/)).toBeNull();
+  cleanup();
+  afficher(<Identite />, "admin_technique");
+  expect(bouton(/^Enregistrer/)).toBeTruthy();
+  cleanup();
+});
+
+test("le Président règle le seuil ; l'administrateur technique le lit seulement", async () => {
+  afficher(<Devises />, "admin_technique");
+  expect((await screen.findByLabelText<HTMLInputElement>("En dollars")).disabled).toBe(true);
+  cleanup();
+  afficher(<Devises />, "president");
+  const usd = screen.getByLabelText("En dollars");
+  await userEvent.clear(usd);
+  await userEvent.type(usd, "500");
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer le seuil" }));
+  expect(faux.enregistrerParametre.mock.calls[0]!.slice(1)).toEqual(["seuils", { usd: 30000, cdf: 700000 }, { usd: 50000, cdf: 700000 }]);
 });
 
 test("le directeur et le secrétaire général enregistrent leur propre signature ; le secrétaire général ne change pas le sceau", async () => {
-  for (const role of ["ca_ecriture", "secretaire", "comptable"] as const) {
+  for (const role of ["president", "secretaire", "comptable"] as const) {
     afficher(<Signature />, role);
     expect(screen.getByText(/Votre rôle ne donne pas accès/), role).toBeTruthy();
     cleanup();

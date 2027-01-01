@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 import { NotesAssistance } from "../../composants/Assistance";
+import { ActionsDuCircuit, EtapesDuCircuit, SuiteDuCircuit, texteDesSeuils, useSeuils } from "../../composants/Circuit";
+import { auDessus } from "../../domaine/circuit";
 import { deviseDuCompte, nomDuCompte, type CompteId } from "../../domaine/comptes";
-import { controlerDecision, controlerPaiement, decouvert, ETATS_DEPENSE, type Depense, type EtatDepense } from "../../domaine/depenses";
+import { controlerPaiement, decouvert, ETATS_DEPENSE, type Depense, type EtatDepense } from "../../domaine/depenses";
 import { soldes } from "../../domaine/livre";
 import { aujourdhui, formatDate } from "../../domaine/mois";
 import { formatMontant } from "../../domaine/montants";
 import { etatDemande } from "../../domaine/operations";
 import { nomComplet } from "../../domaine/membre";
-import { peutApprouverAnnulation, peutApprouverDepense, peutSaisirFinances, peutVoirAgents, type Utilisateur } from "../../domaine/roles";
+import { peutApprouverAnnulation, peutSaisirFinances, peutVoirPaie, type Utilisateur } from "../../domaine/roles";
 import { agir } from "../../donnees/assistance";
-import { ajouterPiece, deciderDepense, lirePiece, payerDepense, type NatureDePiece } from "../../donnees/depenses";
+import { ajouterPiece, lirePiece, payerDepense, type NatureDePiece } from "../../donnees/depenses";
 import { reduireSouche } from "../../donnees/images";
 import { useMagasin } from "../../donnees/magasin";
 import { deciderAnnulationFinance } from "../../donnees/operations";
@@ -18,24 +20,25 @@ import { BoutonPhoto, CadreFinances, comptesActifs, DemanderAnnulation, depenses
 
 export const AApprouver = () => <CadreFinances titre="Dépenses à approuver" chemin="/finances/approbations">{(f) => <Contenu f={f} />}</CadreFinances>;
 
-const CLASSES: Record<EtatDepense, string> = { a_approuver: "", approuvee: "ok", rejetee: "bad", payee: "ok", a_confirmer: "warn", a_regulariser: "bad", annulee: "" };
+export const CLASSES: Record<EtatDepense, string> = { a_approuver: "warn", au_president: "warn", approuvee: "ok", rejetee: "bad", payee: "ok", a_regulariser: "bad", annulee: "" };
 
 const TRAITEES = 30;
 
 function Contenu({ f }: { f: Finances }) {
   const { utilisateur: u } = useMagasin();
+  const seuils = useSeuils();
   const lignes = depensesEtats(f);
   // Le nom du bénéficiaire d'une avance n'est montré qu'aux personnes qui voient les agents.
-  const a = useAgents(peutVoirAgents(u) && lignes.some((l) => l.d.rubrique === "avance"));
+  const a = useAgents(peutVoirPaie(u) && lignes.some((l) => l.d.rubrique === "avance"));
   const avance = (id: string) => a?.avances.find((x) => x.id === id);
   const pourLui = (x: Utilisateur, id: string) => !!avance(id) && a!.agents_comptes.some((c) => c.id === x.uid && c.agentId === avance(id)!.agentId);
   const beneficiaire = (d: Depense) => {
     const agent = a?.agents.find((x) => x.id === avance(d.id)?.agentId);
     return agent ? nomComplet(agent) : d.beneficiaire;
   };
-  const attente = lignes.filter((l) => l.etat === "a_approuver" || l.etat === "a_confirmer");
+  const attente = lignes.filter((l) => l.etat === "a_approuver" || l.etat === "au_president" || (l.etat === "a_regulariser" && !l.decision));
   const aPayer = lignes.filter((l) => l.etat === "approuvee");
-  const faites = [...lignes.filter((l) => l.etat === "a_regulariser"), ...lignes.filter((l) => ["payee", "rejetee", "annulee"].includes(l.etat)).slice(0, TRAITEES)];
+  const faites = [...lignes.filter((l) => l.etat === "a_regulariser" && l.decision), ...lignes.filter((l) => ["payee", "rejetee", "annulee"].includes(l.etat)).slice(0, TRAITEES)];
   const demandes = f.demandes_finances.filter((x) => etatDemande(x, f.decisions_finances.find((y) => y.id === x.id)) === "demande");
   const detail = (d: Depense) => [nomDeRubrique(f, d.rubrique), d.devise === "USD" ? "dollars" : "francs", beneficiaire(d) && `payé à ${beneficiaire(d)}`].filter(Boolean).join(" · ");
   const objet = (id: string, cible: string) => {
@@ -47,30 +50,34 @@ function Contenu({ f }: { f: Finances }) {
 
   return (
     <>
+      <div className="al info">Jusqu'à {texteDesSeuils(seuils)} : le Directeur exécutif approuve. Au-dessus : avis du Directeur, puis approbation du Président. Aucune dépense n'est payée avant cette approbation.</div>
       <h2>En attente ({attente.length})</h2>
       {!attente.length && <div className="card">Aucune dépense en attente.</div>}
       <div className="trois">
-        {attente.map(({ d, etat }) => (
-          <div className="card" key={d.id}>
-            <Entete d={d} detail={detail(d)} />
-            <span className={`tag ${CLASSES[etat]}`} style={{ alignSelf: "flex-start" }}>{etat === "a_confirmer" ? "Payée sur bon signé, à confirmer" : "À approuver avant paiement"}</span>
-            <Justificatif d={d} />
-            <NotesAssistance objet={`depenses/${d.id}`} dans={f.assistances} />
-            {u.role !== "superadmin" && (d.saisiPar === u.uid || d.pour === u.uid) ? <div className="al warn">Vous avez saisi cette dépense : une autre personne l'approuve.</div>
-              : pourLui(u, d.id) ? <div className="al warn">Cette avance est pour vous : une autre personne l'approuve.</div>
-              : peutApprouverDepense(u, d.saisiPar, d.pour) && <Decision d={d} bon={etat === "a_confirmer"} permis={(x) => peutApprouverDepense(x, d.saisiPar, d.pour) && !pourLui(x, d.id)} />}
-          </div>
-        ))}
+        {attente.map(({ d, avis, decision, etat }) => {
+          const haut = auDessus([d], seuils);
+          return (
+            <div className="card" key={d.id}>
+              <Entete d={d} detail={detail(d)} />
+              <span className={`tag ${CLASSES[etat]}`} style={{ alignSelf: "flex-start" }}>{ETATS_DEPENSE[etat]}</span>
+              <EtapesDuCircuit haut={haut} avis={avis} decision={decision} derniere={{ nom: "Paiement par le comptable", fait: false }} />
+              <SuiteDuCircuit avis={avis} decision={decision} />
+              <Justificatif d={d} />
+              <NotesAssistance objet={`depenses/${d.id}`} dans={f.assistances} />
+              <ActionsDuCircuit objet={{ genre: "depenses", id: d.id, nom: `dépense ${d.numero}`, auteur: d.saisiPar }} haut={haut} avis={avis} decision={decision} auteurs={[d.saisiPar, d.pour]} delegations={f.delegations} cents={d.cents} concerne={(x) => pourLui(x, d.id)} />
+            </div>
+          );
+        })}
       </div>
 
       {aPayer.length > 0 && (
         <>
           <h2>Approuvées, à payer ({aPayer.length})</h2>
           <div className="trois">
-            {aPayer.map(({ d, decision }) => (
+            {aPayer.map(({ d, avis, decision }) => (
               <div className="card" key={d.id}>
                 <Entete d={d} detail={detail(d)} />
-                <p className="note">Approuvée par {decision!.parNom}, le {formatDate(aujourdhui(new Date(decision!.le)))}.</p>
+                <SuiteDuCircuit avis={avis} decision={decision} />
                 {peutSaisirFinances(u) && <Paiement f={f} d={d} />}
                 <DemanderAnnulation f={f} cible="depenses" id={d.id} resume={d.numero} />
               </div>
@@ -103,25 +110,25 @@ function Contenu({ f }: { f: Finances }) {
       <h2>Traitées et à régulariser</h2>
       <div className="card" style={{ gap: 0 }}>
         {!faites.length && <p>Aucune dépense traitée.</p>}
-        {faites.map(({ d, decision, etat }) => (
+        {faites.map(({ d, avis, decision, etat }) => (
           <div className="ligne8" key={d.id}>
             <div className="mt"><b>{d.libelle}</b><span className="num">{formatMontant(d.montant, d.devise)}</span></div>
             <div className="row" style={{ gap: 8 }}>
               <span className={`tag ${CLASSES[etat]}`}>{etat === "payee" ? "Approuvée et payée" : ETATS_DEPENSE[etat]}</span>
-              {decision && <span className="note">{etat === "a_regulariser" && "Déjà payée. "}{decision.approuve ? "Approuvée" : "Rejetée"} par {decision.parNom}{decision.motif && ` : ${decision.motif}`}, le {formatDate(aujourdhui(new Date(decision.le)))}.</span>}
               {(etat === "a_regulariser" || etat === "payee") && <DemanderAnnulation f={f} cible="depenses" id={d.id} resume={d.numero} />}
             </div>
+            <SuiteDuCircuit avis={avis} decision={decision} />
             <NotesAssistance objet={`depenses/${d.id}`} dans={f.assistances} />
             {etat === "a_regulariser" && <p className="note">Quand l'argent revient en caisse, demandez l'annulation de cette dépense.</p>}
           </div>
         ))}
       </div>
-      <p className="note">Les rémunérations sont approuvées sur la liste de paie et ne repassent pas ici.</p>
+      <p className="note">Les rémunérations suivent le même circuit, sur la liste de paie.</p>
     </>
   );
 }
 
-const Entete = ({ d, detail }: { d: Depense; detail: string }) => (
+export const Entete = ({ d, detail }: { d: Depense; detail: string }) => (
   <>
     <div className="mt"><h3>{d.libelle}</h3><b className="num">{formatMontant(d.montant, d.devise)}</b></div>
     <div className="note">{detail}</div>
@@ -129,33 +136,7 @@ const Entete = ({ d, detail }: { d: Depense; detail: string }) => (
   </>
 );
 
-function Decision({ d, bon, permis }: { d: Depense; bon: boolean; permis: (x: Utilisateur) => boolean }) {
-  const { utilisateur: u } = useMagasin();
-  const [motif, setMotif] = useState<string | null>(null);
-  const [erreur, setErreur] = useState("");
-  const rejeter = () => {
-    const motifs = controlerDecision(false, motif!);
-    if (motifs.length) return setErreur("Écrivez le motif.");
-    agir(u, permis, () => deciderDepense(u, d, false, motif!));
-  };
-  return (
-    <>
-      <div className="row" style={{ gap: 8 }}>
-        <button type="button" className="btn" onClick={() => agir(u, permis, () => deciderDepense(u, d, true, ""))}>{bon ? "Confirmer" : "Approuver"}</button>
-        <button type="button" className="btn s" onClick={() => setMotif("")}>Rejeter</button>
-      </div>
-      {motif !== null && (
-        <div className="col" style={{ gap: 8 }}>
-          <label className="f">Motif du rejet<input value={motif} onChange={(e) => { setMotif(e.target.value); setErreur(""); }} /></label>
-          <button type="button" className="btn s" onClick={rejeter}>Confirmer le rejet</button>
-          {erreur && <div className="al bad" role="alert">{erreur}</div>}
-        </div>
-      )}
-    </>
-  );
-}
-
-function Justificatif({ d }: { d: Depense }) {
+export function Justificatif({ d }: { d: Depense }) {
   const { utilisateur: u } = useMagasin();
   const [vu, setVu] = useState(false);
   return (
@@ -179,7 +160,7 @@ function Piece({ d, nature, peutAjouter }: { d: Depense; nature: NatureDePiece; 
     <>
       {image ? <a href={image} target="_blank" rel="noopener"><img className="souche grande" src={image} alt={nom} /></a>
         : <div className="vide"><span className="note">{image === undefined ? "Chargement…" : `${nom} : photo absente, ou pas encore reçue sur cet appareil.`}</span></div>}
-      {image === null && peutAjouter && <BoutonPhoto texte={`Ajouter la photo : ${nom.toLowerCase()}`} reduire={reduireSouche} choisie={(x) => { ajouterPiece(u, d, nature, x); setImage(x); }} />}
+      {image === null && nature === "facture" && peutAjouter && <BoutonPhoto texte={`Ajouter la photo : ${nom.toLowerCase()}`} reduire={reduireSouche} choisie={(x) => { ajouterPiece(u, d, x); setImage(x); }} />}
     </>
   );
 }

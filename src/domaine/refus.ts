@@ -23,7 +23,7 @@ export function lireFicheRefusee(s: Pick<Saisie, "action" | "donnees">): Membre 
 
 /** Dépense refusée, à reprendre dans son formulaire. */
 export function lireDepenseRefusee(s: Pick<Saisie, "action" | "donnees">): (SaisieDepense & { montant: number }) | null {
-  const d = s.donnees as (SaisieDepense & { montant: number }) | null;
+  const d = s.donnees as (SaisieDepense & { montant: number; aide?: string }) | null;
   return s.action === "dépense saisie" && d?.montant && d.rubrique !== "avance" ? d : null;
 }
 

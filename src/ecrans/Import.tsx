@@ -47,7 +47,7 @@ export function Import() {
         <h2>1. Choisir le fichier</h2>
         <p className="note">Liste actuelle des adhérents : nom, montant payé en dollars, date d'adhésion (JJ/MM/AAAA). Tableur .xlsx ou CSV.</p>
         <div className="dl"><span>Mise en service</span><span className="num">{miseEnService ? formatDate(miseEnService) : "non réglée"}</span></div>
-        {!miseEnService ? <div className="al warn">Le super admin doit d'abord régler la date de mise en service dans les paramètres.</div>
+        {!miseEnService ? <div className="al warn">L'administrateur technique doit d'abord régler la date de mise en service dans les paramètres.</div>
           : !d.enLigne || !d.serie ? <div className="al warn">L'import demande internet et un appareil déjà enregistré.</div>
           : <span className="btn s fichier">{fichier ? `${fichier.nom} (${fichier.lignes.length} ligne${fichier.lignes.length > 1 ? "s" : ""})` : "Choisir le fichier"}<input type="file" accept=".xlsx,.xls,.csv,.txt,text/csv" aria-label="Choisir le fichier" disabled={attente} onChange={(e) => { void ouvrir(e.target.files?.[0]); e.target.value = ""; }} /></span>}
         {avis}

@@ -82,7 +82,7 @@ export function aControler(d: {
     souchesManquantes: souches("souche_manquante"),
     ecarts: souches("ecart"),
     cartesAValider: d.cartes.filter((c) => c.active && !validees.has(c.code)).length,
-    depensesAApprouver: depenses("a_approuver", "a_confirmer"),
+    depensesAApprouver: depenses("a_approuver", "au_president"),
     depensesARegulariser: depenses("a_regulariser"),
   };
 }

@@ -133,33 +133,30 @@ export function controlerPaie(p: Pick<Paie, "lignes" | "totaux">): string[] {
   return motifs;
 }
 
-/**
- * Personnes dont l'approbation permet de payer, ou null s'il en manque. Une personne absente de la liste suffit.
- * Sinon il en faut deux : chacune couvre le paiement de l'autre. `liens` donne l'agent de chaque compte.
- * Une approbation donnée par le super admin compte pour la personne au nom de qui il agit (`pour`).
- */
-export function approbateursRetenus(p: Pick<Paie, "lignes" | "prepareePar" | "pour">, approbations: string[], liens: Record<string, string>): string[] | null {
-  const valables = [...new Set(approbations)].filter((uid) => uid !== p.prepareePar && uid !== p.pour);
-  const seul = valables.find((uid) => !liens[uid] || !(liens[uid] in p.lignes));
-  return seul ? [seul] : valables.length >= 2 ? valables.slice(0, 2) : null;
-}
+/** Une liste où figure le Directeur exécutif va au Président. `liens` : agent de chaque compte. */
+export const concerneLeDirecteur = (p: Pick<Paie, "lignes">, liens: { id: string; agentId: string }[], comptes: { uid: string; role: string | null; actif: boolean }[]): boolean =>
+  liens.some((l) => l.agentId in p.lignes && comptes.some((c) => c.uid === l.id && c.actif && c.role === "directeur"));
 
-export type EtatPaie = "a_approuver" | "a_completer" | "approuvee" | "payee" | "refusee" | "annulee";
+export const sommesDePaie = (p: Pick<Paie, "totaux">) => DEVISES.map((devise) => ({ montant: p.totaux[devise], devise }));
+
+export type EtatPaie = "a_approuver" | "au_president" | "approuvee" | "payee" | "refusee" | "annulee";
 
 export const ETATS_PAIE: Record<EtatPaie, string> = {
-  a_approuver: "À approuver",
-  a_completer: "Une seconde approbation manque",
+  a_approuver: "Chez le Directeur exécutif",
+  au_president: "Chez le Président",
   approuvee: "Approuvée, à payer",
   payee: "Payée",
   refusee: "Refusée",
   annulee: "Annulée",
 };
 
-export function etatPaie(p: Paie, d: { refusee: boolean; approbations: string[]; liens: Record<string, string>; ecritures: Set<string>; annulees: Set<string> }): EtatPaie {
-  if (d.refusee) return "refusee";
+export function etatPaie(p: Paie, d: { avis: unknown; decision: { approuve: boolean } | undefined; ecritures: Set<string>; annulees: Set<string> }): EtatPaie {
+  const sorties = DEVISES.filter((x) => p.totaux[x] > 0);
+  if (d.decision?.approuve === false) return "refusee";
   if (annuleeEnEntier(p, d.annulees)) return "annulee";
-  if (!approbateursRetenus(p, d.approbations, d.liens)) return d.approbations.length ? "a_completer" : "a_approuver";
-  return DEVISES.every((x) => p.totaux[x] === 0 || d.ecritures.has(ecritureDePaie(p.id, x))) ? "payee" : "approuvee";
+  if (sorties.length && sorties.every((x) => d.ecritures.has(ecritureDePaie(p.id, x)))) return "payee";
+  if (d.decision) return sorties.length ? "approuvee" : "payee";
+  return d.avis ? "au_president" : "a_approuver";
 }
 
 export interface Bulletin extends Omit<LigneDePaie, "elements"> {
@@ -175,7 +172,7 @@ export function bulletin(p: Paie, agentId: string): Bulletin | null {
   return { mois: p.mois, ...reste, gains: elements.filter(estGain), retenues: elements.filter((e) => !estGain(e)) };
 }
 
-export type SaisieAvance = Pick<SaisieDepense, "montant" | "devise" | "taux" | "tauxConfirme" | "date" | "bon"> & { motif: string; mensualite: number | null };
+export type SaisieAvance = Pick<SaisieDepense, "montant" | "devise" | "taux" | "tauxConfirme" | "date"> & { motif: string; mensualite: number | null };
 
 /** `devises` : celles où l'agent est payé. L'avance se retient dans sa devise. */
 export function controlerAvance(s: SaisieAvance, aujourdhui: string, devises: Devise[]): string[] {

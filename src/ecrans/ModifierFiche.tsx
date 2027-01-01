@@ -248,7 +248,7 @@ function Formulaire({ m }: { m: Membre }) {
               <label className="f">Montant de l'adhésion (USD)<input inputMode="decimal" autoComplete="off" value={f.adhesion} onChange={(e) => mettre({ adhesion: e.target.value })} /></label>
             </div>
             {premierApres !== premierAvant && <div className="al warn">Premier mois dû : {nomDuMois(premierAvant)} → {nomDuMois(premierApres)}.</div>}
-            <p className="note">Réservée au super admin et au conseil d'administration en modification. Les reçus déjà émis ne changent pas.</p>
+            <p className="note">Réservée au Directeur exécutif. Les reçus déjà émis ne changent pas.</p>
           </Bloc>
         </div>
       </div>

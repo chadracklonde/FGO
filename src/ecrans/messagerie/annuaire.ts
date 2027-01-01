@@ -6,7 +6,7 @@ import { useListe } from "../../donnees/administration";
 import { useMagasin } from "../../donnees/magasin";
 import { actualiserAnnuaire } from "../../donnees/messagerie";
 
-/** Recopie les comptes dans l'annuaire quand le super admin ouvre la messagerie ou les utilisateurs. Sans effet pour les autres. */
+/** Recopie les comptes dans l'annuaire quand un administrateur ouvre la messagerie ou les utilisateurs. Sans effet pour les autres. */
 export function useAnnuaireAJour(): void {
   const { utilisateur: u, enLigne } = useMagasin();
   const admin = peutRegler(u);

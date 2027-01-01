@@ -1,25 +1,29 @@
 import { useState } from "react";
 import { NotesAssistance } from "../../composants/Assistance";
+import { ActionsDuCircuit, EtapesDuCircuit, SuiteDuCircuit, texteDesSeuils, useSeuils } from "../../composants/Circuit";
 import { Liste } from "../../composants/Liste";
 import { Lien } from "../../composants/Route";
+import { auDessus } from "../../domaine/circuit";
 import { nomComplet } from "../../domaine/membre";
+import type { Personne } from "../../domaine/messagerie";
 import { ajouterMois, aujourdhui, formatDate, moisDe, nomLong, suiteDeMois } from "../../domaine/mois";
 import { equivalentCents, formatCdf, formatMontant, lireMontant } from "../../domaine/montants";
-import { agentsDejaListes, approbateursRetenus, controlerPaie, ecritureDePaie, ETATS_PAIE, etatPaie, netDe, preparerLignes, restesDesAvances, totauxDePaie, type ElementDePaie, type EtatPaie, type LigneDePaie, type Paie } from "../../domaine/paie";
+import { agentsDejaListes, concerneLeDirecteur, controlerPaie, ecritureDePaie, ETATS_PAIE, etatPaie, netDe, preparerLignes, restesDesAvances, sommesDePaie, totauxDePaie, type ElementDePaie, type EtatPaie, type LigneDePaie, type Paie } from "../../domaine/paie";
 import { calculerCnss, calculerIrpp, lireReglagesRetenues, type ReglagesRetenues } from "../../domaine/retenues";
-import { peutApprouverPaie, peutGererAgents, type Utilisateur } from "../../domaine/roles";
+import { peutGererPaie, type Utilisateur } from "../../domaine/roles";
 import { compteDe, type CompteId } from "../../domaine/comptes";
 import type { Devise, Mois } from "../../domaine/types";
+import { useListe } from "../../donnees/administration";
 import { agir } from "../../donnees/assistance";
 import { useMagasin } from "../../donnees/magasin";
-import { approuverPaie, envoyerPaie, payerPaie, refuserPaie } from "../../donnees/paie";
+import { envoyerPaie, nomDeListe, payerPaie } from "../../donnees/paie";
 import { useParametre } from "../../donnees/reglages";
 import { useFinances } from "../../donnees/suivi";
 import { comptesActifs, lireNombre, OptionsDeCompte, useTaux, type Finances } from "../finances/commun";
 import { CadreAgents, type Agents } from "./commun";
 
 const DEVISES: Devise[] = ["USD", "CDF"];
-const CLASSES: Record<EtatPaie, string> = { a_approuver: "warn", a_completer: "warn", approuvee: "ok", payee: "ok", refusee: "bad", annulee: "" };
+const CLASSES: Record<EtatPaie, string> = { a_approuver: "warn", au_president: "warn", approuvee: "ok", payee: "ok", refusee: "bad", annulee: "" };
 
 export const PaieDuMois = () => <CadreAgents titre="Paie et avances" chemin="/agents/paie">{(a) => <AvecFinances a={a} />}</CadreAgents>;
 
@@ -39,7 +43,7 @@ function Contenu({ a, f, r }: { a: Agents; f: Finances; r: ReglagesRetenues }) {
   const listes = a.paies.filter((p) => p.mois === mois).sort((x, y) => x.rang - y.rang);
   const deja = agentsDejaListes(mois, a.paies, refusees, annulees);
   const proposees = preparerLignes({ mois, agents: a.agents, conditions: Object.fromEntries(a.remunerations.map((x) => [x.id, x.conditions])), avances: a.avances, restes, deja });
-  const aPreparer = peutGererAgents(u) && Object.keys(proposees).length > 0;
+  const aPreparer = peutGererPaie(u) && Object.keys(proposees).length > 0;
   const rang = Math.max(0, ...listes.map((p) => p.rang)) + 1;
   const enCours = a.avances.filter((x) => restes.get(x.id));
 
@@ -48,12 +52,12 @@ function Contenu({ a, f, r }: { a: Agents; f: Finances; r: ReglagesRetenues }) {
       <div className="card"><label className="f">Mois<select value={mois} onChange={(e) => setMois(e.target.value)}>{suiteDeMois(ajouterMois(courant, -12), courant).reverse().map((m) => <option key={m} value={m}>{nomLong(m)}</option>)}</select></label></div>
       {listes.map((p) => <ListeFaite key={p.id} a={a} f={f} p={p} />)}
       {aPreparer ? <Preparation key={`${mois}_${rang}_${Object.keys(proposees).join()}`} a={a} r={r} mois={mois} rang={rang} proposees={proposees} restes={restes} />
-        : !listes.length && <div className="card"><h2>Paie de {nomLong(mois).toLowerCase()}</h2><p>{peutGererAgents(u) ? "Aucun agent en poste n'a de rémunération pour ce mois. Saisissez-la sur sa fiche." : "La liste de ce mois n'est pas encore préparée."}</p></div>}
+        : !listes.length && <div className="card"><h2>Paie de {nomLong(mois).toLowerCase()}</h2><p>{peutGererPaie(u) ? "Aucun agent en poste n'a de rémunération pour ce mois. Saisissez-la sur sa fiche." : "La liste de ce mois n'est pas encore préparée."}</p></div>}
       <div className="card">
         <h3>Avances en cours</h3>
         {!enCours.length && <p>Aucune avance en cours.</p>}
         <div>{enCours.map((x) => { const agent = a.agents.find((y) => y.id === x.agentId); return <div className="dl" key={x.id}><span>{agent && nomComplet(agent)}, {formatMontant(x.montant, x.devise)} du {formatDate(x.date)}</span><span className="num">reste {formatMontant(restes.get(x.id)!, x.devise)}</span></div>; })}</div>
-        {peutGererAgents(u) && <p className="note">Une avance se demande sur la fiche de l'agent.</p>}
+        {peutGererPaie(u) && <p className="note">Une avance se demande sur la fiche de l'agent.</p>}
       </div>
     </>
   );
@@ -90,7 +94,7 @@ function Preparation({ a, r, mois, rang, proposees, restes }: { a: Agents; r: Re
   function envoyer() {
     const motifs = controlerPaie({ lignes, totaux });
     if (motifs.length) return setErreur(motifs.join(" "));
-    agir(u, peutGererAgents, () => envoyerPaie(u, mois, rang, lignes));
+    agir(u, peutGererPaie, () => envoyerPaie(u, mois, rang, lignes));
   }
 
   return (
@@ -188,57 +192,37 @@ function Proposition({ r, mois, devise, brut, reprendre }: { r: ReglagesRetenues
 
 function ListeFaite({ a, f, p }: { a: Agents; f: Finances; p: Paie }) {
   const { utilisateur: u } = useMagasin();
-  const approbations = a.approbations_paies.filter((x) => x.paieId === p.id);
-  const uids = approbations.map((x) => x.pour ?? x.par);
-  const liens = Object.fromEntries(a.agents_comptes.map((x) => [x.id, x.agentId]));
-  const refus = a.refus_paies.find((x) => x.id === p.id);
-  const ecritures = new Set(f.ecritures.map((e) => e.id));
-  const etat = etatPaie(p, { refusee: !!refus, approbations: uids, liens, ecritures, annulees: new Set(f.annulees.keys()) });
-  const propre = !!liens[u.uid] && liens[u.uid]! in p.lignes;
-  const ouverte = etat === "a_approuver" || etat === "a_completer";
-  const permis = (x: Utilisateur) => peutApprouverPaie(x, p.prepareePar, p.pour) && !uids.includes(x.uid);
-  const peut = ouverte && permis(u) && !(u.role === "superadmin" && propre);
-  const [motif, setMotif] = useState<string | null>(null);
-  const [erreur, setErreur] = useState("");
-
-  function approuver() {
-    const motifs = controlerPaie(p);
-    if (motifs.length) return setErreur(`Cette liste ne peut pas être approuvée. ${motifs.join(" ")}`);
-    agir(u, permis, () => approuverPaie(u, p));
-  }
-  function refuser() {
-    if (!motif!.trim()) return setErreur("Écrivez le motif.");
-    agir(u, permis, () => refuserPaie(u, p, motif!));
-  }
+  const seuils = useSeuils();
+  const { liste: annuaire } = useListe<Personne & { id: string }>("annuaire");
+  const avis = a.avis_paies.find((x) => x.id === p.id);
+  const decision = a.approbations_paies.find((x) => x.id === p.id) ?? a.refus_paies.find((x) => x.id === p.id);
+  const etat = etatPaie(p, { avis, decision, ecritures: new Set(f.ecritures.map((e) => e.id)), annulees: new Set(f.annulees.keys()) });
+  const surLaListe = (x: Utilisateur) => a.agents_comptes.some((c) => c.id === x.uid && c.agentId in p.lignes);
+  const haut = auDessus(sommesDePaie(p), seuils) || concerneLeDirecteur(p, a.agents_comptes, (annuaire ?? []).map((x) => ({ ...x, uid: x.id })));
+  const ouverte = etat === "a_approuver" || etat === "au_president";
 
   return (
     <>
       <Entete mois={p.mois} rang={p.rang} etat={ETATS_PAIE[etat]} cls={CLASSES[etat]} totaux={p.totaux} />
       <Liste lignes={Object.entries(p.lignes)} cle={([id]) => id} colonnes={colonnes} actions={([id]) => <Lien a={`/agents/bulletin?paie=${p.id}&agent=${id}`} className="btn s">Bulletin</Lien>} />
       <div className="card">
-        <p className="note">Préparée par {p.prepareeParNom}.{approbations.map((x) => ` Approuvée par ${x.parNom}.`)}{refus && ` Refusée par ${refus.parNom} : ${refus.motif}.`}</p>
+        <p className="note">Préparée par {p.prepareeParNom}.</p>
         <NotesAssistance objet={`paies/${p.id}`} dans={a.assistances} />
-        {propre && ouverte && <div className="al warn">Vous figurez sur cette liste : votre ligne doit être approuvée par une autre personne.</div>}
-        {ouverte && u.role !== "superadmin" && (p.prepareePar === u.uid || p.pour === u.uid) && <div className="al warn">Vous avez préparé cette liste : une autre personne l'approuve.</div>}
-        {peut && (
-          <>
-            <div className="row">
-              <button type="button" className="btn" onClick={approuver}>{propre ? "Approuver les autres lignes" : etat === "a_completer" ? "Approuver la ligne restante" : "Approuver la liste"}</button>
-              <button type="button" className="btn s" onClick={() => { setMotif(""); setErreur(""); }}>Refuser</button>
-            </div>
-            {motif !== null && <><label className="f">Motif du refus<input value={motif} onChange={(e) => { setMotif(e.target.value); setErreur(""); }} /></label><button type="button" className="btn s" onClick={refuser}>Confirmer le refus</button></>}
-          </>
+        <EtapesDuCircuit haut={haut} avis={avis} decision={decision} derniere={{ nom: "Paiement par le comptable", fait: etat === "payee" }} />
+        <SuiteDuCircuit avis={avis} decision={decision} />
+        {ouverte && (
+          <ActionsDuCircuit objet={{ genre: "paies", id: p.id, nom: nomDeListe(p), auteur: p.prepareePar }} haut={haut} avis={avis} decision={decision} auteurs={[p.prepareePar, p.pour]} delegations={f.delegations} cents={0} concerne={surLaListe}
+            verifier={() => { const motifs = controlerPaie(p); return motifs.length ? [`Cette liste ne peut pas être approuvée. ${motifs.join(" ")}`] : []; }} />
         )}
-        {erreur && <div className="al bad" role="alert">{erreur}</div>}
-        {etat === "approuvee" && peutGererAgents(u) && <Paiement f={f} p={p} approbateurs={approbateursRetenus(p, uids, liens)!} />}
+        {etat === "approuvee" && peutGererPaie(u) && <Paiement f={f} p={p} />}
         {etat === "payee" && <div className="al ok" role="status">Payée. Une dépense « Rémunérations de {nomLong(p.mois).toLowerCase()} » a été créée dans les Finances avec le total seul. <Lien a="/finances">Voir les écritures</Lien></div>}
-        <p className="note">La liste approuvée vaut approbation de la dépense.</p>
+        <p className="note">Jusqu'à {texteDesSeuils(seuils)} au total, le Directeur exécutif approuve, sauf s'il figure sur la liste. Au-dessus, le Président approuve après son avis. La liste approuvée vaut approbation de la dépense.</p>
       </div>
     </>
   );
 }
 
-function Paiement({ f, p, approbateurs }: { f: Finances; p: Paie; approbateurs: string[] }) {
+function Paiement({ f, p }: { f: Finances; p: Paie }) {
   const { utilisateur: u } = useMagasin();
   const jour = aujourdhui();
   const [ouvert, setOuvert] = useState(false);
@@ -251,7 +235,7 @@ function Paiement({ f, p, approbateurs }: { f: Finances; p: Paie; approbateurs: 
     if (!date || date > jour) return setErreur("Vérifiez la date du paiement.");
     if (f.exercices.some((e) => e.annee === Number(date.slice(0, 4)))) return setErreur("Cette année est close.");
     if (!(t.taux > 0) || !t.confirme) return setErreur("Saisissez et confirmez le taux du jour.");
-    payerPaie(u, p, approbateurs, { comptes, taux: t.taux, date });
+    payerPaie(u, p, { comptes, taux: t.taux, date });
   }
 
   if (!ouvert) return <div className="row"><button type="button" className="btn" onClick={() => setOuvert(true)}>Marquer la liste payée</button></div>;

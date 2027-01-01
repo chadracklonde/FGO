@@ -7,8 +7,8 @@ import { db } from "./firebase";
 
 const poserImage = (lot: WriteBatch, collection: "photos_agents" | "contrats", agentId: string, image: string) => lot.set(doc(db, collection, agentId), { image });
 
-/** La fiche et ses images partent ensemble. Les conditions de paie sont dans un document à part. */
-export function creerAgent(u: Utilisateur, f: FicheAgent, o: { photo: string | null; contrat: string | null; conditions: Conditions | null }): Agent {
+/** La fiche et ses images partent ensemble. Le comptable fixe ensuite les conditions de paie, dans un document à part. */
+export function creerAgent(u: Utilisateur, f: FicheAgent, o: { photo: string | null; contrat: string | null }): Agent {
   const id = nouvelId();
   let a!: Agent;
   const trace = { uid: u.uid, action: "agent créé", objet: `agents/${id}`, resume: "", donnees: f, image: o.photo };
@@ -20,7 +20,6 @@ export function creerAgent(u: Utilisateur, f: FicheAgent, o: { photo: string | n
     lot.set(doc(db, "agents", id), champs);
     if (o.photo) poserImage(lot, "photos_agents", id, o.photo);
     if (o.contrat) poserImage(lot, "contrats", id, o.contrat);
-    if (o.conditions) lot.set(doc(db, "remunerations", id), { conditions: [o.conditions] });
   });
   return a;
 }
@@ -45,8 +44,8 @@ export function fixerConditions(u: Utilisateur, a: Pick<Agent, "id" | "matricule
 }
 
 /**
- * Dit quel agent se sert d'un compte : la personne ne pourra pas approuver seule sa propre paie.
- * Super admin, en ligne. `agentId` vide : le compte n'est à aucun agent.
+ * Dit quel agent se sert d'un compte : la personne ne pourra pas approuver une paie ou une avance qui la concerne.
+ * Administration technique, en ligne. `agentId` vide : le compte n'est à aucun agent.
  */
 export const lierCompte = (uid: string, compte: string, agentId: string | null): Promise<void> =>
   ecrireEnLigne({ uid, action: agentId ? "compte lié à un agent" : "compte délié", objet: `agents_comptes/${compte}` }, (lot) =>

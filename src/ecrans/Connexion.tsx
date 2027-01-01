@@ -9,7 +9,7 @@ import { auth } from "../donnees/firebase";
 const MESSAGES: Record<string, string> = {
   "auth/network-request-failed": "Pas de connexion internet. La première connexion sur un appareil en demande une.",
   "auth/too-many-requests": "Trop d'essais. Attendez quelques minutes avant de recommencer.",
-  "auth/user-disabled": "Ce compte est désactivé. Voyez le super admin.",
+  "auth/user-disabled": "Ce compte est désactivé. Voyez l'administrateur technique.",
 };
 
 export function Connexion({ motif }: { motif?: string }) {

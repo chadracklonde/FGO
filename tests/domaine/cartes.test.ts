@@ -3,7 +3,7 @@ import { titreDe, titreDuSignataire } from "../../src/domaine/association";
 import { choisirSignature, etatDeCarte, signataireDeLaCarte } from "../../src/domaine/carte";
 import { peutDemanderAnnulation, peutImprimerSignee, peutReglerSceau, peutSigner, peutVoirCartes, type Role, type Utilisateur } from "../../src/domaine/roles";
 
-const ROLES: Role[] = ["superadmin", "ca_ecriture", "ca_lecture", "secretaire", "comptable", "directeur", "secretaire_general"];
+const ROLES: Role[] = ["superadmin", "president", "tresorier", "ca_lecture", "secretaire", "comptable", "directeur", "secretaire_general"];
 const u = (role: Role, o = {}): Utilisateur => ({ uid: "u1", nom: "", email: "", role, actif: true, remplacantJusquau: null, ...o });
 const ceux = (f: (x: Utilisateur) => boolean) => ROLES.filter((r) => f(u(r)));
 
@@ -57,7 +57,7 @@ test("le nom et le titre imprimés suivent la validation", () => {
 });
 
 test("qui demande une annulation ; un remplaçant, pour ses propres reçus", () => {
-  expect(ceux((x) => peutDemanderAnnulation(x, "autre"))).toEqual(["superadmin", "ca_ecriture", "comptable"]);
+  expect(ceux((x) => peutDemanderAnnulation(x, "autre"))).toEqual(["superadmin", "comptable"]);
   const r = u("secretaire", { remplacantJusquau: "2026-01-01" });
   expect([peutDemanderAnnulation(r, "u1"), peutDemanderAnnulation(r, "autre")]).toEqual([true, false]);
 });

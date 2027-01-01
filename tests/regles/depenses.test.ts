@@ -4,9 +4,10 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { accepte, en, ouvrir, refuse, semer } from "./outils";
 
 vi.mock("../../src/donnees/firebase", async () => (await import("./application")).fauxFirebase);
-import type { SaisieDepense } from "../../src/domaine/depenses";
-import { ajouterPiece, deciderDepense, lirePiece, payerDepense, saisirDepense } from "../../src/donnees/depenses";
+import type { Depense, SaisieDepense } from "../../src/domaine/depenses";
+import { ajouterPiece, payerDepense, saisirDepense } from "../../src/donnees/depenses";
 import { APPAREILS, comme, oublier, refusees } from "./application";
+import { objetDepense, trancher } from "./decisions";
 
 let env: RulesTestEnvironment;
 beforeAll(async () => { env = await ouvrir(); });
@@ -17,10 +18,10 @@ beforeEach(async () => {
 });
 
 const image = "data:image/webp;base64,AAAA";
-const s: SaisieDepense & { montant: number } = { rubrique: "loyer", libelle: "Loyer", beneficiaire: "", montant: 20000, devise: "USD", taux: 2800, tauxConfirme: true, date: "2026-12-01", bon: null };
+const s: SaisieDepense & { montant: number } = { rubrique: "loyer", libelle: "Loyer", beneficiaire: "", montant: 20000, devise: "USD", taux: 2800, tauxConfirme: true, date: "2026-12-01" };
 const paiement = { compte: "caisse_usd" as const, taux: 2850, tauxConfirme: true, date: "2026-12-02" };
-const saisir = (uid: string, o: Partial<typeof s> = {}, facture: string | null = null) => saisirDepense(comme(env, uid), { ...s, ...o }, facture);
-const decider = (uid: string, d: Parameters<typeof deciderDepense>[1], oui = true) => deciderDepense(comme(env, uid), d, oui, oui ? "" : "Trop cher");
+const saisir = (uid: string, o: Partial<typeof s> = {}, facture: string | null = image) => saisirDepense(comme(env, uid), { ...s, ...o }, facture);
+const decider = (uid: string, d: Depense, oui = true) => trancher(comme(env, uid), objetDepense(d), oui);
 const payer = (uid: string, d: Parameters<typeof payerDepense>[1], o = {}) => payerDepense(comme(env, uid), d, { ...paiement, ...o });
 const ok = async () => expect(await refusees()).toEqual([]);
 const non = async () => expect(await refusees()).toHaveLength(1);
@@ -30,7 +31,7 @@ test("saisie, approbation par une autre personne, paiement unique", async () => 
   await ok();
   expect(d.numero).toBe("E-000001");
   payer("comptable", d); await non();
-  for (const uid of ["comptable", "admin", "ca", "secretaire", "lecteur"]) { decider(uid, d); await non(); }
+  for (const uid of ["comptable", "comptable2", "admin", "ca", "secretaire", "lecteur", "tresorier", "president", "projets", "genre", "technique"]) { decider(uid, d); await non(); }
   decider("directeur", d); await ok();
   decider("sg", d, false); await non();
   payer("directeur", d); await non();
@@ -42,14 +43,13 @@ test("saisie, approbation par une autre personne, paiement unique", async () => 
   expect(e.data()).toMatchObject({ type: "depense", rubrique: "loyer", montant: 20000, taux: 2850, compte: "caisse_usd", annee: 2026 });
 });
 
-test("qui saisit en son nom : comptable et conseil en modification", async () => {
-  for (const uid of ["comptable2", "ca"]) { saisir(uid); await ok(); }
-  for (const uid of ["admin", "secretaire", "directeur", "sg", "lecteur"]) { saisir(uid); await non(); }
+test("seul le comptable saisit en son nom", async () => {
+  saisir("comptable2"); await ok();
+  for (const uid of ["admin", "ca", "tresorier", "president", "projets", "genre", "technique", "secretaire", "directeur", "sg", "lecteur"]) { saisir(uid); await non(); }
 });
 
-test("le comptable approuve la dépense d'une autre personne", async () => {
-  const d = saisir("ca"); await ok();
-  decider("comptable", d); await ok();
+test("sans justificatif, la demande ne part pas", async () => {
+  saisir("comptable", {}, null); await non();
 });
 
 test("une dépense rejetée ne se paie pas, et le rejet demande un motif", async () => {
@@ -57,18 +57,6 @@ test("une dépense rejetée ne se paie pas, et le rejet demande un motif", async
   await refuse(setDoc(doc(en(env, "directeur"), `decisions_depenses/${d.id}`), { approuve: false, motif: "", par: "directeur", parNom: "D", le: 1 }));
   decider("directeur", d, false); await ok();
   payer("comptable", d); await non();
-});
-
-test("sur bon signé : la dépense part payée, avec la photo du bon, puis se confirme ou se rejette", async () => {
-  const d = saisir("comptable", { bon: { compte: "caisse_usd", image } }); await ok();
-  expect(await lirePiece(d.id, "bon")).toBe(image);
-  decider("comptable", d); await non();
-  decider("directeur", d, false); await ok();
-  const db = en(env, "comptable");
-  expect((await getDoc(doc(db, `ecritures/${d.id}`))).exists()).toBe(true);
-  // Annoncer un bon sans le joindre est refusé.
-  const v = (await getDoc(doc(db, `depenses/${d.id}`))).data()!;
-  await refuse(setDoc(doc(db, "depenses/autre"), v));
 });
 
 test("rubrique de recette ou inconnue, date future, équivalent faux : refusés", async () => {
@@ -84,16 +72,12 @@ test("rien ne se modifie ni ne se supprime", async () => {
   await refuse(updateDoc(doc(en(env, "directeur"), `decisions_depenses/${d.id}`), { approuve: false }));
 });
 
-test("la facture s'ajoute après coup et se reprend tant que rien n'est décidé", async () => {
+test("la facture se reprend tant que rien n'est décidé", async () => {
   const d = saisir("comptable"); await ok();
-  ajouterPiece(comme(env, "comptable"), d, "facture", image); await ok();
-  ajouterPiece(comme(env, "comptable"), d, "facture", image); await ok();
-  ajouterPiece(comme(env, "secretaire"), d, "facture", image); await non();
+  ajouterPiece(comme(env, "comptable"), d, image); await ok();
+  ajouterPiece(comme(env, "secretaire"), d, image); await non();
   decider("directeur", d); await ok();
-  ajouterPiece(comme(env, "comptable"), d, "facture", image); await non();
-  const sansPiece = saisir("comptable"); await ok();
-  decider("directeur", sansPiece); await ok();
-  ajouterPiece(comme(env, "comptable"), sansPiece, "facture", image); await ok();
+  ajouterPiece(comme(env, "comptable"), d, image); await non();
 });
 
 test("le secrétaire ne lit ni dépense ni pièce", async () => {

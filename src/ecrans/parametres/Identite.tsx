@@ -61,7 +61,7 @@ function Formulaire() {
             <h2>Mise en service</h2>
             <label className="f">Date de mise en service<input type="date" value={a.miseEnService} onChange={(e) => poser({ miseEnService: e.target.value })} /></label>
             <div className={`al ${a.miseEnService ? "ok" : "warn"}`}>{a.miseEnService ? `Les membres dont l'adhésion est antérieure au ${formatDate(a.miseEnService)} sont des anciens membres.` : "Date non réglée : aucun ancien membre ne peut être enregistré."}</div>
-            <p className="note">Un ancien membre a une date d'adhésion antérieure à cette date. Lui seul peut avoir un montant d'adhésion différent du tarif. Réglage réservé au super admin.</p>
+            <p className="note">Un ancien membre a une date d'adhésion antérieure à cette date. Lui seul peut avoir un montant d'adhésion différent du tarif. Réglage réservé aux administrateurs.</p>
           </div>
           <div className="card">
             <h2>Signataires</h2>

@@ -341,10 +341,14 @@ button.conv.on{border:2px solid #083a4c;background:#eef6f5}
 .bulle.large{max-width:100%;align-self:stretch}
 .qui{display:block;font-size:13px;font-weight:700;color:#083a4c}
 .quand{display:block;font-size:12.5px;color:#55707a;margin-top:2px}
-textarea{resize:vertical}
+textarea{resize:vertical;min-height:88px}
 .encart{display:flex;flex-direction:column;gap:8px;border:1px solid #93aaa6;border-radius:8px;padding:10px}
 .etiquette{font-size:14px;font-weight:600;color:#36525c}
 .al.avis{background:#e2eceb;font-size:14px}
 .retour{align-self:flex-start}
 @media(max-width:899px){.messagerie.fil .volet-liste,.messagerie:not(.fil) .volet-fil{display:none}}
 @media(min-width:900px){.retour{display:none}}
+.sens{border:2px solid #8f1f14}
+.etapes{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.etapes li{display:flex;gap:10px;justify-content:space-between;align-items:baseline;border-left:4px solid #93aaa6;padding:4px 0 4px 10px}
+.etapes li.fait{border-color:#1b7a2f}.etapes li>span:last-child{text-align:right}

@@ -19,9 +19,9 @@ const FILTRES: [EtatDeCarte, string][] = [["avalider", "À valider"], ["aimprime
 const ETATS: Record<EtatDeCarte, [texte: string, cls: string]> = { avalider: ["à valider", "warn"], aimprimer: ["validée, à imprimer", "ok"], imprimee: ["imprimée", ""] };
 
 /** Pourquoi la signature ne s'imprime pas depuis ce compte. */
-export const reserve = (v: Validation | undefined): string => `La signature sort pour ${v?.nom ?? "la personne qui a validé cette carte"} et pour le super admin.`;
+export const reserve = (v: Validation | undefined): string => `La signature sort pour ${v?.nom ?? "la personne qui a validé cette carte"} et pour le super administrateur.`;
 
-/** La carte est validée au nom de cette personne, pas du super admin. */
+/** La carte est validée au nom de cette personne, pas du super administrateur. */
 const parQui = (u: Utilisateur) => (u.role === "superadmin" ? `au nom de ${auNom(u).nom}` : `par le ${u.role === "secretaire_general" ? "secrétaire général" : "Directeur exécutif"}`);
 
 interface Ligne {

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { aujourdhui } from "../domaine/mois";
-import { ouvreSignature, partieDuTableau, peutEditerFiches, peutEncaisser, peutRegler, peutSaisirFinances, peutVoirAgents, peutVoirCartes, peutVoirFinances, peutVoirParametres, peutVoirSouches, type Utilisateur } from "../domaine/roles";
+import { ouvreSignature, partieDuTableau, peutEditerFiches, peutEncaisser, peutRegler, peutSaisirFinances, peutSupprimer, peutVoirActes, peutVoirAgents, peutVoirBeneficiaires, peutVoirCartes, peutVoirChiffresSociaux, peutVoirComptes, peutVoirConseil, peutVoirControle, peutVoirCourrier, peutVoirDevises, peutVoirDossiersSensibles, peutVoirFinances, peutVoirMembres, peutVoirPaie, peutVoirProjets, peutVoirSouches, type Utilisateur } from "../domaine/roles";
 import { seDeconnecter } from "../donnees/compte";
 import { useMagasin } from "../donnees/magasin";
 import { BandeAssistance } from "./Assistance";
@@ -16,16 +16,17 @@ const GROUPES: { nom: string; onglets: [chemin: string, texte: string, ouvert?: 
   {
     nom: "Paramètres",
     onglets: [
-      ["/parametres", "Identité", peutVoirParametres],
-      ["/parametres/categories", "Catégories", peutVoirParametres],
-      ["/parametres/devises", "Devises", peutVoirParametres],
+      ["/parametres", "Identité", peutRegler],
+      ["/parametres/categories", "Catégories", peutRegler],
+      ["/parametres/devises", "Devises", peutVoirDevises],
       ["/parametres/modeles", "États, paie et agents", peutRegler],
       ["/parametres/signature", "Signature", ouvreSignature],
-      ["/parametres/page-publique", "Page publique", peutVoirParametres],
-      ["/parametres/utilisateurs", "Utilisateurs", peutRegler],
+      ["/parametres/page-publique", "Page publique", peutRegler],
+      ["/parametres/utilisateurs", "Utilisateurs", peutVoirComptes],
       ["/parametres/appareils", "Appareils", peutRegler],
       ["/parametres/journal", "Journal", peutRegler],
       ["/parametres/sauvegarde", "Sauvegarde", peutRegler],
+      ["/parametres/suppression", "Suppression", peutSupprimer],
     ],
   },
   {
@@ -35,6 +36,7 @@ const GROUPES: { nom: string; onglets: [chemin: string, texte: string, ouvert?: 
       ["/finances/depense", "Dépense", peutSaisirFinances],
       ["/finances/approbations", "À approuver", peutVoirFinances],
       ["/finances/caisses", "Caisses", peutVoirFinances],
+      ["/finances/rapprochements", "Rapprochements", peutVoirFinances],
       ["/finances/budget", "Budget", peutVoirFinances],
       ["/finances/etats", "États annuels", peutVoirFinances],
     ],
@@ -44,19 +46,59 @@ const GROUPES: { nom: string; onglets: [chemin: string, texte: string, ouvert?: 
     onglets: [
       ["/agents", "Liste", peutVoirAgents],
       ["/agents/fiche", "Fiche", peutVoirAgents],
-      ["/agents/paie", "Paie", peutVoirAgents],
+      ["/agents/paie", "Paie", peutVoirPaie],
       ["/agents/carte", "Carte de service", peutVoirAgents],
+    ],
+  },
+  {
+    nom: "Contrôle",
+    onglets: [
+      ["/controle", "Contrôle", peutVoirControle],
+      ["/controle/seuil", "Au-dessus du seuil", peutVoirControle],
+    ],
+  },
+  {
+    nom: "Projets",
+    onglets: [
+      ["/projets", "Projets", peutVoirProjets],
+      ["/projets/fiche", "Fiche d'un projet", peutVoirProjets],
+    ],
+  },
+  {
+    nom: "Bénéficiaires",
+    onglets: [
+      ["/beneficiaires", "Bénéficiaires", peutVoirChiffresSociaux],
+      ["/beneficiaires/fiche", "Fiche", peutVoirBeneficiaires],
+      ["/beneficiaires/aide", "Aide", peutVoirBeneficiaires],
+      ["/beneficiaires/accompagnement", "Accompagnement", peutVoirBeneficiaires],
+      ["/beneficiaires/dossiers", "Enfants et familles", peutVoirDossiersSensibles],
+      ["/beneficiaires/formations", "Formations", peutVoirBeneficiaires],
+      ["/beneficiaires/rapports", "Rapports", peutVoirChiffresSociaux],
+    ],
+  },
+  {
+    nom: "Conseil",
+    onglets: [
+      ["/conseil", "PV et actes", peutVoirActes],
+      ["/conseil/delegation", "Délégation", peutVoirConseil],
+    ],
+  },
+  {
+    nom: "Courrier",
+    onglets: [
+      ["/courrier", "Courrier", peutVoirCourrier],
+      ["/courrier/archives", "Archives", peutVoirCourrier],
     ],
   },
   { nom: "Messagerie", onglets: [["/messages", "Messages"], ["/forum", "Forum"]] },
   { nom: "Mon compte", onglets: [["/refusees", "Saisies refusées"], ["/compte", "Mon compte"]] },
 ];
 
-/** Sur téléphone, les écrans du deuxième lot ont leur propre barre du bas. */
-const DEUXIEME_LOT = ["/tableau", "/finances", "/agents", "/messages", "/forum"];
-const estDuDeuxiemeLot = (chemin: string) => DEUXIEME_LOT.some((a) => chemin === a || chemin.startsWith(`${a}/`));
+/** Sur téléphone, chaque groupe d'écrans a sa propre barre du bas. */
+const BARRES = [["/tableau", "/finances", "/agents", "/messages", "/forum"], ["/projets", "/beneficiaires", "/conseil", "/courrier", "/controle"]];
+const barreDe = (chemin: string) => BARRES.findIndex((b) => b.some((a) => chemin === a || chemin.startsWith(`${a}/`)));
 
-const ongletsDe = (chemin: string, u: Utilisateur) =>
+export const ongletsDe = (chemin: string, u: Utilisateur) =>
   GROUPES.find((g) => g.onglets.some(([a]) => a === chemin))?.onglets.filter(([, , ouvert]) => !ouvert || ouvert(u)) ?? [];
 
 /** Premier écran des paramètres ouvert à cette personne. */
@@ -66,16 +108,21 @@ function useMenu() {
   const { utilisateur: u } = useMagasin();
   return [
     { a: "/", court: "Accueil", long: "Accueil", visible: true, trace: <path d="M3 11 12 4l9 7M5 10v10h14V10" /> },
-    { a: "/membres", court: "Membres", long: "Membres", visible: true, trace: <><circle cx="9" cy="8" r="3" /><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6" /></> },
+    { a: "/membres", court: "Membres", long: "Membres", visible: peutVoirMembres(u), trace: <><circle cx="9" cy="8" r="3" /><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6" /></> },
     { a: "/adhesion", court: "Adhésion", long: "Nouvelle adhésion", visible: peutEditerFiches(u), trace: <path d="M12 5v14M5 12h14" /> },
     { a: "/encaisser", court: "Encaisser", long: "Encaisser", visible: peutEncaisser(u, aujourdhui()), trace: <><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="3" /></> },
-    { a: "/cotisations", court: "Retards", long: "Cotisations et retards", visible: true, trace: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></> },
-    { a: "/versements", court: "Versements", long: "Versements", visible: true, trace: null },
+    { a: "/cotisations", court: "Retards", long: "Cotisations et retards", visible: peutVoirMembres(u), trace: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></> },
+    { a: "/versements", court: "Versements", long: "Versements", visible: peutVoirMembres(u), trace: null },
     { a: "/souches", court: "Souches", long: "Souches", visible: peutVoirSouches(u), trace: null },
     { a: "/cartes", court: "Cartes", long: "Cartes de membre", visible: peutVoirCartes(u), trace: null },
     { a: "/tableau", court: "Bord", long: "Tableau de bord", visible: partieDuTableau(u) !== null, trace: <path d="M4 20V10M10 20V4M16 20v-7M21 20H3" /> },
     { a: "/finances", court: "Finances", long: "Finances", visible: peutVoirFinances(u), trace: <><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="3" /></> },
     { a: "/agents", court: "Agents", long: "Agents", visible: peutVoirAgents(u), trace: <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-5 4-7 8-7s8 2 8 7" /></> },
+    { a: "/projets", court: "Projets", long: "Projets", visible: peutVoirProjets(u), trace: <path d="M3 7h7l2 2h9v10H3z" /> },
+    { a: "/beneficiaires", court: "Bénéf.", long: "Bénéficiaires", visible: peutVoirChiffresSociaux(u), trace: <><circle cx="9" cy="8" r="3" /><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6" /></> },
+    { a: "/conseil", court: "Conseil", long: "Conseil", visible: peutVoirActes(u), trace: <path d="M3 10h18M5 10v9M10 10v9M14 10v9M19 10v9M3 20h18M12 3l9 5H3z" /> },
+    { a: "/courrier", court: "Courrier", long: "Courrier et archives", visible: peutVoirCourrier(u), trace: <path d="M3 6h18v12H3zM3 7l9 6 9-6" /> },
+    { a: "/controle", court: "Contrôle", long: "Contrôle", visible: peutVoirControle(u), trace: <path d="M4 12l5 5L20 6" /> },
     { a: "/messages", court: "Messages", long: "Messages", visible: true, trace: <path d="M4 5h16v11H9l-5 4z" /> },
     { a: entreeDesParametres(u) ?? "", court: "Paramètres", long: "Paramètres", visible: !!entreeDesParametres(u), trace: null },
     { a: "/compte", court: "Compte", long: "Mon compte", visible: true, trace: null },
@@ -131,7 +178,7 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
       </div>
       <Mention />
       <nav className="bnav" aria-label="Menu principal">
-        {menu.filter((x) => x.trace && (x.a === "/" || estDuDeuxiemeLot(x.a) === estDuDeuxiemeLot(chemin))).map((x) => (
+        {menu.filter((x) => x.trace && (x.a === "/" || barreDe(x.a) === barreDe(chemin))).map((x) => (
           <Lien key={x.a} a={x.a} courant={x.a === chemin} className={actif(x.a) || (famille && x.a === FAMILLE[0]) ? "cur" : ""}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">{x.trace}</svg>
             {x.a === FAMILLE[0] ? "Cotisations" : x.court}

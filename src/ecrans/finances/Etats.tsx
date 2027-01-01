@@ -4,7 +4,7 @@ import { telecharger } from "../../composants/partage";
 import { Lien } from "../../composants/Route";
 import { etatAnnuel, etatsEnTableur, lignesDesEtats, lireReglagesEtats, manquesDesEtats, type EtapeDesEtats, type ReglagesEtats } from "../../domaine/etats";
 import { aujourdhui } from "../../domaine/mois";
-import { peutCloturer, peutRegler, peutVerifierEtats } from "../../domaine/roles";
+import { peutControler, peutRegler, peutSaisirFinances } from "../../domaine/roles";
 import { dernierTaux } from "../../domaine/versement";
 import { agir } from "../../donnees/assistance";
 import { marquerEtats } from "../../donnees/finances";
@@ -33,7 +33,7 @@ function Contenu({ f, r }: { f: Finances; r: ReglagesEtats }) {
   const exercice = f.exercices.find((e) => e.annee === annee);
   const fait = (etape: EtapeDesEtats) => f.etats_annuels.find((x) => x.annee === annee && x.etape === etape);
   const avancement = !exercice ? 0 : !fait("verifies") ? 1 : !fait("signes") ? 2 : 3;
-  const taux = exercice?.taux ?? dernierTaux([...versements, ...f.ecritures]) ?? 0;
+  const taux = exercice?.taux ?? dernierTaux([...versements, ...f.ecritures]) ?? null;
   const etat = etatAnnuel({ annee, lignes: f.livre.lignes, comptes: f.comptes, exercices: f.exercices, correspondance: r.correspondance, tauxCloture: taux });
   const lignes = lignesDesEtats(f.livre.lignes, annee, f.rubriques, r);
   const sansPoste = [...new Set(etat.sansPoste)].map((id) => nomDeRubrique(f, id));
@@ -45,7 +45,7 @@ function Contenu({ f, r }: { f: Finances; r: ReglagesEtats }) {
     if (avant.length) return refuser(avant.join(" "));
     marquer("verifies");
   }
-  const marquer = (etape: EtapeDesEtats) => agir(u, peutVerifierEtats, () => void lancer(() => marquerEtats(u, annee, etape), etape === "verifies" ? "États vérifiés. Ils peuvent être imprimés et signés." : "États marqués comme signés."));
+  const marquer = (etape: EtapeDesEtats) => agir(u, etape === "verifies" ? peutControler : peutSaisirFinances, () => void lancer(() => marquerEtats(u, annee, etape), etape === "verifies" ? "États vérifiés. Ils peuvent être imprimés et signés." : "États marqués comme signés."));
 
   const pret = { etat: exercice ? "Prêt" : "Provisoire, année non close", cls: exercice ? "ok" : "warn" };
   const documents = [
@@ -56,7 +56,7 @@ function Contenu({ f, r }: { f: Finances; r: ReglagesEtats }) {
     { nom: "Notes annexes", source: "Rédigées avec le comptable", etat: "À compléter", cls: "warn" },
     { nom: "Modèle et correspondance des rubriques", source: sansPoste.length ? `Sans poste officiel : ${sansPoste.join(", ")}` : "Toutes les rubriques de l'année ont un poste", etat: r.valide && !sansPoste.length ? "Validé" : "Modèle provisoire", cls: r.valide && !sansPoste.length ? "ok" : "bad" },
   ];
-  const etapes = ["Clôture de l'année", "Préparation par l'application", "Vérification par le comptable", "Signature"];
+  const etapes = ["Clôture de l'année", "Préparation par l'application", "Vérification par le Trésorier général", "Signature"];
   // La préparation se fait dès que l'année est close.
   const rang = avancement ? avancement + 1 : 0;
 
@@ -80,9 +80,9 @@ function Contenu({ f, r }: { f: Finances; r: ReglagesEtats }) {
           <div className="card">
             <h2>Étapes</h2>
             <div>{etapes.map((nom, i) => <div className="inter" key={nom}><span>{nom}</span><span className={`tag ${i < rang ? "ok" : i === rang ? "warn" : ""}`}>{i < rang ? "Fait" : i === rang ? "À faire" : "En attente"}</span></div>)}</div>
-            {avancement === 0 && annee < enCours && peutCloturer(u) && <Lien a="/finances/caisses" className="btn s">Aller à la clôture de l'année</Lien>}
-            {avancement === 1 && peutVerifierEtats(u) && <button type="button" className="btn" disabled={attente || !enLigne} onClick={verifier}>Marquer « vérifiés par le comptable »</button>}
-            {avancement === 2 && peutVerifierEtats(u) && <button type="button" className="btn" disabled={attente || !enLigne} onClick={() => marquer("signes")}>Marquer « signés »</button>}
+            {avancement === 0 && annee < enCours && peutSaisirFinances(u) && <Lien a="/finances/caisses" className="btn s">Aller à la clôture de l'année</Lien>}
+            {avancement === 1 && peutControler(u) && <button type="button" className="btn" disabled={attente || !enLigne} onClick={verifier}>Marquer « vérifiés par le Trésorier général »</button>}
+            {avancement === 2 && peutSaisirFinances(u) && <button type="button" className="btn" disabled={attente || !enLigne} onClick={() => marquer("signes")}>Marquer « signés »</button>}
             {avis}
             <div className="row">
               <button type="button" className="btn s" onClick={() => setPage(1)}>Aperçu des documents</button>

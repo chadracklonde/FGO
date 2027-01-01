@@ -11,7 +11,7 @@ export interface Association {
   email: string;
   /** Image du logo, ou vide pour le logo de l'application. */
   logo: string;
-  /** AAAA-MM-JJ, ou vide tant que le super admin ne l'a pas réglée. */
+  /** AAAA-MM-JJ, ou vide tant que le super administrateur ne l'a pas réglée. */
   miseEnService: string;
   signataires: { nom: string; fonction: string; interim: boolean }[];
   /** Petit reste en francs qui compte comme payé. */

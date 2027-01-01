@@ -1,35 +1,49 @@
 import type { AppareilEnregistre } from "./administration";
-import { nomDuCompte, type CompteDeTresorerie, type CompteId } from "./comptes";
+import { COMPTES, nomDuCompte, type CompteDeTresorerie, type CompteId } from "./comptes";
 import { soldes, type Exercice, type LigneDuLivre } from "./livre";
 import type { Souche } from "./souches";
 
-/** Argent compté à la main dans une caisse, à la fin d'une journée. Un nouveau comptage remplace le précédent. */
+/** Rapprochement : argent compté en caisse, ou solde relevé à la banque ou chez l'opérateur, à la fin d'une journée. Un nouveau remplace le précédent. */
 export interface Comptage {
   id: string;
   compte: CompteId;
   date: string;
   montant: number;
+  /** Cause de l'écart avec les écritures. */
+  explication?: string;
+  /** Écritures absentes du relevé, encore à rapprocher. */
+  nonPointees?: string[];
   par: string;
   parNom: string;
   le: number;
 }
 
-export type SaisieComptage = Pick<Comptage, "compte" | "date"> & { montant: number | null };
+export type SaisieComptage = Pick<Comptage, "compte" | "date"> & { montant: number | null; explication: string; nonPointees: string[]; piece: string | null };
 
-export const controlerComptage = (s: SaisieComptage, aujourdhui: string): string[] => [
-  ...(s.montant === null || s.montant < 0 ? ["Saisissez la somme comptée."] : []),
+/** Solde que doit montrer la caisse ou le relevé : celui du livre, sans les écritures qui n'y sont pas encore. */
+export const soldeAttendu = (compte: CompteId, date: string, nonPointees: string[], lignes: LigneDuLivre[], comptes: CompteDeTresorerie[]): number =>
+  soldes(lignes, comptes, { date })[compte] - lignes.filter((l) => l.compte === compte && l.date <= date && nonPointees.includes(l.id)).reduce((t, l) => t + l.montant, 0);
+
+export const ecartDuComptage = (c: Comptage, lignes: LigneDuLivre[], comptes: CompteDeTresorerie[]): number =>
+  c.montant - soldeAttendu(c.compte, c.date, c.nonPointees ?? [], lignes, comptes);
+
+/** `solde` : celui qui est attendu à cette date. */
+export const controlerComptage = (s: SaisieComptage, aujourdhui: string, solde: number): string[] => [
+  ...(s.montant === null || s.montant < 0 ? ["Saisissez la somme comptée ou relevée."] : []),
+  ...(s.montant !== null && s.montant !== solde && !s.explication.trim() ? ["Expliquez l'écart."] : []),
   ...(!s.date ? ["La date manque."] : s.date > aujourdhui ? ["La date est dans le futur."] : []),
+  ...(s.piece ? [] : ["Photographiez la pièce : comptage signé, ou relevé."]),
 ];
 
-/** Caisses utilisées dont le dernier comptage, fait à la fin de l'année ou après, manque ou ne tombe pas juste. */
-export function caissesACompter(d: { annee: number; lignes: LigneDuLivre[]; comptes: CompteDeTresorerie[]; comptages: Comptage[] }): CompteId[] {
+/** Comptes utilisés dont le dernier rapprochement, fait à la fin de l'année ou après, manque ou ne tombe pas juste. */
+export function comptesARapprocher(d: { annee: number; lignes: LigneDuLivre[]; comptes: CompteDeTresorerie[]; comptages: Comptage[] }): CompteId[] {
   const fin = `${d.annee}-12-31`;
-  return (["caisse_usd", "caisse_cdf"] as const).filter((compte) => {
+  return COMPTES.filter((compte) => {
     const c = d.comptes.find((x) => x.id === compte);
     const utilisee = (c?.ouverture && c.ouvertLe && c.ouvertLe <= fin) || d.lignes.some((l) => l.compte === compte && l.date <= fin);
     if (!utilisee) return false;
     const dernier = d.comptages.filter((x) => x.compte === compte && x.date >= fin).sort((a, b) => a.date.localeCompare(b.date) || a.le - b.le).at(-1);
-    return !dernier || dernier.montant !== soldes(d.lignes, d.comptes, { date: dernier.date })[compte];
+    return !dernier || ecartDuComptage(dernier, d.lignes, d.comptes) !== 0;
   });
 }
 
@@ -52,7 +66,6 @@ export function obstaclesALaCloture(d: {
   jour: string;
   exercices: Pick<Exercice, "annee">[];
   anneesAvecLignes: number[];
-  depensesSansDecision: number;
   depensesARegulariser: number;
   /** Sur cet appareil. */
   saisiesEnAttente: number;
@@ -67,10 +80,9 @@ export function obstaclesALaCloture(d: {
   const ouvertes = [...new Set(d.anneesAvecLignes)].filter((a) => a < d.annee && !close(a)).sort();
   if (ouvertes.length) o.push(`À clore d'abord : ${ouvertes.join(", ")}.`);
   if (d.souches) o.push(`Souches à régler : ${d.souches}.`);
-  if (d.depensesSansDecision) o.push(`Dépenses payées sans décision : ${d.depensesSansDecision}.`);
   if (d.depensesARegulariser) o.push(`Dépenses à régulariser : ${d.depensesARegulariser}.`);
   if (d.saisiesEnAttente) o.push(`Saisies en attente d'envoi sur cet appareil : ${d.saisiesEnAttente}.`);
   if (d.appareils.length) o.push(`Appareils non synchronisés depuis la fin de ${d.annee} : ${d.appareils.join(", ")}.`);
-  if (d.caisses.length) o.push(`À compter, ou à recompter après correction de l'écart : ${d.caisses.map(nomDuCompte).join(" ; ")}.`);
+  if (d.caisses.length) o.push(`À rapprocher, ou à refaire après correction de l'écart : ${d.caisses.map(nomDuCompte).join(" ; ")}.`);
   return o;
 }

@@ -27,7 +27,7 @@ test("année non close : les étapes attendent et l'impression porte « modèle 
   afficher(<EtatsAnnuels />, "comptable");
   await choisir2026();
   expect(screen.getByText("Année non close")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /vérifiés par le comptable/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /vérifiés par le Trésorier/ })).toBeNull();
   await cliquer("Export PDF");
   const texte = (faux.imprimer.mock.calls[0]![0] as HTMLElement).textContent!;
   expect(texte).toContain("MODÈLE PROVISOIRE");
@@ -40,9 +40,9 @@ test("année non close : les étapes attendent et l'impression porte « modèle 
 test("une rubrique sans poste bloque la vérification", async () => {
   faux.donnees = finances({ ecritures, exercices: [exercice] });
   faux.reglages = lireReglagesEtats({ valide: true, correspondance: { don: "KA" } });
-  afficher(<EtatsAnnuels />, "comptable");
+  afficher(<EtatsAnnuels />, "tresorier");
   await choisir2026();
-  await cliquer(/vérifiés par le comptable/);
+  await cliquer(/vérifiés par le Trésorier/);
   expect(faux.marquerEtats).not.toHaveBeenCalled();
   expect(screen.getByRole("alert").textContent).toContain("Loyer");
 });
@@ -50,12 +50,12 @@ test("une rubrique sans poste bloque la vérification", async () => {
 test("tout est classé et vérifié : le document officiel sort sans la mention", async () => {
   faux.reglages = lireReglagesEtats({ valide: true, correspondance: { don: "KA", loyer: "JB" } });
   faux.donnees = finances({ ecritures, exercices: [exercice] });
-  afficher(<EtatsAnnuels />, "comptable");
+  afficher(<EtatsAnnuels />, "tresorier");
   await choisir2026();
-  await cliquer(/vérifiés par le comptable/);
+  await cliquer(/vérifiés par le Trésorier/);
   expect(faux.marquerEtats.mock.calls[0]!.slice(1)).toEqual([2026, "verifies"]);
   cleanup();
-  faux.donnees = finances({ ecritures, exercices: [exercice], etats_annuels: [{ id: "2026_verifies", annee: 2026, etape: "verifies", par: "c", parNom: "Comptable Démo", le: 1 }] });
+  faux.donnees = finances({ ecritures, exercices: [exercice], etats_annuels: [{ id: "2026_verifies", annee: 2026, etape: "verifies", par: "c", parNom: "Trésorier Démo", le: 1 }] });
   afficher(<EtatsAnnuels />, "directeur");
   await choisir2026();
   await cliquer("Export PDF");

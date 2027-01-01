@@ -1,7 +1,7 @@
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import type { Firestore } from "firebase/firestore";
-import type { Role, Utilisateur } from "../../src/domaine/roles";
-import { definirAssistance } from "../../src/donnees/assistance";
+import { lireRole, type Role, type Utilisateur } from "../../src/domaine/roles";
+import { definirAssistance, definirMotif, ouvrirSession } from "../../src/donnees/assistance";
 import { en } from "./outils";
 
 /**
@@ -17,14 +17,15 @@ Object.assign(globalThis, {
 });
 Object.defineProperty(globalThis, "navigator", { value: { onLine: true, userAgent: "" }, configurable: true });
 
-const ROLES: Record<string, Role> = {
+const ROLES: Record<string, string> = {
   admin: "superadmin", ca: "ca_ecriture", lecteur: "ca_lecture", secretaire: "secretaire", comptable: "comptable", comptable2: "comptable", directeur: "directeur", sg: "secretaire_general",
+  president: "president", tresorier: "tresorier", projets: "charge_projets", genre: "chargee_genre", technique: "admin_technique",
 };
 const COMPTES_A_PART: Record<string, Partial<Utilisateur>> = {
   remplacant: { role: "secretaire", remplacantJusquau: "2099-12-31" }, expire: { role: "secretaire", remplacantJusquau: "2026-07-31" }, inactif: { role: "superadmin", actif: false },
 };
 /** Séries semées par `APPAREILS`. */
-const SERIES = Object.fromEntries(Object.keys(ROLES).map((uid, i) => [uid, "ABCDEFGH"[i]!]));
+const SERIES = Object.fromEntries(Object.keys(ROLES).map((uid, i) => [uid, "ABCDEFGHIJKLMNOP"[i]!]));
 export const APPAREILS = Object.fromEntries(Object.entries(SERIES).map(([uid, serie]) => [`appareils/${serie}`, { uid, creeLe: 1 }]));
 
 const clients = new Map<string, Firestore>();
@@ -38,16 +39,19 @@ export function oublier() {
 export function comme(env: RulesTestEnvironment, uid: string): Utilisateur {
   if (!clients.has(uid)) clients.set(uid, en(env, uid));
   base = clients.get(uid)!;
+  const role = lireRole(ROLES[uid]!) as Role;
+  ouvrirSession({ uid, role });
   definirAssistance(uid, null);
+  if (role === "superadmin") definirMotif(uid, "Essai des règles");
   const cle = `fgo:appareil:demo-fgo:${uid}`;
   if (!memoire.has(cle)) memoire.set(cle, JSON.stringify({ serie: SERIES[uid], recu: 0, membre: 0 }));
-  return { uid, nom: uid, email: `${uid}@exemple.org`, role: ROLES[uid]!, actif: true, remplacantJusquau: null };
+  return { uid, nom: uid, email: `${uid}@exemple.org`, role, actif: true, remplacantJusquau: null };
 }
 
 /** Le super admin agit au nom de cette personne. */
 export function aider(env: RulesTestEnvironment, uid: string, plus: Partial<Utilisateur> = {}): Utilisateur {
   const admin = comme(env, "admin");
-  definirAssistance("admin", { pour: { ...admin, uid, nom: uid, role: ROLES[uid]!, ...COMPTES_A_PART[uid], ...plus }, motif: "Téléphone en panne" });
+  definirAssistance("admin", { pour: { ...admin, uid, nom: uid, role: (lireRole(ROLES[uid] ?? null) ?? "secretaire") as Role, ...COMPTES_A_PART[uid], ...plus }, motif: "Téléphone en panne" });
   return admin;
 }
 

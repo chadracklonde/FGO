@@ -53,11 +53,11 @@ test("un autre montant n'est accepté que pour un membre déjà enregistré avan
   expect(manquesDeLaFiche(fiche({ ancien: true, adhesionPayee: "3", dateAdhesion: "2027-01-02" }), "2027-01-01", "2026-12-01")).toEqual(["une date d'adhésion passée"]);
 });
 
-test("un ancien membre a une date d'adhésion antérieure à la mise en service, réglée par le super admin", () => {
+test("un ancien membre a une date d'adhésion antérieure à la mise en service, réglée dans les paramètres", () => {
   const ancien = (dateAdhesion: string, miseEnService: string) => manquesDeLaFiche(fiche({ ancien: true, adhesionPayee: "3", dateAdhesion }), "2027-01-01", miseEnService);
   expect(ancien("2026-11-30", "2026-12-01")).toEqual([]);
   expect(ancien("2026-12-01", "2026-12-01")).toEqual(["une date d'adhésion antérieure au 01/12/2026"]);
-  expect(ancien("2024-05-02", "")).toEqual(["la date de mise en service, à régler par le super admin"]);
+  expect(ancien("2024-05-02", "")).toEqual(["la date de mise en service, à régler par l'administrateur technique"]);
   // Un nouveau membre n'en dépend pas.
   expect(manquesDeLaFiche(fiche(), "2027-01-01", "")).toEqual([]);
 });

@@ -121,7 +121,7 @@ export function manquesDeLaFiche(f: SaisieFiche, aujourdhui: string, miseEnServi
   const manque = manquesDIdentite(f, aujourdhui);
   if (!f.categorieId) manque.push("la catégorie");
   if (!f.declarationLue) manque.push("la déclaration");
-  if (f.ancien && !miseEnService) manque.push("la date de mise en service, à régler par le super admin");
+  if (f.ancien && !miseEnService) manque.push("la date de mise en service, à régler par l'administrateur technique");
   else if (f.ancien) {
     if (lireMontant(f.adhesionPayee, "USD") === null) manque.push("le montant d'adhésion déjà payé");
     if (!f.dateAdhesion) manque.push("la date d'adhésion");

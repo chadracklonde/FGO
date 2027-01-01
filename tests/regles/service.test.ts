@@ -26,23 +26,23 @@ const passer = (uid: string, c: CarteDeService, etat: CarteDeService["etat"], va
 const publique = async (c: CarteDeService) => (await getDoc(doc(en(env, null), `services_publics/${c.code}`))).data();
 
 test("préparée, validée par le directeur, lisible par son code et jamais en liste", async () => {
-  const c = preparer("comptable"); await ok();
+  const c = preparer("secretaire"); await ok();
   expect((await publique(c))!.etat).toBe("a_valider");
-  for (const uid of ["comptable", "admin", "ca"]) { valider(uid, c); await non(); }
+  for (const uid of ["secretaire", "admin", "ca", "president"]) { valider(uid, c); await non(); }
   valider("directeur", c); await ok();
   expect(await publique(c)).toEqual({ ...c.copie, etat: "valable" });
   await refuse(getDocs(collection(en(env, null), "services_publics")));
-  for (const uid of ["ca", "secretaire"]) await refuse(getDocs(collection(en(env, uid), "cartes_service")));
+  for (const uid of ["ca", "projets", "genre"]) await refuse(getDocs(collection(en(env, uid), "cartes_service")));
   await accepte(getDocs(collection(en(env, "sg"), "cartes_service")));
 });
 
-test("le conseil et le secrétaire ne préparent pas de carte", async () => {
-  for (const uid of ["ca", "secretaire", "lecteur"]) { preparer(uid); await non(); }
+test("le conseil et le comptable ne préparent pas de carte", async () => {
+  for (const uid of ["ca", "comptable", "lecteur", "president", "tresorier", "technique"]) { preparer(uid); await non(); }
 });
 
 test("sans validation la copie ne devient pas valable, et son contenu ne change pas", async () => {
-  const c = preparer("comptable"); await ok();
-  const db = en(env, "comptable");
+  const c = preparer("secretaire"); await ok();
+  const db = en(env, "secretaire");
   const copie = doc(db, `services_publics/${c.code}`);
   await refuse(updateDoc(copie, { etat: "valable" }));
   valider("directeur", c); await ok();
@@ -53,7 +53,7 @@ test("sans validation la copie ne devient pas valable, et son contenu ne change 
 });
 
 test("suspendue puis rétablie ; perdue ou annulée sans retour, avec son seul numéro", async () => {
-  const c = preparer("comptable"); await ok();
+  const c = preparer("secretaire"); await ok();
   valider("directeur", c); await ok();
   passer("directeur", c, "suspendue"); await ok();
   expect(await publique(c)).toEqual({ numero: c.numero, nom: c.copie.nom, photo, etat: "suspendue" });
@@ -61,7 +61,7 @@ test("suspendue puis rétablie ; perdue ou annulée sans retour, avec son seul n
   await refuse(updateDoc(doc(en(env, "directeur"), `services_publics/${c.code}`), { fonction: "Secrétaire" }));
   passer("directeur", c, "active"); await ok();
   expect((await publique(c))!.etat).toBe("valable");
-  passer("comptable", c, "perdue"); await ok();
+  passer("secretaire", c, "perdue"); await ok();
   expect(await publique(c)).toEqual({ numero: c.numero, etat: "perdue" });
   await refuse(updateDoc(doc(en(env, "directeur"), `services_publics/${c.code}`), { nom: c.copie.nom, photo }));
   passer("directeur", c, "active"); await non();
@@ -69,23 +69,23 @@ test("suspendue puis rétablie ; perdue ou annulée sans retour, avec son seul n
 });
 
 test("une carte jamais validée ne revient pas valable après une suspension", async () => {
-  const c = preparer("comptable"); await ok();
-  passer("comptable", c, "suspendue"); await ok();
-  passer("comptable", c, "active", true); await non();
-  passer("comptable", c, "active", false); await ok();
+  const c = preparer("secretaire"); await ok();
+  passer("secretaire", c, "suspendue"); await ok();
+  passer("secretaire", c, "active", true); await non();
+  passer("secretaire", c, "active", false); await ok();
 });
 
 test("remplacement d'une carte perdue et fin de l'engagement", async () => {
-  const c = preparer("comptable"); await ok();
-  const n = remplacerCarteService(comme(env, "comptable"), c, a, photo, "2026-12-02", "2027-12-02"); await ok();
+  const c = preparer("secretaire"); await ok();
+  const n = remplacerCarteService(comme(env, "secretaire"), c, a, photo, "2026-12-02", "2027-12-02"); await ok();
   expect(n.numero).not.toBe(c.numero);
   expect((await publique(c))!.etat).toBe("perdue");
-  terminerEngagement(comme(env, "comptable"), a, "2026-12-31", [n]); await ok();
+  terminerEngagement(comme(env, "secretaire"), a, "2026-12-31", [n]); await ok();
   expect(await publique(n)).toEqual({ numero: n.numero, etat: "annulee" });
 });
 
 test("l'impression demande une carte validée ; la signature est réservée à la personne qui a validé et au super admin", async () => {
-  const c = preparer("comptable"); await ok();
+  const c = preparer("secretaire"); await ok();
   const imprimer = (uid: string, signee: boolean, support: "pvc" | "a4" = "pvc") => noterImpressionService(comme(env, uid), c, signee, support);
   imprimer("directeur", true); await non();
   valider("directeur", c); await ok();
@@ -97,7 +97,7 @@ test("l'impression demande une carte validée ; la signature est réservée à l
 });
 
 test("le secrétaire général valide en l'absence du Directeur exécutif, et le déclare", async () => {
-  const c = preparer("comptable"); await ok();
+  const c = preparer("secretaire"); await ok();
   const lot = (absenceDirecteur: boolean) => {
     const db = en(env, "sg");
     const b = writeBatch(db);

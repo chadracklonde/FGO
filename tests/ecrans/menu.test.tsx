@@ -24,7 +24,7 @@ test("le menu n'ouvre que les modules permis", () => {
 
 test("onglets des finances selon le rôle", () => {
   menu("comptable", "/finances/caisses");
-  expect(onglets()).toEqual(["Écritures", "Dépense", "À approuver", "Caisses", "Budget", "États annuels"]);
+  expect(onglets()).toEqual(["Écritures", "Dépense", "À approuver", "Caisses", "Rapprochements", "Budget", "États annuels"]);
   menu("directeur", "/finances");
   expect(onglets()).not.toContain("Dépense");
 });

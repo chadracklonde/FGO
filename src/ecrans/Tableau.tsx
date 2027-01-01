@@ -2,13 +2,13 @@ import { useMemo, useState } from "react";
 import { Barres } from "../composants/Barres";
 import { Coquille } from "../composants/Coquille";
 import { Lien } from "../composants/Route";
-import { comparerBudget } from "../domaine/budget";
+import { budgetApprouve, comparerBudget } from "../domaine/budget";
 import { deviseDuCompte, nomDuCompte } from "../domaine/comptes";
 import { statutDeCotisation } from "../domaine/cotisant";
 import { aujourdhui, formatInstant, moisDe, nomLong } from "../domaine/mois";
 import { formatMontant, formatUsd } from "../domaine/montants";
 import { ligneDeCotisation } from "../domaine/retards";
-import { partieDuTableau, peutVoirCartes, peutVoirSouches, type Utilisateur } from "../domaine/roles";
+import { partieDuTableau, peutVoirCartes, peutVoirSouches } from "../domaine/roles";
 import { lireSouches } from "../domaine/souches";
 import { aControler, evolution, tableauDeLArgent, tableauDesCotisations, tableauDesMembres } from "../domaine/tableau";
 import { useMagasin } from "../donnees/magasin";
@@ -102,7 +102,7 @@ function Argent({ f, lignes, jour }: { f: Finances; lignes: Lignes; jour: string
   const total = (devise: "USD" | "CDF") => formatMontant(comptes.filter((c) => deviseDuCompte(c) === devise).reduce((s, c) => s + t.soldes[c], 0), devise);
   const points = evolution({ lignes, livre: f.livre.lignes }, moisDe(jour));
   const controle = aControler({ souches: lireSouches(d), cartes: d.cartes_membres, cartesValidees: d.validations_cartes, depenses: depensesEtats(f).map((x) => x.etat) });
-  const budget = comparerBudget(f.budgets.find((b) => b.annee === Number(annee)), f.livre.lignes, f.rubriques, Number(annee));
+  const budget = comparerBudget(budgetApprouve(Number(annee), f.decisions_budgets), f.livre.lignes, f.rubriques, Number(annee));
   const souches = peutVoirSouches(u) && "/souches";
   const aFaire: [string, number, string | false][] = [
     ["Souches à vérifier", controle.souchesAVerifier, souches], ["Souches manquantes", controle.souchesManquantes, souches], ["Écarts de souche", controle.ecarts, souches],
@@ -133,7 +133,7 @@ function Argent({ f, lignes, jour }: { f: Finances; lignes: Lignes; jour: string
           {chiffres && <div>{points.map((p) => <Ligne key={p.mois} nom={nomLong(p.mois)} valeur={`${formatUsd(p.recettesCents)} reçus · ${formatUsd(p.depensesCents)} dépensés`} />)}</div>}
         </div>
       </section>
-      {estDuConseil(u) && (
+      {u.role === "ca_lecture" && (
         <div className="card" style={{ gap: 2 }}>
           <h3>Rémunérations</h3>
           <Ligne nom={`Total payé en ${minuscule(nomDuMois)}`} valeur={formatUsd(t.remunerationsDuMoisCents)} />
@@ -167,5 +167,3 @@ function Argent({ f, lignes, jour }: { f: Finances; lignes: Lignes; jour: string
     </>
   );
 }
-
-const estDuConseil = (u: Utilisateur) => u.role === "ca_ecriture" || u.role === "ca_lecture";

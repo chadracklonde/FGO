@@ -8,6 +8,7 @@ import { definirAssistance } from "../../src/donnees/assistance";
 import { AApprouver } from "../../src/ecrans/finances/AApprouver";
 import { Budget } from "../../src/ecrans/finances/Budget";
 import { Caisses } from "../../src/ecrans/finances/Caisses";
+import { Rapprochements } from "../../src/ecrans/finances/Rapprochements";
 import { Operations } from "../../src/ecrans/finances/Operations";
 import { SaisieDepense } from "../../src/ecrans/finances/SaisieDepense";
 import { afficher } from "./outils";
@@ -15,15 +16,17 @@ import { ecriture, finances, type F } from "./outils-lot2";
 
 const faux = vi.hoisted(() => ({
   donnees: null as unknown, enregistrerRecette: vi.fn(), enregistrerMouvement: vi.fn(), demanderAnnulationFinance: vi.fn(), deciderAnnulationFinance: vi.fn(),
-  saisirDepense: vi.fn(), deciderDepense: vi.fn(), payerDepense: vi.fn(), ajouterPiece: vi.fn(), lirePiece: vi.fn(),
+  saisirDepense: vi.fn(), decider: vi.fn(), donnerAvis: vi.fn(), payerDepense: vi.fn(), ajouterPiece: vi.fn(), lirePiece: vi.fn(),
   initialiserRubriques: vi.fn(), enregistrerRubrique: vi.fn(), reglerCompte: vi.fn(), enregistrerComptage: vi.fn(), cloturer: vi.fn(), enregistrerBudget: vi.fn(),
   telecharger: vi.fn(), imprimer: vi.fn(), liste: [] as unknown[],
 }));
 vi.mock("../../src/donnees/suivi", () => ({ useFinances: (actif: boolean) => (actif ? faux.donnees : null), useAgents: () => null }));
 vi.mock("../../src/donnees/operations", () => faux);
+vi.mock("../../src/donnees/circuit", () => faux);
+vi.mock("../../src/donnees/reglages", () => ({ useParametre: (_: string, lire: (x: unknown) => unknown) => lire({}), enregistrerParametre: vi.fn() }));
 vi.mock("../../src/donnees/depenses", () => faux);
 vi.mock("../../src/donnees/finances", () => faux);
-vi.mock("../../src/donnees/administration", () => ({ useListe: () => ({ liste: faux.liste, erreur: false }) }));
+vi.mock("../../src/donnees/administration", () => ({ useListe: (nom: string) => ({ liste: nom === "projets" || nom === "aides" ? [] : faux.liste, erreur: false }) }));
 vi.mock("../../src/composants/partage", () => faux);
 vi.mock("../../src/impressions/imprimer", () => faux);
 vi.mock("../../src/donnees/images", () => ({ reduireSouche: async () => "data:image/webp;base64,AA" }));
@@ -37,7 +40,7 @@ const poser = (f: F) => { faux.donnees = f; };
 const cliquer = (nom: string | RegExp) => userEvent.click(screen.getByRole("button", { name: nom }));
 const remplir = async (champ: string | RegExp, texte: string) => { const e = screen.getByLabelText(champ); await userEvent.clear(e); await userEvent.type(e, texte); };
 const depense = (o: Partial<Depense> = {}): Depense => ({
-  id: "d1", numero: "D-A-000001", rubrique: "fournitures", libelle: "Papier", beneficiaire: "Papeterie Exemple", date: "2026-12-20", montant: 126000, devise: "CDF", taux: 2800, cents: 4500, bon: false, saisiPar: "u9", saisiParNom: "Comptable Démo", creeLe: 1, ...o,
+  id: "d1", numero: "D-A-000001", rubrique: "fournitures", libelle: "Papier", beneficiaire: "Papeterie Exemple", date: "2026-12-20", montant: 126000, devise: "CDF", taux: 2800, cents: 4500, saisiPar: "u9", saisiParNom: "Comptable Démo", creeLe: 1, ...o,
 });
 
 test("le secrétaire n'a pas accès aux finances", () => {
@@ -98,7 +101,7 @@ test("dépense : ce qui manque est nommé, la photo comprise ; le solde dépass�
   await userEvent.selectOptions(screen.getByLabelText("Rubrique"), "fournitures");
   await remplir("Libellé", "Papier");
   await remplir("Payé à", "Papeterie Exemple");
-  await userEvent.selectOptions(screen.getByLabelText("Compte"), "caisse_cdf");
+  await userEvent.selectOptions(screen.getByLabelText("Compte prévu"), "caisse_cdf");
   await remplir(/^Montant/, "126000");
   await remplir(/^Taux/, "2800");
   await userEvent.click(screen.getByLabelText(/Je confirme ce taux/));
@@ -107,32 +110,53 @@ test("dépense : ce qui manque est nommé, la photo comprise ; le solde dépass�
   await screen.findByAltText("Justificatif");
   await cliquer("Envoyer à l'approbation");
   expect(faux.saisirDepense.mock.calls[0]!.slice(1)).toEqual([
-    { rubrique: "fournitures", libelle: "Papier", beneficiaire: "Papeterie Exemple", date: jour, montant: 126000, devise: "CDF", taux: 2800, tauxConfirme: true, bon: null }, "data:image/webp;base64,AA",
+    { rubrique: "fournitures", libelle: "Papier", beneficiaire: "Papeterie Exemple", date: jour, montant: 126000, devise: "CDF", taux: 2800, tauxConfirme: true }, "data:image/webp;base64,AA", {},
   ]);
   expect(screen.getByRole("status").textContent).toContain("Elle ne peut pas être payée avant approbation");
 });
 
-test("approbation : jamais par la personne qui a saisi, et le rejet demande un motif", async () => {
+test("approbation : ni par le comptable, ni par la personne qui a saisi ; le rejet demande un motif", async () => {
   poser(finances({ depenses: [depense(), depense({ id: "d2", numero: "D-A-000002", libelle: "Encre", saisiPar: "u1" })] }));
   afficher(<AApprouver />, "comptable");
+  expect(screen.queryByRole("button", { name: "Approuver" })).toBeNull();
+  cleanup();
+  afficher(<AApprouver />, "directeur");
   expect(screen.getByText("En attente (2)")).toBeTruthy();
-  expect(screen.getByText(/Vous avez saisi cette dépense/)).toBeTruthy();
+  expect(screen.getByText(/Vous avez saisi cette demande/)).toBeTruthy();
   expect(screen.getAllByRole("button", { name: "Approuver" })).toHaveLength(1);
   await cliquer("Rejeter");
-  await cliquer("Confirmer le rejet");
-  expect(faux.deciderDepense).not.toHaveBeenCalled();
-  await remplir("Motif du rejet", "Facture illisible");
-  await cliquer("Confirmer le rejet");
-  expect(faux.deciderDepense.mock.calls[0]!.slice(2)).toEqual([false, "Facture illisible"]);
+  expect(faux.decider).not.toHaveBeenCalled();
+  await remplir(/^Motif/, "Facture illisible");
+  await cliquer("Rejeter");
+  expect(faux.decider.mock.calls[0]!.slice(2, 4)).toEqual([false, "Facture illisible"]);
+});
+
+test("au-dessus du seuil : avis du Directeur, puis approbation du Président ; rien à payer entre les deux", async () => {
+  const grosse = depense({ montant: 700001, cents: 25000 });
+  poser(finances({ depenses: [grosse] }));
+  afficher(<AApprouver />, "president");
+  expect(screen.queryByRole("button", { name: /Approuver|Avis/ })).toBeNull();
+  cleanup();
+  afficher(<AApprouver />, "directeur");
+  await cliquer("Avis favorable");
+  expect(faux.donnerAvis.mock.calls[0]!.slice(1, 3)).toEqual([expect.objectContaining({ genre: "depenses", id: "d1" }), true]);
+  cleanup();
+  poser(finances({ depenses: [grosse], avis_depenses: [{ id: "d1", favorable: true, motif: "", qualite: "directeur", par: "u5", parNom: "Directeur Démo", le: 1 }] }));
+  afficher(<AApprouver />, "comptable");
+  expect(screen.queryByRole("button", { name: "Payer" })).toBeNull();
+  cleanup();
+  afficher(<AApprouver />, "president");
+  await cliquer("Approuver");
+  expect(faux.decider.mock.calls[0]!.at(-1)).toMatchObject({ qualite: "president" });
 });
 
 test("paiement : proposé seulement après approbation, dans la devise approuvée", async () => {
   poser(finances({ depenses: [depense()] }));
-  afficher(<AApprouver />, "ca_ecriture");
+  afficher(<AApprouver />, "comptable");
   expect(screen.queryByRole("button", { name: "Payer" })).toBeNull();
   cleanup();
   poser(finances({ depenses: [depense()], decisions_depenses: [{ id: "d1", approuve: true, motif: "", par: "u2", parNom: "Directeur Démo", le: 1 }] }));
-  afficher(<AApprouver />, "ca_ecriture");
+  afficher(<AApprouver />, "comptable");
   await cliquer("Payer");
   expect([...screen.getByLabelText<HTMLSelectElement>("Compte").options].map((o) => o.value)).toEqual(["caisse_cdf", "banque_cdf", "mobile_cdf"]);
   await remplir(/^Taux/, "2800");
@@ -141,13 +165,13 @@ test("paiement : proposé seulement après approbation, dans la devise approuvé
   expect(faux.payerDepense.mock.calls[0]![2]).toEqual({ compte: "caisse_cdf", taux: 2800, tauxConfirme: true, date: jour });
 });
 
-test("une dépense rejetée après paiement demande une régularisation", async () => {
+test("une ancienne dépense payée sans approbation demande une régularisation", async () => {
   poser(finances({
     depenses: [depense({ bon: true })], ecritures: [ecriture({ id: "d1", type: "depense", rubrique: "fournitures", depenseId: "d1", montant: 126000, devise: "CDF", compte: "caisse_cdf", cents: 4500 })],
     decisions_depenses: [{ id: "d1", approuve: false, motif: "Illisible", par: "u2", parNom: "Directeur Démo", le: 1 }],
   }));
   afficher(<AApprouver />, "comptable");
-  expect(screen.getByText("Rejetée, à régulariser")).toBeTruthy();
+  expect(screen.getByText("Payée sans approbation, à régulariser")).toBeTruthy();
   await cliquer(/Demander l'annulation/);
   await remplir("Motif de l'annulation", "Argent rendu");
   await cliquer("Envoyer la demande");
@@ -181,11 +205,11 @@ test("clôture : bloquée tant qu'un point reste à régler, puis confirmée", a
   const an = annee - 1;
   const d = { ecritures: [ecriture({ date: `${an}-06-01`, annee: an, compte: "caisse_usd" })] };
   poser(finances(d));
-  afficher(<Caisses />, "superadmin");
+  afficher(<Caisses />, "comptable");
   expect(screen.getByRole<HTMLButtonElement>("button", { name: `Clôturer ${an}` }).disabled).toBe(true);
   cleanup();
   poser(finances({ ...d, comptages: [{ id: "c", compte: "caisse_usd", date: `${an}-12-31`, montant: 50000, par: "u9", parNom: "x", le: 1 }] }));
-  afficher(<Caisses />, "superadmin");
+  afficher(<Caisses />, "comptable");
   await remplir(/^Taux de clôture/, "2800");
   await cliquer(`Clôturer ${an}`);
   expect(faux.cloturer).not.toHaveBeenCalled();
@@ -204,11 +228,11 @@ test("les autres rôles voient l'état de la clôture sans pouvoir clore", () =>
 test("budget : suivi, reprise du réalisé et avertissement", async () => {
   poser(finances({
     ecritures: [ecriture({ date: `${annee}-01-01`, annee, montant: 12340, cents: 12340 }), ecriture({ id: "b", date: `${annee}-01-01`, annee, type: "depense", rubrique: "loyer", montant: 30000, cents: 30000 })],
-    budgets: [{ annee, lignes: { don: 20000, loyer: 15000 } }],
+    decisions_budgets: [{ id: `${annee}_1`, annee, lignes: { don: 20000, loyer: 15000 }, approuve: true, motif: "", par: "u5", parNom: "Président Démo", le: 1 }],
   }));
   afficher(<Budget />, "comptable");
   expect(screen.getByText("200 %").className).toContain("bad");
-  await cliquer(`Budget ${annee + 1}, à saisir`);
+  await cliquer(`Budget ${annee + 1}, à préparer`);
   await cliquer(`Reprendre le réalisé ${annee}`);
   expect(screen.getByLabelText<HTMLInputElement>(/pour Dons/).value).toBe("120");
   await cliquer(`Enregistrer le budget ${annee + 1}`);
@@ -220,7 +244,7 @@ test("budget : suivi, reprise du réalisé et avertissement", async () => {
 test("lecture seule pour le conseil en lecture", () => {
   for (const ecran of [<Operations />, <Budget />]) {
     afficher(ecran, "ca_lecture" as Role);
-    expect(screen.queryByRole("button", { name: /Saisir|à saisir|Enregistrer/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Saisir|à préparer|Enregistrer/ })).toBeNull();
     cleanup();
   }
   void within;
@@ -234,20 +258,39 @@ test("super admin : rien ne part sans une personne qui a le droit, puis la déci
   ];
   afficher(<AApprouver />, "superadmin");
   await cliquer("Approuver");
-  expect(faux.deciderDepense).not.toHaveBeenCalled();
+  expect(faux.decider).not.toHaveBeenCalled();
   expect(within(screen.getByLabelText("Au nom de")).getAllByRole("option").map((x) => x.textContent)).toEqual(["Choisir", "Dir Démo, Directeur exécutif"]);
   await userEvent.selectOptions(screen.getByLabelText("Au nom de"), "Dir");
   await remplir("Motif", "Téléphone en panne");
   await cliquer("Commencer");
   await cliquer("Approuver");
-  expect(faux.deciderDepense).toHaveBeenCalledTimes(1);
+  expect(faux.decider).toHaveBeenCalledTimes(1);
   definirAssistance("u1", null);
 });
 
 test("une dépense saisie en mon nom ne s'approuve pas par moi, et dit qui a agi", () => {
   const note = { id: "j1", par: "u9", pour: "u1", pourNom: "Compte Démo", motif: "Téléphone en panne", action: "dépense saisie", objet: "depenses/d1", propre: false, le: 1 };
   poser(finances({ depenses: [depense({ saisiPar: "u9", pour: "u1" })], assistances: [note] }));
-  afficher(<AApprouver />, "comptable");
+  afficher(<AApprouver />, "directeur");
   expect(screen.queryByRole("button", { name: "Approuver" })).toBeNull();
   expect(screen.getByText(/fait par le super administrateur au nom de Compte Démo/)).toBeTruthy();
+});
+
+test("rapprochement : le relevé se pointe, l'écart s'explique et la pièce est demandée", async () => {
+  poser(finances({ ecritures: [ecriture({ id: "a", date: jour, annee, montant: 50000 }), ecriture({ id: "b", date: jour, annee, type: "depense", rubrique: "loyer", montant: 15000, cents: 15000, libelle: "Loyer d'essai" })] }));
+  const { container } = afficher(<Rapprochements />, "comptable");
+  await cliquer("Banque, dollars");
+  await remplir(/^Solde du relevé de banque/, "500");
+  expect(screen.getByRole("status").textContent).toContain("150,00 $");
+  await userEvent.click(screen.getByLabelText(/Loyer d'essai/));
+  expect(screen.getByRole("status").textContent).toContain("Aucun écart");
+  await cliquer("Enregistrer le rapprochement");
+  expect(screen.getByRole("alert").textContent).toContain("Photographiez");
+  await userEvent.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, new File(["x"], "r.jpg", { type: "image/jpeg" }));
+  await screen.findByText("Pièce photographiée.");
+  await cliquer("Enregistrer le rapprochement");
+  expect(faux.enregistrerComptage.mock.calls[0]![1]).toMatchObject({ compte: "banque_usd", montant: 50000, nonPointees: ["b"], explication: "", piece: "data:image/webp;base64,AA" });
+  cleanup();
+  afficher(<Rapprochements />, "tresorier");
+  expect(screen.queryByRole("button", { name: "Enregistrer le rapprochement" })).toBeNull();
 });

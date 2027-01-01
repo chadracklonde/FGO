@@ -6,7 +6,7 @@ import { titreDe } from "../../domaine/association";
 import { signataireDeLaCarte } from "../../domaine/carte";
 import { nomComplet } from "../../domaine/membre";
 import { aujourdhui, formatDate, formatInstant } from "../../domaine/mois";
-import { peutGererAgents, peutImprimerSignee, peutValiderCarte } from "../../domaine/roles";
+import { peutPreparerService, peutImprimerSignee, peutValiderCarte } from "../../domaine/roles";
 import { controlerImpression, ETATS_SERVICE, finDeValidite, lireReglagesAgents, manquesDeLaCarte, SUPPORTS, type ReglagesAgents, type Support } from "../../domaine/service";
 import { modifierAgent } from "../../donnees/agents";
 import { agir, auNom } from "../../donnees/assistance";
@@ -44,7 +44,7 @@ function Contenu({ a, agent, r }: { a: Agents; agent: Agent; r: ReglagesAgents }
   const active = carte?.etat === "active";
   const enCours = active || carte?.etat === "suspendue";
   const validation = a.validations_service.find((v) => v.id === carte?.code);
-  const gere = peutGererAgents(u);
+  const gere = peutPreparerService(u);
 
   const [v, setV] = useState<Partial<FicheAgent>>({});
   const [dates, setDates] = useState<{ delivreeLe?: string; expireLe?: string }>({});

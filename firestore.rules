@@ -10,43 +10,97 @@ service cloud.firestore {
     function actif() {
       return request.auth != null && moi().actif == true && moi().role != null;
     }
-    function aRole(roles) {
-      return actif() && moi().role in roles;
+    // L'ancien rôle « conseil d'administration, modification » ne donne plus que la lecture.
+    function role() {
+      return moi().role == 'ca_ecriture' ? 'ca_lecture' : moi().role;
     }
+    function aRole(roles) {
+      return actif() && role() in roles;
+    }
+    // Le super administrateur est le compte de secours. L'administrateur technique tient les comptes et les paramètres.
     function administre() {
       return aRole(['superadmin']);
     }
+    function regle() {
+      return aRole(['superadmin', 'admin_technique']) && tracee();
+    }
+
+    // Chaque écriture du super administrateur part avec une ligne du journal qui porte son motif.
+    // « traces » dit, pour l'opération en cours, laquelle.
+    function ligneDeTrace() {
+      return getAfter(/databases/$(database)/documents/journal/$(getAfter(/databases/$(database)/documents/traces/$(request.auth.uid)).data.journal)).data;
+    }
+    function trace() {
+      return getAfter(/databases/$(database)/documents/traces/$(request.auth.uid)).data.le == request.time
+        && ligneDeTrace().auteur == request.auth.uid && ligneDeTrace().date == request.time && ligneDeTrace().motif.size() > 0;
+    }
+    function tracee() {
+      return !administre() || trace();
+    }
+    function ecrit(roles) {
+      return aRole(roles) && tracee();
+    }
+    match /traces/{uid} {
+      allow create, update: if administre() && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['journal', 'le'])
+        && request.resource.data.le == request.time
+        && getAfter(/databases/$(database)/documents/journal/$(request.resource.data.journal)).data.auteur == request.auth.uid
+        && getAfter(/databases/$(database)/documents/journal/$(request.resource.data.journal)).data.date == request.time;
+    }
+
+    // Seul le super administrateur supprime, et la ligne du journal nomme chaque document supprimé.
+    // Les comptes, les paramètres, les appareils et les traces ne se suppriment pas.
+    match /{collection}/{id} {
+      allow delete: if administre()
+        && !(collection in ['journal', 'traces', 'assistances', 'utilisateurs', 'annuaire', 'sauvegardes', 'parametres', 'appareils', 'compteurs', 'conversations', 'lectures'])
+        && trace() && (collection + '/' + id) in ligneDeTrace().supprime;
+    }
+
     function editeFiches() {
-      return aRole(['superadmin', 'ca_ecriture', 'secretaire']);
+      return ecrit(['superadmin', 'secretaire']);
+    }
+    // Le chargé des projets et la chargée genre n'ont pas accès aux membres.
+    function voitMembres() {
+      return actif() && !(role() in ['charge_projets', 'chargee_genre']);
     }
 
     match /utilisateurs/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid || administre();
-      allow list: if administre();
-      allow create, update: if administre()
+      function rolePermis(role) {
+        return role in ['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'directeur', 'comptable', 'secretaire',
+            'charge_projets', 'chargee_genre', 'ca_lecture']
+          // Un ancien compte garde son rôle tant qu'on ne le change pas ; ce rôle ne s'attribue plus.
+          || role == 'ca_ecriture' && resource != null && resource.data.role == 'ca_ecriture';
+      }
+      allow get: if request.auth != null && request.auth.uid == uid || aRole(['superadmin', 'admin_technique', 'president']);
+      allow list: if aRole(['superadmin', 'admin_technique', 'president']);
+      allow create, update: if regle()
         && request.resource.data.keys().hasOnly(['nom', 'email', 'role', 'actif', 'remplacantJusquau'])
         // Un compte sans rôle existe, mais n'a accès à rien.
-        && (request.resource.data.role == null && request.resource.data.remplacantJusquau == null
-          || request.resource.data.role in ['superadmin', 'ca_ecriture', 'ca_lecture', 'secretaire', 'comptable', 'directeur', 'secretaire_general'])
+        && (request.resource.data.role == null && request.resource.data.remplacantJusquau == null || rolePermis(request.resource.data.role))
         && request.resource.data.actif is bool
+        // Seul le secrétaire administratif remplace le comptable.
         && (request.resource.data.remplacantJusquau == null
-          || request.resource.data.remplacantJusquau.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
-        // Le super admin ne peut pas se retirer son propre accès.
-        && (uid != request.auth.uid
-          || request.resource.data.role == 'superadmin' && request.resource.data.actif);
+          || request.resource.data.role == 'secretaire' && request.resource.data.remplacantJusquau.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        && (administre()
+          // Le super administrateur ne peut pas se retirer son propre accès.
+          ? uid != request.auth.uid || request.resource.data.role == 'superadmin' && request.resource.data.actif
+          // L'administrateur technique ne touche ni à son propre compte, ni à un compte de secours.
+          : uid != request.auth.uid && request.resource.data.role != 'superadmin' && (resource == null || resource.data.role != 'superadmin'));
     }
-
     // --- Paramètres, séries de numéros et journal
 
     match /parametres/{id} {
       allow read: if actif();
-      allow create, update: if administre()
+      // Le seuil d'approbation appartient au Président ; les autres réglages, à l'administration technique.
+      allow create, update: if (id == 'seuils'
+          ? ecrit(['superadmin', 'president']) && request.resource.data.keys().hasOnly(['usd', 'cdf'])
+            && request.resource.data.usd is int && request.resource.data.usd > 0 && request.resource.data.cdf is int && request.resource.data.cdf > 0
+          : id == 'remise' ? administre() && trace() : regle())
         && (!('miseEnService' in request.resource.data) || request.resource.data.miseEnService == '' || dateValide(request.resource.data.miseEnService));
     }
-
     match /categories/{id} {
       allow read: if actif();
-      allow create, update: if administre()
+      allow create, update: if regle()
         && request.resource.data.keys().hasOnly(['nom', 'active', 'tarifs'])
         && request.resource.data.nom is string && request.resource.data.nom.size() > 0
         && request.resource.data.active is bool
@@ -70,7 +124,7 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vu', 'nom'])
             && request.resource.data.vu == request.time
             && request.resource.data.nom is string && request.resource.data.nom.size() < 80
-          || administre() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['retire']) && request.resource.data.retire == true);
+          || regle() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['retire']) && request.resource.data.retire == true);
     }
     match /compteurs/series {
       allow get: if actif();
@@ -84,9 +138,11 @@ service cloud.firestore {
     // Le même numéro ne peut pas être créé deux fois, et rien ne le modifie.
     match /numeros/{id} {
       allow get: if actif();
+      // La remise à zéro en lit la liste pour les effacer.
+      allow list: if administre();
       allow create: if actif()
         && request.resource.data.keys().hasOnly(['type', 'numero', 'serie', 'pour'])
-        && request.resource.data.type in ['recu', 'membre', 'depense', 'agent', 'service']
+        && request.resource.data.type in ['recu', 'membre', 'depense', 'agent', 'service', 'beneficiaire', 'dossier']
         && id == request.resource.data.type + '_' + request.resource.data.numero
         && request.resource.data.numero.matches('^[A-Z]{1,4}-[0-9]{6,9}$')
         && request.resource.data.numero.split('-')[0] == request.resource.data.serie
@@ -96,24 +152,28 @@ service cloud.firestore {
 
     // Date et auteur de chaque sauvegarde téléchargée. Le fichier lui-même n'est pas gardé en ligne.
     match /sauvegardes/{id} {
-      allow read: if administre();
-      allow create: if administre()
+      allow read: if aRole(['superadmin', 'admin_technique']);
+      allow create: if regle()
         && request.resource.data.keys().hasOnly(['par', 'parNom', 'le', 'documents'])
         && request.resource.data.par == request.auth.uid
         && request.resource.data.le == request.time;
     }
 
+    // Personne ne modifie ni n'efface une ligne.
     match /journal/{id} {
       // La lecture d'une ligne absente sert à savoir si une saisie a été refusée.
-      allow get: if administre() || actif() && (resource == null || resource.data.auteur == request.auth.uid);
-      allow list: if administre();
+      allow get: if aRole(['superadmin', 'admin_technique']) || actif() && (resource == null || resource.data.auteur == request.auth.uid);
+      allow list: if aRole(['superadmin', 'admin_technique']);
       allow create: if actif()
-        && request.resource.data.keys().hasOnly(['auteur', 'action', 'objet', 'date', 'avant', 'detail'])
+        && request.resource.data.keys().hasOnly(['auteur', 'action', 'objet', 'date', 'avant', 'detail', 'motif', 'supprime'])
         && request.resource.data.get('detail', '') is string && request.resource.data.get('detail', '').size() <= 300
+        && (administre()
+          ? request.resource.data.motif is string && request.resource.data.motif.size() > 0 && request.resource.data.motif.size() <= 200
+            && request.resource.data.get('supprime', []) is list && request.resource.data.get('supprime', []).size() <= 500
+          : !request.resource.data.keys().hasAny(['motif', 'supprime']))
         && request.resource.data.auteur == request.auth.uid
         && request.resource.data.date == request.time;
     }
-
     // --- Assistance : le super admin agit au nom d'une autre personne
 
     function chemin(collection, id) {
@@ -152,12 +212,14 @@ service cloud.firestore {
       function porteeExacte(objet, portee) {
         return portee == (objet.matches('^(membres|versements)/.*') ? 'membres'
           : objet.matches('^(depenses|ecritures|mouvements|comptages|budgets|exercices)/.*') ? 'finances'
-          : objet.matches('^(agents|paies|conges|remunerations)/.*') ? 'agents' : 'admin');
+          : objet.matches('^(agents|paies|conges|remunerations)/.*') ? 'agents'
+          : objet.matches('^(projets|activites|demandes_financement|rapports)/.*') ? 'projets' : 'admin');
       }
-      allow read: if administre()
-        || actif() && resource.data.portee == 'membres'
+      allow read: if aRole(['superadmin', 'admin_technique'])
+        || voitMembres() && resource.data.portee == 'membres'
         || voitFinances() && resource.data.portee == 'finances'
-        || voitAgents() && resource.data.portee == 'agents';
+        || voitAgents() && resource.data.portee == 'agents'
+        || voitProjets() && resource.data.portee == 'projets';
       allow create: if administre()
         && request.resource.data.keys().hasOnly(['par', 'pour', 'pourNom', 'motif', 'action', 'objet', 'portee', 'propre', 'le'])
         && request.resource.data.par == request.auth.uid
@@ -169,6 +231,8 @@ service cloud.firestore {
         && request.resource.data.propre is bool
         && porteeExacte(request.resource.data.objet, request.resource.data.portee)
         && getAfter(chemin('journal', id)).data.auteur == request.auth.uid
+        && getAfter(chemin('journal', id)).data.date == request.time
+        && getAfter(chemin('journal', id)).data.motif == request.resource.data.motif
         && getAfter(chemin('journal', id)).data.action == request.resource.data.action
         && getAfter(chemin('journal', id)).data.objet == request.resource.data.objet;
     }
@@ -282,7 +346,7 @@ service cloud.firestore {
     }
 
     match /membres/{id} {
-      allow read: if actif();
+      allow read: if voitMembres();
       allow create: if editeFiches()
         && ficheValide(request.resource.data)
         && enSonNom(request.resource.data)
@@ -293,7 +357,7 @@ service cloud.firestore {
         // Le secrétaire n'en note qu'une, à la création : l'adhésion déjà payée d'un ancien membre.
         && (request.resource.data.reprises.size() == 0 && request.resource.data.ancien == false
           || avantMiseEnService(request.resource.data)
-            && (adhesionDejaPayee(request.resource.data) || aRole(['superadmin', 'ca_ecriture'])));
+            && (adhesionDejaPayee(request.resource.data) || administre()));
       // Le type décide de la protection d'un mineur ; une fiche incomplète arrêterait les calculs de tous.
       allow update: if !champsModifies().hasAny(['numero', 'creePar', 'annee', 'type'])
         && ficheValide(request.resource.data)
@@ -305,16 +369,17 @@ service cloud.firestore {
             && exemptionPermise()
             && statutCoherent()
             && categoriesCoherentes(resource.data.categories, request.resource.data.categories)
-            // Après la création, l'adhésion et le premier mois dû sont réservés au super admin et au conseil en modification.
-            && (!champsModifies().hasAny(['reprises', 'ancien', 'adhesionCents', 'dateAdhesion', 'premierMoisDu']) || aRole(['superadmin', 'ca_ecriture']))
-          || aRole(['directeur']) && champsModifies().hasOnly(['exemptions']) && exemptionCoherente());
+            // Après la création, l'adhésion et le premier mois dû sont réservés au Directeur exécutif et au super administrateur.
+            && (!champsModifies().hasAny(['reprises', 'ancien', 'adhesionCents', 'dateAdhesion', 'premierMoisDu']) || administre())
+          || aRole(['directeur']) && (champsModifies().hasOnly(['exemptions']) && exemptionCoherente()
+            || champsModifies().hasOnly(['reprises', 'ancien', 'adhesionCents', 'dateAdhesion', 'premierMoisDu'])));
     }
 
     function imageLegere(image) {
       return image is string && image.matches('^data:image/(webp|png|jpeg);base64,.*') && image.size() < 80000;
     }
     match /photos/{membreId} {
-      allow read: if actif();
+      allow read: if voitMembres();
       allow create, update: if editeFiches()
         && request.resource.data.keys().hasOnly(['image'])
         && imageLegere(request.resource.data.image);
@@ -325,12 +390,12 @@ service cloud.firestore {
     // La date du versement fait foi : un remplaçant peut envoyer après son dernier jour ce qu'il a encaissé avant.
     function encaisse(v) {
       return administre()
-        ? agitAvecNom(v, ['ca_ecriture', 'ca_lecture', 'secretaire', 'comptable', 'directeur', 'secretaire_general'], v.encaisseParNom)
+        ? agitAvecNom(v, ['secretaire', 'comptable'], v.encaisseParNom)
           && peutEncaisser(compte(v.pour), v.date)
         : actif() && enSonNom(v) && peutEncaisser(moi(), v.date);
     }
     function peutEncaisser(c, date) {
-      return c.role in ['ca_ecriture', 'comptable'] || c.remplacantJusquau != null && date <= c.remplacantJusquau;
+      return c.role == 'comptable' || c.role == 'secretaire' && c.remplacantJusquau != null && date <= c.remplacantJusquau;
     }
     function dateValide(d) {
       return d is string && d.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
@@ -380,7 +445,7 @@ service cloud.firestore {
           // La recette va dans la caisse, l'année et le reçu du versement.
           && e.recuId == v.recuId && e.compte == v.caisse + '_' + v.devise.lower() && e.annee == int(v.date.split('-')[0]);
       }
-      allow read: if actif();
+      allow read: if voitMembres();
       allow create: if encaisse(request.resource.data)
         && request.resource.data.keys().hasOnly(['recuId', 'numero', 'membreId', 'type', 'montant', 'devise', 'taux', 'cents', 'toleranceCents',
           'date', 'caisse', 'recu', 'numeroCarnet', 'encaissePar', 'encaisseParNom', 'codePublic', 'creeLe', 'pour', 'assistance'])
@@ -404,8 +469,9 @@ service cloud.firestore {
 
     // Recettes liées aux versements.
     match /ecritures/{id} {
-      allow read: if aRole(['superadmin', 'ca_ecriture', 'ca_lecture', 'comptable', 'directeur', 'secretaire_general'])
-        || actif() && resource.data.saisiPar == request.auth.uid;
+      allow read: if voitFinances()
+        || actif() && resource.data.saisiPar == request.auth.uid
+        || aRole(['charge_projets']) && resource.data.get('projetId', '') != '';
       allow create: if actif()
         && request.resource.data.keys().hasOnly(['type', 'rubrique', 'versementId', 'recuId', 'date', 'annee', 'montant', 'devise', 'taux', 'cents',
           'compte', 'libelle', 'saisiPar'])
@@ -434,6 +500,7 @@ service cloud.firestore {
           + (existsAfter(chemin('versements', id + '_cotisation')) ? getAfter(chemin('versements', id + '_cotisation')).data.montant : 0);
       }
       allow get: if true;
+      allow list: if administre();
       allow create: if actif()
         && code.matches('^[0-9a-f]{32}$')
         && request.resource.data.keys().hasOnly(['numero', 'date', 'montant', 'devise', 'annule'])
@@ -459,20 +526,20 @@ service cloud.firestore {
         && request.resource.data.motif is string && request.resource.data.motif.size() > 0
         && get(chemin('versements', recuId)).data.recuId == recuId
         && (administre()
-          ? agitAvecNom(request.resource.data, ['ca_ecriture', 'ca_lecture', 'secretaire', 'comptable', 'directeur', 'secretaire_general'], request.resource.data.demandeeParNom)
+          ? agitAvecNom(request.resource.data, ['secretaire', 'comptable'], request.resource.data.demandeeParNom)
             && peutDemander(request.resource.data.pour, get(chemin('versements', recuId)).data)
           : enSonNom(request.resource.data) && peutDemander(request.auth.uid, get(chemin('versements', recuId)).data));
     }
     // Un remplaçant ne demande que pour ses propres encaissements, ou ceux faits en son nom.
     function peutDemander(uid, v) {
-      return compte(uid).role in ['ca_ecriture', 'comptable']
+      return compte(uid).role == 'comptable'
         || compte(uid).remplacantJusquau != null && v.get('pour', v.encaissePar) == uid;
     }
     function dejaRefusee(recuId, rang) {
       return exists(chemin('refus_annulations', recuId)) && get(chemin('refus_annulations', recuId)).data.rang == rang;
     }
     match /annulations/{recuId} {
-      allow read: if actif();
+      allow read: if voitMembres();
       allow create: if demandeAnnulation(recuId) && request.resource.data.rang == 1;
       allow update: if demandeAnnulation(recuId)
         && request.resource.data.rang == resource.data.rang + 1
@@ -485,7 +552,7 @@ service cloud.firestore {
       return demande.rang == d.rang && autreQueSonAuteur(d, demande.demandeePar, demande);
     }
     match /refus_annulations/{recuId} {
-      allow read: if actif();
+      allow read: if voitMembres();
       allow create, update: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'rang', 'pour', 'assistance'])
         && dirige(request.resource.data)
         && demandeEnCours(recuId, request.resource.data)
@@ -494,7 +561,7 @@ service cloud.firestore {
     }
 
     match /approbations/{recuId} {
-      allow read: if actif();
+      allow read: if voitMembres();
       allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'rang', 'pour', 'assistance'])
         && dirige(request.resource.data)
         && demandeEnCours(recuId, request.resource.data)
@@ -507,7 +574,7 @@ service cloud.firestore {
       return getAfter(chemin('versements', recuId)).data.encaissePar;
     }
     match /carnets/{recuId} {
-      allow read: if actif();
+      allow read: if voitMembres();
       allow create: if actif()
         && request.resource.data.keys().hasOnly(['numeroCarnet', 'par', 'photo', 'le'])
         && request.resource.data.numeroCarnet is string && request.resource.data.numeroCarnet.size() > 0
@@ -515,24 +582,24 @@ service cloud.firestore {
         && encaissePar(recuId) == request.auth.uid
         && request.resource.data.photo == existsAfter(chemin('justificatifs', recuId));
       allow update: if actif()
-        && (resource.data.par == request.auth.uid || administre())
+        && (resource.data.par == request.auth.uid || administre() && trace())
         && champsModifies().hasOnly(['photo'])
         && request.resource.data.photo == true
         && existsAfter(chemin('justificatifs', recuId));
     }
     match /justificatifs/{recuId} {
-      allow read: if aRole(['superadmin', 'ca_ecriture', 'ca_lecture', 'comptable', 'directeur', 'secretaire_general'])
+      allow read: if voitFinances()
         || actif() && encaissePar(recuId) == request.auth.uid;
       // La photo peut être reprise tant que le reçu n'est pas vérifié.
       allow create, update: if actif()
         && request.resource.data.keys().hasOnly(['image'])
         && imageLegere(request.resource.data.image)
-        && (encaissePar(recuId) == request.auth.uid || administre())
+        && (encaissePar(recuId) == request.auth.uid || administre() && trace())
         && !exists(chemin('verifications', recuId))
         && !exists(chemin('ecarts', recuId));
     }
     match /verifications/{recuId} {
-      allow read: if actif();
+      allow read: if voitMembres();
       allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'pour', 'assistance'])
         && dirige(request.resource.data)
         && get(chemin('carnets', recuId)).data.photo == true
@@ -541,7 +608,7 @@ service cloud.firestore {
     }
     // Écart entre la souche et le montant saisi. La correction passe par une annulation.
     match /ecarts/{recuId} {
-      allow read: if actif();
+      allow read: if voitMembres();
       allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'montantLu', 'pour', 'assistance'])
         && (request.resource.data.montantLu == null || request.resource.data.montantLu is int && request.resource.data.montantLu >= 0)
         && dirige(request.resource.data)
@@ -553,8 +620,7 @@ service cloud.firestore {
     // --- Cartes de membre
 
     function prepareCartes() {
-      return aRole(['superadmin', 'ca_ecriture', 'secretaire', 'comptable', 'directeur', 'secretaire_general'])
-        || actif() && moi().remplacantJusquau != null;
+      return aRole(['superadmin', 'secretaire', 'comptable', 'directeur', 'secretaire_general']);
     }
     // Sans date de naissance, la personne est protégée comme un mineur.
     function protege(m) {
@@ -570,7 +636,9 @@ service cloud.firestore {
     // Copie publique : lisible par son code aléatoire, jamais en liste.
     match /cartes/{code} {
       allow get: if true;
-      allow create, update: if prepareCartes()
+      allow list: if administre();
+      // L'administration technique refait les copies quand elle change ce que la page publique montre.
+      allow create, update: if (prepareCartes() || aRole(['admin_technique']))
         && code.matches('^[0-9a-f]{32}$')
         && request.resource.data.keys().hasOnly(['numero', 'nom', 'photo', 'dateAdhesion', 'categorie', 'historique', 'resteCents', 'resteAu', 'active', 'mention'])
         && request.resource.data.active is bool
@@ -582,29 +650,29 @@ service cloud.firestore {
     }
 
     match /cartes_membres/{code} {
-      allow read: if actif();
-      allow create: if prepareCartes()
+      allow read: if voitMembres();
+      allow create: if prepareCartes() && tracee()
         && request.resource.data.keys().hasOnly(['membreId', 'active', 'delivreeLe', 'creePar', 'le'])
         && request.resource.data.active == true
         && request.resource.data.creePar == request.auth.uid
         && request.resource.data.le == request.time
         && existsAfter(chemin('cartes', code));
       // Une carte se désactive, avec sa copie publique, et ne se réactive pas.
-      allow update: if aRole(['superadmin', 'ca_ecriture', 'secretaire', 'directeur', 'secretaire_general'])
+      allow update: if ecrit(['superadmin', 'secretaire', 'directeur', 'secretaire_general'])
         && champsModifies().hasOnly(['active'])
         && request.resource.data.active == false
         && getAfter(chemin('cartes', code)).data.active == false;
     }
 
     match /validations_cartes/{code} {
-      allow read: if actif();
+      allow read: if voitMembres();
       allow create: if valideUneCarte(request.resource.data)
         && get(chemin('cartes_membres', code)).data.active == true;
     }
 
     // Impressions d'une carte validée : la dernière, et la liste de toutes. Chaque impression va aussi au journal.
     match /impressions_cartes/{code} {
-      allow read: if actif();
+      allow read: if voitMembres();
       function ajouteUnTirage() {
         let avant = resource == null ? [] : resource.data.tirages;
         let apres = request.resource.data.tirages;
@@ -619,7 +687,7 @@ service cloud.firestore {
         && request.resource.data.par == request.auth.uid
         && request.resource.data.le == request.time
         && request.resource.data.signee is bool
-        && aRole(['superadmin', 'directeur', 'secretaire_general'])
+        && ecrit(['superadmin', 'directeur', 'secretaire_general'])
         && exists(chemin('validations_cartes', code))
         && (request.resource.data.signee == false || imprimeSignee(get(chemin('validations_cartes', code)).data))
         && get(chemin('cartes_membres', code)).data.active == true;
@@ -633,23 +701,24 @@ service cloud.firestore {
       allow create, update: if request.resource.data.par == request.auth.uid
         && imageLegere(request.resource.data.image)
         && (id == 'sceau'
-          ? aRole(['superadmin', 'directeur']) && request.resource.data.keys().hasOnly(['image', 'signataire', 'fonction', 'par', 'parNom', 'le'])
+          ? ecrit(['superadmin', 'directeur']) && request.resource.data.keys().hasOnly(['image', 'signataire', 'fonction', 'par', 'parNom', 'le'])
           : id == request.auth.uid
             && request.resource.data.keys().hasOnly(['image', 'signataire', 'fonction', 'par', 'parNom', 'le'])
             && request.resource.data.signataire == moi().nom
             && actif() && titreDuRole(request.resource.data.fonction, moi().role));
-      allow delete: if aRole(['superadmin'])
+      allow delete: if administre() && trace()
         || aRole(['directeur']) && id in [request.auth.uid, 'signature', 'sceau']
         || aRole(['secretaire_general']) && id == request.auth.uid;
     }
 
     // --- Finances : comptes de trésorerie, rubriques, exercices et budget
 
+    // L'administrateur technique n'a aucun écran des finances ; il lit pour faire la sauvegarde.
     function voitFinances() {
-      return aRole(['superadmin', 'ca_ecriture', 'ca_lecture', 'comptable', 'directeur', 'secretaire_general']);
+      return aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'directeur', 'comptable', 'ca_lecture']);
     }
     function saisitFinances() {
-      return aRole(['superadmin', 'ca_ecriture', 'comptable']);
+      return ecrit(['superadmin', 'comptable']);
     }
     function compteValide(id) {
       return id is string && id.matches('^(caisse|banque|mobile)_(usd|cdf)$');
@@ -668,7 +737,7 @@ service cloud.firestore {
         return c.ouvertLe == null && c.ouverture == 0 || datePassee(c.ouvertLe) && !anneeClose(anneeDe(c.ouvertLe));
       }
       allow read: if voitFinances();
-      allow create, update: if administre()
+      allow create, update: if saisitFinances()
         && compteValide(id)
         && request.resource.data.keys().hasOnly(['actif', 'ouverture', 'ouvertLe', 'taux'])
         && request.resource.data.actif is bool
@@ -680,7 +749,7 @@ service cloud.firestore {
 
     match /rubriques/{id} {
       allow read: if voitFinances();
-      allow create, update: if administre()
+      allow create, update: if saisitFinances()
         && id.matches('^[a-z0-9_]{1,40}$')
         && request.resource.data.keys().hasOnly(['nom', 'sens', 'active'])
         && request.resource.data.nom is string && request.resource.data.nom.size() > 0 && request.resource.data.nom.size() < 100
@@ -696,7 +765,7 @@ service cloud.firestore {
           && s.caisse_usd is int && s.caisse_cdf is int && s.banque_usd is int && s.banque_cdf is int && s.mobile_usd is int && s.mobile_cdf is int;
       }
       allow read: if voitFinances();
-      allow create: if administre()
+      allow create: if saisitFinances()
         && request.resource.data.keys().hasOnly(['annee', 'soldes', 'taux', 'par', 'parNom', 'le'])
         && request.resource.data.annee is int && annee == string(request.resource.data.annee)
         && request.resource.data.annee < (request.time + duration.value(2, 'h')).year()
@@ -706,10 +775,10 @@ service cloud.firestore {
         && request.resource.data.le == request.time;
     }
 
-    // États annuels : le comptable les vérifie après la clôture, puis note qu'ils sont signés.
+    // États annuels : le Trésorier général les vérifie après la clôture ; le comptable note ensuite qu'ils sont signés.
     match /etats_annuels/{id} {
       allow read: if voitFinances();
-      allow create: if agitAvecNom(request.resource.data, ['comptable'], request.resource.data.parNom)
+      allow create: if agitAvecNom(request.resource.data, [request.resource.data.etape == 'verifies' ? 'tresorier' : 'comptable'], request.resource.data.parNom)
         && request.resource.data.keys().hasOnly(['annee', 'etape', 'par', 'parNom', 'le', 'pour', 'assistance'])
         && request.resource.data.par == request.auth.uid
         && request.resource.data.le == request.time
@@ -719,12 +788,15 @@ service cloud.firestore {
         && anneeClose(request.resource.data.annee)
         && (request.resource.data.etape == 'verifies' || exists(chemin('etats_annuels', string(request.resource.data.annee) + '_verifies')));
     }
-
-    // Argent compté à la main. L'application le compare au solde avant la clôture.
+    // Rapprochement d'un compte : argent compté en caisse, ou solde relevé à la banque ou chez l'opérateur. Un écart s'explique.
     match /comptages/{id} {
       allow read: if voitFinances();
       allow create: if saisitFinances()
-        && request.resource.data.keys().hasOnly(['compte', 'date', 'montant', 'par', 'parNom', 'le'])
+        && request.resource.data.keys().hasOnly(['compte', 'date', 'montant', 'explication', 'nonPointees', 'par', 'parNom', 'le'])
+        && texteCourt(request.resource.data.get('explication', ''), 0)
+        // Écritures absentes du relevé de la banque ou de l'opérateur.
+        && request.resource.data.get('nonPointees', []) is list && request.resource.data.get('nonPointees', []).size() <= 500
+        && existsAfter(chemin('copies_comptages', id))
         && compteValide(request.resource.data.compte)
         && datePassee(request.resource.data.date)
         && request.resource.data.montant is int && request.resource.data.montant >= 0
@@ -732,25 +804,155 @@ service cloud.firestore {
         && request.resource.data.le == request.time;
     }
 
-    // Prévisions facultatives, en cents de dollar. L'application contrôle chaque montant.
+    // Comptage signé, ou relevé.
+    match /copies_comptages/{id} {
+      allow read: if voitFinances();
+      allow create: if saisitFinances() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image)
+        && existsAfter(chemin('comptages', id)) && !exists(chemin('comptages', id));
+    }
+
+    // --- Autorités : seuil du Directeur exécutif, délégation du Président
+
+    function seuils() {
+      return exists(chemin('parametres', 'seuils')) ? get(chemin('parametres', 'seuils')).data : {'usd': 30000, 'cdf': 700000};
+    }
+    function auDessus(montant, devise) {
+      return montant > (devise == 'USD' ? seuils().usd : seuils().cdf);
+    }
+    // La personne qui décide, ou au nom de qui le super administrateur agit.
+    function acteur(d) {
+      return d.get('pour', d.par);
+    }
+    function jourDe(t) {
+      return texteDuMois(t) + (t.day() < 10 ? '-0' : '-') + string(t.day());
+    }
+    function delegationEnCours(d, prerogative, cents) {
+      let g = get(chemin('delegations', d.delegation)).data;
+      let jour = jourDe(request.time + duration.value(2, 'h'));
+      return g.pour == acteur(d) && prerogative in g.prerogatives && g.retireeLe == null
+        && g.de <= jour && jour <= g.a
+        && (g.plafondCents == null || cents <= g.plafondCents);
+    }
+    // « qualite » dit à quel titre la personne agit.
+    function signeEn(d, qualites) {
+      return d.par == request.auth.uid && d.le == request.time
+        && d.qualite in qualites
+        && agitAvecNom(d, [{'directeur': 'directeur', 'absence': 'secretaire_general', 'president': 'president', 'delegation': 'secretaire_general'}[d.qualite]], d.parNom)
+        && (d.qualite == 'delegation') == ('delegation' in d);
+    }
+    function parDirection(d) {
+      return signeEn(d, ['directeur', 'absence']);
+    }
+    function parPresidence(d, prerogative, cents) {
+      return signeEn(d, ['president', 'delegation'])
+        && (d.qualite == 'president' || delegationEnCours(d, prerogative, cents));
+    }
+    function motifAuRefus(d, oui) {
+      return texteCourt(d.motif, oui ? 0 : 1);
+    }
+    // Avis du Directeur exécutif, qui transmet au Président.
+    function avisValable(d, saisie, auteur) {
+      return d.keys().hasOnly(['favorable', 'motif', 'qualite', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && d.favorable is bool && motifAuRefus(d, d.favorable)
+        && parDirection(d)
+        && autreQueSonAuteur(d, auteur, saisie);
+    }
+    // Dans le seuil, le Directeur exécutif décide. Au-dessus, ou s'il a donné un avis, le Président décide après cet avis.
+    function decisionValable(d, saisie, auteur, haut, avis, cents) {
+      return d.keys().hasOnly(['approuve', 'motif', 'qualite', 'delegation', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && d.approuve is bool && motifAuRefus(d, d.approuve)
+        && autreQueSonAuteur(d, auteur, saisie)
+        && (haut || exists(avis)
+          ? parPresidence(d, 'depenses', cents) && acteur(get(avis).data) != acteur(d)
+          : parDirection(d));
+    }
+
+    // Le Président délègue au secrétaire général, entre deux dates. Il retire la délégation quand il veut.
+    match /delegations/{id} {
+      allow read: if actif();
+      allow create: if request.resource.data.keys().hasOnly(['pour', 'pourNom', 'prerogatives', 'plafondCents', 'de', 'a', 'motif', 'par', 'parNom', 'president', 'assistance', 'le', 'retireeLe'])
+        // « pour » est ici la personne qui reçoit la délégation ; « president », celle qui la donne.
+        && agitEnPresident(request.resource.data)
+        && compte(request.resource.data.pour).role == 'secretaire_general' && compte(request.resource.data.pour).actif == true
+        && request.resource.data.pourNom == compte(request.resource.data.pour).nom
+        && request.resource.data.prerogatives is list && request.resource.data.prerogatives.size() > 0
+        && request.resource.data.prerogatives.removeAll(['depenses', 'budgets', 'decisions']).size() == 0
+        && (request.resource.data.plafondCents == null || request.resource.data.plafondCents is int && request.resource.data.plafondCents > 0)
+        && dateValide(request.resource.data.de) && dateValide(request.resource.data.a) && request.resource.data.de <= request.resource.data.a
+        && texteCourt(request.resource.data.motif, 1)
+        && request.resource.data.retireeLe == null;
+      allow update: if champsModifies().hasOnly(['retireeLe']) && resource.data.retireeLe == null
+        && request.resource.data.retireeLe == request.time
+        && ecrit(['superadmin', 'president']);
+      function agitEnPresident(d) {
+        return d.par == request.auth.uid && d.le == request.time
+          && (administre()
+            ? trace() && assistance(d).par == request.auth.uid && assistance(d).le == request.time && assistance(d).pour == d.president
+              && compte(d.president).role == 'president' && compte(d.president).actif == true && compte(d.president).nom == d.parNom
+            : aRole(['president']) && d.president == request.auth.uid && !('assistance' in d));
+      }
+    }
+    // --- Budget annuel, en cents de dollar. Une nouvelle version porte le rang suivant et reprend le circuit au début.
+
     match /budgets/{annee} {
       allow read: if voitFinances();
       allow create, update: if saisitFinances()
-        && request.resource.data.keys().hasOnly(['annee', 'lignes', 'par', 'le'])
+        && request.resource.data.keys().hasOnly(['annee', 'lignes', 'rang', 'par', 'parNom', 'le'])
         && request.resource.data.annee is int && annee == string(request.resource.data.annee)
         && request.resource.data.annee >= 2020 && request.resource.data.annee <= request.time.year() + 2
         && request.resource.data.lignes is map && request.resource.data.lignes.size() <= 100
+        && request.resource.data.rang == (resource == null ? 1 : resource.data.get('rang', 0) + 1)
         && request.resource.data.par == request.auth.uid
         && request.resource.data.le == request.time
         && !anneeClose(request.resource.data.annee);
     }
+    function budgetVise(id) {
+      return get(chemin('budgets', id.split('_')[0])).data;
+    }
+    function versionEnCours(id) {
+      return id == string(budgetVise(id).annee) + '_' + string(budgetVise(id).rang);
+    }
+    match /transmissions_budgets/{id} {
+      allow read: if voitFinances();
+      allow create: if request.resource.data.keys().hasOnly(['qualite', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && parDirection(request.resource.data) && versionEnCours(id);
+    }
+    match /avis_budgets/{id} {
+      allow read: if voitFinances();
+      allow create: if request.resource.data.keys().hasOnly(['avis', 'observations', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && agitAvecNom(request.resource.data, ['tresorier'], request.resource.data.parNom)
+        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
+        && request.resource.data.avis in ['favorable', 'reserves', 'defavorable']
+        && texteCourt(request.resource.data.observations, request.resource.data.avis == 'favorable' ? 0 : 1)
+        && versionEnCours(id) && exists(chemin('transmissions_budgets', id));
+    }
+    // La décision garde la copie des lignes approuvées : une version suivante ne les change pas.
+    match /decisions_budgets/{id} {
+      allow read: if voitFinances();
+      allow create: if request.resource.data.keys().hasOnly(['approuve', 'motif', 'annee', 'lignes', 'qualite', 'delegation', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && request.resource.data.approuve is bool && motifAuRefus(request.resource.data, request.resource.data.approuve)
+        && parPresidence(request.resource.data, 'budgets', 0)
+        && versionEnCours(id) && exists(chemin('avis_budgets', id))
+        && acteur(get(chemin('transmissions_budgets', id)).data) != acteur(request.resource.data)
+        && request.resource.data.annee == budgetVise(id).annee && request.resource.data.lignes == budgetVise(id).lignes;
+    }
 
+    // --- Contrôle du Trésorier général : il marque « vérifié » ou note une observation, sans bloquer le paiement. Une marque en remplace une autre, aucune ne s'efface.
+
+    match /controles/{id} {
+      allow read: if voitFinances() || aRole(['charge_projets', 'chargee_genre']) && resource.data.cible == 'rapports';
+      allow create: if request.resource.data.keys().hasOnly(['cible', 'objet', 'verifie', 'observation', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && agitAvecNom(request.resource.data, ['tresorier'], request.resource.data.parNom)
+        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
+        && request.resource.data.cible in ['depenses', 'ecritures', 'mouvements', 'comptages', 'paies', 'budgets', 'exercices', 'demandes_financement', 'rapports']
+        && exists(chemin(request.resource.data.cible, request.resource.data.objet))
+        && request.resource.data.verifie is bool
+        && request.resource.data.observation is string && request.resource.data.observation.size() <= 1000
+        && (request.resource.data.verifie || request.resource.data.observation.size() > 0);
+    }
     // --- Dépenses
 
-    function approuveDepenses(d) {
-      return d.par == request.auth.uid && d.le == request.time
-        && agitAvecNom(d, ['comptable', 'directeur', 'secretaire_general'], d.parNom);
-    }
+
     function equivalentCoherent(v) {
       return v.montant is int && v.montant > 0 && v.cents is int && v.cents >= 0 && v.taux is number && v.taux > 0
         && (v.devise == 'USD' && v.cents == v.montant || v.devise == 'CDF' && math.abs(v.cents - v.montant * 100.0 / v.taux) <= 1);
@@ -762,13 +964,15 @@ service cloud.firestore {
       return get(chemin('rubriques', id)).data.sens == sens;
     }
 
-    // Une dépense s'ajoute avec son numéro. Le paiement, la décision et l'annulation sont des documents à part.
+    // Une demande de dépense s'ajoute avec son numéro et son justificatif. L'avis, la décision, le paiement et l'annulation sont des documents à part.
     match /depenses/{id} {
-      allow read: if voitFinances();
+      allow read: if voitFinances()
+        || aRole(['charge_projets']) && resource.data.get('projetId', '') != ''
+        || aRole(['chargee_genre']) && resource.data.get('aide', false) == true;
       allow create: if saisitFinances()
         && request.resource.data.keys().hasOnly(['numero', 'rubrique', 'libelle', 'beneficiaire', 'date', 'montant', 'devise', 'taux', 'cents',
-          'bon', 'saisiPar', 'saisiParNom', 'creeLe', 'pour', 'assistance'])
-        && agitAvecNom(request.resource.data, ['ca_ecriture', 'comptable'], request.resource.data.saisiParNom)
+          'projetId', 'aide', 'saisiPar', 'saisiParNom', 'creeLe', 'pour', 'assistance'])
+        && agitAvecNom(request.resource.data, ['comptable'], request.resource.data.saisiParNom)
         && request.resource.data.saisiPar == request.auth.uid
         && request.resource.data.creeLe == request.time
         && texteCourt(request.resource.data.libelle, 1)
@@ -776,23 +980,36 @@ service cloud.firestore {
         && datePassee(request.resource.data.date)
         && equivalentCoherent(request.resource.data)
         && request.resource.data.rubrique != 'remuneration'
-        && (request.resource.data.rubrique != 'avance' || avanceLiee(id, request.resource.data))
+        && (request.resource.data.rubrique == 'avance' ? avanceLiee(id, request.resource.data) : existsAfter(chemin('pieces', id + '_facture')))
         && rubriqueDe(request.resource.data.rubrique, 'depense')
-        && numeroNouveau('depense', request.resource.data.numero, id)
-        // Sur bon signé, la photo du bon et le paiement partent avec la dépense.
-        && request.resource.data.bon is bool
-        && existsAfter(chemin('ecritures', id)) == request.resource.data.bon
-        && (!request.resource.data.bon || existsAfter(chemin('pieces', id + '_bon')));
+        && (request.resource.data.get('projetId', '') == '' || exists(chemin('projets', request.resource.data.projetId)))
+        // Une aide et sa dépense portent le même identifiant.
+        && request.resource.data.get('aide', false) == exists(chemin('aides', id))
+        && (!request.resource.data.get('aide', false) || aideAPayer(get(chemin('aides', id)).data, request.resource.data))
+        && numeroNouveau('depense', request.resource.data.numero, id);
+    }
+    function aideAPayer(a, d) {
+      return a.enDon == false && a.montant == d.montant && a.devise == d.devise && a.remiseLe == null;
     }
 
-    match /decisions_depenses/{id} {
+    function depense(id) {
+      return get(chemin('depenses', id)).data;
+    }
+    // Nul ne décide de l'avance qui lui est destinée.
+    function pasPourLui(d, id) {
+      return depense(id).rubrique != 'avance'
+        || !estLAgent(acteur(d), get(chemin('avances', id)).data.agentId) && !estLAgent(request.auth.uid, get(chemin('avances', id)).data.agentId);
+    }
+    match /avis_depenses/{id} {
       allow read: if voitFinances();
-      allow create: if approuveDepenses(request.resource.data)
-        && request.resource.data.keys().hasOnly(['approuve', 'motif', 'par', 'parNom', 'le', 'pour', 'assistance'])
-        && request.resource.data.approuve is bool
-        && texteCourt(request.resource.data.motif, request.resource.data.approuve ? 0 : 1)
-        && autreQueSonAuteur(request.resource.data, get(chemin('depenses', id)).data.saisiPar, get(chemin('depenses', id)).data)
-        && (get(chemin('depenses', id)).data.rubrique != 'avance' || !estLAgent(approbateur(request.resource.data), get(chemin('avances', id)).data.agentId) && !estLAgent(request.auth.uid, get(chemin('avances', id)).data.agentId));
+      allow create: if avisValable(request.resource.data, depense(id), depense(id).saisiPar)
+        && !exists(chemin('decisions_depenses', id));
+    }
+    match /decisions_depenses/{id} {
+      allow read: if voitFinances() || aRole(['chargee_genre', 'charge_projets']);
+      allow create: if decisionValable(request.resource.data, depense(id), depense(id).saisiPar,
+          auDessus(depense(id).montant, depense(id).devise), chemin('avis_depenses', id), depense(id).cents)
+        && pasPourLui(request.resource.data, id);
     }
 
     // Une pièce se reprend tant que rien n'est décidé. Ensuite, seule une pièce manquante s'ajoute.
@@ -800,7 +1017,7 @@ service cloud.firestore {
       allow read: if voitFinances();
       allow create, update: if saisitFinances()
         && request.resource.data.keys().hasOnly(['depenseId', 'nature', 'image', 'par', 'le'])
-        && request.resource.data.nature in ['facture', 'bon']
+        && request.resource.data.nature == 'facture'
         && id == request.resource.data.depenseId + '_' + request.resource.data.nature
         && imageLegere(request.resource.data.image)
         && request.resource.data.par == request.auth.uid
@@ -808,7 +1025,6 @@ service cloud.firestore {
         && existsAfter(chemin('depenses', request.resource.data.depenseId))
         && (resource == null || resource.data.par == request.auth.uid && !exists(chemin('decisions_depenses', request.resource.data.depenseId)));
     }
-
     function operationValable(e) {
       return e.saisiPar == request.auth.uid
         && e.creeLe == request.time
@@ -816,15 +1032,15 @@ service cloud.firestore {
         && compteValide(e.compte) && e.compte.split('_')[1] == e.devise.lower()
         && equivalentCoherent(e);
     }
-    // Paiement d'une dépense approuvée, ou envoyé avec elle sur bon signé. Même identifiant : il n'y en a qu'un.
+    // Paiement d'une dépense approuvée. Même identifiant : il n'y en a qu'un.
     function paieLaDepense(id, e) {
-      let d = getAfter(chemin('depenses', id)).data;
-      return e.keys().hasOnly(['type', 'rubrique', 'depenseId', 'date', 'annee', 'montant', 'devise', 'taux', 'cents', 'compte', 'libelle', 'saisiPar', 'creeLe'])
+      let d = depense(id);
+      return e.keys().hasOnly(['type', 'rubrique', 'depenseId', 'projetId', 'date', 'annee', 'montant', 'devise', 'taux', 'cents', 'compte', 'libelle', 'saisiPar', 'creeLe'])
         && e.type == 'depense' && e.depenseId == id
         && e.rubrique == d.rubrique && e.libelle == d.libelle && e.montant == d.montant && e.devise == d.devise
-        && (d.bon && !exists(chemin('depenses', id)) || !d.bon && get(chemin('decisions_depenses', id)).data.approuve == true);
+        && e.get('projetId', '') == d.get('projetId', '')
+        && !d.get('bon', false) && get(chemin('decisions_depenses', id)).data.approuve == true;
     }
-
     // --- Autres recettes, mouvements entre comptes et annulations
 
     function autreRecette(e) {
@@ -876,7 +1092,7 @@ service cloud.firestore {
       allow read: if voitFinances();
       allow create, update: if saisitFinances()
         && request.resource.data.keys().hasOnly(['cible', 'motif', 'demandeePar', 'demandeeParNom', 'le', 'rang', 'pour', 'assistance'])
-        && agitAvecNom(request.resource.data, ['ca_ecriture', 'comptable'], request.resource.data.demandeeParNom)
+        && agitAvecNom(request.resource.data, ['comptable'], request.resource.data.demandeeParNom)
         && texteCourt(request.resource.data.motif, 1)
         && request.resource.data.demandeePar == request.auth.uid
         && request.resource.data.le == request.time
@@ -889,7 +1105,7 @@ service cloud.firestore {
             && get(chemin('decisions_finances', id)).data.approuve == false);
     }
     match /decisions_finances/{id} {
-      allow read: if voitFinances();
+      allow read: if voitFinances() || aRole(['charge_projets']);
       allow create, update: if request.resource.data.keys().hasOnly(['approuve', 'rang', 'par', 'le', 'absenceDirecteur', 'pour', 'assistance'])
         && dirige(request.resource.data)
         && request.resource.data.approuve is bool
@@ -898,15 +1114,20 @@ service cloud.firestore {
         && (resource == null || resource.data.approuve == false && resource.data.rang < request.resource.data.rang);
     }
 
-    // --- Agents. Le conseil d'administration n'y a pas accès : il voit le total des rémunérations dans les écritures.
+    // --- Agents. Le secrétaire administratif tient les fiches, sans les rémunérations. Le conseil ne voit que le total, dans les écritures.
 
     function voitAgents() {
-      return aRole(['superadmin', 'comptable', 'directeur', 'secretaire_general']);
+      return aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'directeur', 'comptable', 'secretaire']);
+    }
+    function voitPaie() {
+      return aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'directeur', 'comptable']);
     }
     function gereAgents() {
-      return aRole(['superadmin', 'comptable']);
+      return ecrit(['superadmin', 'secretaire']);
     }
-
+    function gerePaie() {
+      return ecrit(['superadmin', 'comptable']);
+    }
     match /agents/{id} {
       function ficheAgentValide(a) {
         return a.keys().hasOnly(['matricule', 'nom', 'postnom', 'prenom', 'sexe', 'lieuNaissance', 'dateNaissance', 'adresse', 'telephone', 'email',
@@ -926,8 +1147,8 @@ service cloud.firestore {
         && !champsModifies().hasAny(['matricule', 'creePar']);
     }
     match /remunerations/{agentId} {
-      allow read: if voitAgents();
-      allow create, update: if gereAgents()
+      allow read: if voitPaie();
+      allow create, update: if gerePaie()
         && request.resource.data.keys().hasOnly(['conditions'])
         && request.resource.data.conditions is list && request.resource.data.conditions.size() > 0
         && existsAfter(chemin('agents', agentId));
@@ -953,11 +1174,11 @@ service cloud.firestore {
     }
     // Quel agent se sert de quel compte : nul n'approuve seul son propre paiement.
     match /agents_comptes/{uid} {
-      allow read: if voitAgents();
-      allow create, update: if administre()
+      allow read: if voitPaie();
+      allow create, update: if regle()
         && request.resource.data.keys().hasOnly(['agentId'])
         && exists(chemin('agents', request.resource.data.agentId));
-      allow delete: if administre();
+      allow delete: if regle();
     }
 
     // --- Avances et listes de paie
@@ -965,9 +1186,7 @@ service cloud.firestore {
     function estLAgent(uid, agentId) {
       return exists(chemin('agents_comptes', uid)) && get(chemin('agents_comptes', uid)).data.agentId == agentId;
     }
-    function approbateur(d) {
-      return d.get('pour', d.par);
-    }
+
     function avanceLiee(id, d) {
       let a = getAfter(chemin('avances', id)).data;
       return !exists(chemin('avances', id)) && a.montant == d.montant && a.devise == d.devise && a.date == d.date
@@ -975,8 +1194,8 @@ service cloud.firestore {
         && d.libelle == 'Avance au personnel' && d.beneficiaire == '';
     }
     match /avances/{id} {
-      allow read: if voitAgents();
-      allow create: if gereAgents()
+      allow read: if voitPaie();
+      allow create: if gerePaie()
         && request.resource.data.keys().hasOnly(['agentId', 'montant', 'devise', 'date', 'motif', 'mensualite', 'creePar', 'creeLe'])
         && exists(chemin('agents', request.resource.data.agentId))
         && texteCourt(request.resource.data.motif, 0)
@@ -989,8 +1208,8 @@ service cloud.firestore {
 
     // Les règles ne savent pas additionner les lignes : l'application recontrôle les totaux chez la personne qui approuve.
     match /paies/{id} {
-      allow read: if voitAgents();
-      allow create: if gereAgents()
+      allow read: if voitPaie();
+      allow create: if gerePaie()
         && request.resource.data.keys().hasOnly(['mois', 'rang', 'lignes', 'totaux', 'prepareePar', 'prepareeParNom', 'creeLe', 'pour', 'assistance'])
         && agitAvecNom(request.resource.data, ['comptable'], request.resource.data.prepareeParNom)
         && moisValide(request.resource.data.mois)
@@ -1004,55 +1223,56 @@ service cloud.firestore {
         && request.resource.data.prepareePar == request.auth.uid
         && request.resource.data.creeLe == request.time;
     }
+    // Même circuit que les dépenses. Les parts en dollars et en francs comptent ensemble.
+    function paie(id) {
+      return get(chemin('paies', id)).data;
+    }
+    function paieAuDessus(p) {
+      return p.totaux.USD * 1.0 / seuils().usd + p.totaux.CDF * 1.0 / seuils().cdf > 1;
+    }
+    // Nul n'approuve une liste où il figure, le super administrateur non plus.
+    function surLaListe(uid, p) {
+      return exists(chemin('agents_comptes', uid)) && get(chemin('agents_comptes', uid)).data.agentId in p.lignes;
+    }
+    match /avis_paies/{id} {
+      allow read: if voitPaie();
+      allow create: if avisValable(request.resource.data, paie(id), paie(id).prepareePar)
+        && !exists(chemin('approbations_paies', id)) && !exists(chemin('refus_paies', id));
+    }
     match /approbations_paies/{id} {
-      allow read: if voitAgents();
-      allow create: if approuveDepenses(request.resource.data)
-        && request.resource.data.keys().hasOnly(['paieId', 'par', 'parNom', 'le', 'pour', 'assistance'])
-        && id == request.resource.data.paieId + '_' + approbateur(request.resource.data)
-        && autreQueSonAuteur(request.resource.data, get(chemin('paies', request.resource.data.paieId)).data.prepareePar, get(chemin('paies', request.resource.data.paieId)).data)
-        // Le super admin n'approuve pas, même au nom d'une autre personne, une liste où il figure.
-        && (!administre() || !exists(chemin('agents_comptes', request.auth.uid))
-          || !(get(chemin('agents_comptes', request.auth.uid)).data.agentId in get(chemin('paies', request.resource.data.paieId)).data.lignes))
-        && !exists(chemin('refus_paies', request.resource.data.paieId));
+      allow read: if voitPaie();
+      allow create: if decisionValable(request.resource.data, paie(id), paie(id).prepareePar, paieAuDessus(paie(id)), chemin('avis_paies', id), 0)
+        && request.resource.data.approuve == true
+        && !surLaListe(acteur(request.resource.data), paie(id)) && !surLaListe(request.auth.uid, paie(id))
+        && !exists(chemin('refus_paies', id));
     }
     match /refus_paies/{id} {
-      allow read: if voitAgents();
-      allow create: if approuveDepenses(request.resource.data)
-        && request.resource.data.keys().hasOnly(['par', 'parNom', 'motif', 'le', 'pour', 'assistance'])
-        && texteCourt(request.resource.data.motif, 1)
-        && autreQueSonAuteur(request.resource.data, get(chemin('paies', id)).data.prepareePar, get(chemin('paies', id)).data)
+      allow read: if voitPaie();
+      allow create: if decisionValable(request.resource.data, paie(id), paie(id).prepareePar, paieAuDessus(paie(id)), chemin('avis_paies', id), 0)
+        && request.resource.data.approuve == false
         && !exists(chemin('ecritures', 'paie_' + id + '_usd')) && !exists(chemin('ecritures', 'paie_' + id + '_cdf'));
     }
-
-    function aApprouveLaListe(paieId, uid) {
-      return exists(chemin('approbations_paies', paieId + '_' + uid));
-    }
-    // Une approbation suffit si son auteur n'est pas sur la liste ; sinon il en faut deux, qui se couvrent.
-    function listeApprouvee(paieId, lignes, par) {
-      return aApprouveLaListe(paieId, par[0])
-        && (par.size() == 2
-          ? par[0] != par[1] && aApprouveLaListe(paieId, par[1])
-          : par.size() == 1 && (!exists(chemin('agents_comptes', par[0])) || !(get(chemin('agents_comptes', par[0])).data.agentId in lignes)));
-    }
     function paieLaListe(id, e) {
-      let p = get(chemin('paies', e.paieId)).data;
-      return e.keys().hasOnly(['type', 'rubrique', 'paieId', 'approbateurs', 'date', 'annee', 'montant', 'devise', 'taux', 'cents', 'compte', 'libelle', 'saisiPar', 'creeLe'])
+      let p = paie(e.paieId);
+      return e.keys().hasOnly(['type', 'rubrique', 'paieId', 'date', 'annee', 'montant', 'devise', 'taux', 'cents', 'compte', 'libelle', 'saisiPar', 'creeLe'])
         && e.type == 'depense' && e.rubrique == 'remuneration'
         && id == 'paie_' + e.paieId + '_' + e.devise.lower()
         && e.montant == p.totaux[e.devise]
         && e.libelle.matches('^Rémunérations, [a-zéû]+ [0-9]{4}$')
         && !exists(chemin('refus_paies', e.paieId))
-        && e.approbateurs is list && listeApprouvee(e.paieId, p.lignes, e.approbateurs);
+        && exists(chemin('approbations_paies', e.paieId));
     }
-
     // --- Cartes de service
 
+    function prepareService() {
+      return ['superadmin', 'secretaire', 'directeur', 'secretaire_general'];
+    }
     match /cartes_service/{code} {
       function transitionPermise(avant, apres) {
         return avant in ['active', 'suspendue'] && avant != apres && apres in ['active', 'suspendue', 'perdue', 'annulee'];
       }
       allow read: if voitAgents();
-      allow create: if voitAgents()
+      allow create: if ecrit(prepareService())
         && code.matches('^[0-9a-f]{32}$')
         && request.resource.data.keys().hasOnly(['agentId', 'numero', 'etat', 'delivreeLe', 'expireLe', 'copie', 'creePar', 'le'])
         && request.resource.data.etat == 'active'
@@ -1066,7 +1286,7 @@ service cloud.firestore {
         && request.resource.data.copie.matricule == get(chemin('agents', request.resource.data.agentId)).data.matricule
         && numeroNouveau('service', request.resource.data.numero, code)
         && existsAfter(chemin('services_publics', code));
-      allow update: if voitAgents()
+      allow update: if ecrit(prepareService())
         && champsModifies().hasOnly(['etat'])
         && transitionPermise(resource.data.etat, request.resource.data.etat)
         // La page publique suit dans la même opération.
@@ -1090,7 +1310,8 @@ service cloud.firestore {
               : d.keys().hasOnly(['numero', 'etat']));
       }
       allow get: if true;
-      allow create, update: if voitAgents()
+      allow list: if administre();
+      allow create, update: if aRole(prepareService())
         && contenuPermis(request.resource.data, getAfter(chemin('cartes_service', code)).data);
     }
 
@@ -1108,10 +1329,341 @@ service cloud.firestore {
         && request.resource.data.par == request.auth.uid
         && request.resource.data.le == request.time
         && request.resource.data.signee is bool
-        && aRole(['superadmin', 'directeur', 'secretaire_general'])
+        && ecrit(['superadmin', 'directeur', 'secretaire_general'])
         && exists(chemin('validations_service', request.resource.data.code))
         && (request.resource.data.signee == false || imprimeSignee(get(chemin('validations_service', request.resource.data.code)).data))
         && get(chemin('cartes_service', request.resource.data.code)).data.etat == 'active';
+    }
+
+    // --- Projets. Le chargé des projets les tient, le Directeur exécutif valide les activités.
+
+    function voitProjets() {
+      return aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'directeur', 'comptable', 'charge_projets', 'chargee_genre', 'ca_lecture']);
+    }
+    function tientProjets() {
+      return ecrit(['superadmin', 'charge_projets']);
+    }
+    // Champs d'auteur communs aux registres.
+    function signeParLui(d) {
+      return d.par == request.auth.uid && d.le == request.time && texteCourt(d.parNom, 1);
+    }
+    function texteLong(t, mini) {
+      return t is string && t.size() >= mini && t.size() <= 10000;
+    }
+    function dejaAu(collection, id) {
+      return exists(chemin(collection, id));
+    }
+
+    match /projets/{id} {
+      function projetValide(p) {
+        return p.keys().hasOnly(['nom', 'objectif', 'responsable', 'debut', 'fin', 'etat', 'budget', 'bilan', 'creePar', 'creeLe'])
+          && texteCourt(p.nom, 1) && texteLong(p.objectif, 0) && texteCourt(p.responsable, 0) && texteLong(p.bilan, 0)
+          && dateValide(p.debut) && (p.fin == null || dateValide(p.fin) && p.fin >= p.debut)
+          && p.etat in ['prevu', 'en_cours', 'termine']
+          && p.budget is list && p.budget.size() <= 100;
+      }
+      allow read: if voitProjets();
+      allow create: if tientProjets() && projetValide(request.resource.data)
+        && request.resource.data.creePar == request.auth.uid && request.resource.data.creeLe == request.time;
+      allow update: if tientProjets() && projetValide(request.resource.data) && !champsModifies().hasAny(['creePar', 'creeLe']);
+    }
+    // Une activité renvoyée se corrige au rang suivant. Une activité validée ne change plus.
+    match /activites/{id} {
+      allow read: if voitProjets();
+      allow create, update: if tientProjets() && signeParLui(request.resource.data)
+        && request.resource.data.keys().hasOnly(['projetId', 'titre', 'date', 'lieu', 'compteRendu', 'rang', 'par', 'parNom', 'le'])
+        && dejaAu('projets', request.resource.data.projetId)
+        && texteCourt(request.resource.data.titre, 1) && texteCourt(request.resource.data.lieu, 0) && texteLong(request.resource.data.compteRendu, 0)
+        && datePassee(request.resource.data.date)
+        && (resource == null
+          ? request.resource.data.rang == 1
+          : request.resource.data.rang == resource.data.rang + 1 && request.resource.data.projetId == resource.data.projetId
+            && get(chemin('validations_activites', id)).data.rang == resource.data.rang && get(chemin('validations_activites', id)).data.valide == false);
+    }
+    match /validations_activites/{id} {
+      allow read: if voitProjets();
+      allow create, update: if request.resource.data.keys().hasOnly(['valide', 'motif', 'rang', 'qualite', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && request.resource.data.valide is bool && motifAuRefus(request.resource.data, request.resource.data.valide)
+        && parDirection(request.resource.data)
+        && get(chemin('activites', id)).data.rang == request.resource.data.rang
+        && autreQueSonAuteur(request.resource.data, get(chemin('activites', id)).data.par, get(chemin('activites', id)).data)
+        && (resource == null || resource.data.valide == false && resource.data.rang < request.resource.data.rang);
+    }
+    match /indicateurs/{id} {
+      allow read: if voitProjets();
+      allow create, update: if tientProjets() && signeParLui(request.resource.data)
+        && request.resource.data.keys().hasOnly(['projetId', 'nom', 'unite', 'cible', 'par', 'parNom', 'le'])
+        && dejaAu('projets', request.resource.data.projetId)
+        && texteCourt(request.resource.data.nom, 1) && texteCourt(request.resource.data.unite, 0)
+        && request.resource.data.cible is number && request.resource.data.cible >= 0
+        && (resource == null || resource.data.projetId == request.resource.data.projetId);
+    }
+    // Résultats constatés : une nouvelle mesure s'ajoute, l'ancienne reste.
+    match /mesures/{id} {
+      allow read: if voitProjets();
+      allow create: if tientProjets() && signeParLui(request.resource.data)
+        && request.resource.data.keys().hasOnly(['indicateurId', 'projetId', 'date', 'valeur', 'par', 'parNom', 'le'])
+        && get(chemin('indicateurs', request.resource.data.indicateurId)).data.projetId == request.resource.data.projetId
+        && datePassee(request.resource.data.date)
+        && request.resource.data.valeur is number && request.resource.data.valeur >= 0;
+    }
+    // Rapports techniques des projets, et rapports périodiques de la chargée genre : des totaux, jamais un nom.
+    match /rapports/{id} {
+      allow read: if voitProjets();
+      allow create: if signeParLui(request.resource.data)
+        && request.resource.data.keys().hasOnly(['type', 'projetId', 'periode', 'texte', 'chiffres', 'par', 'parNom', 'le'])
+        && (request.resource.data.type == 'projet' && tientProjets() && dejaAu('projets', request.resource.data.projetId)
+          || request.resource.data.type == 'social' && tientSocial() && request.resource.data.projetId == null)
+        && texteCourt(request.resource.data.periode, 1) && texteLong(request.resource.data.texte, 1)
+        && request.resource.data.chiffres is map && request.resource.data.chiffres.size() <= 40;
+    }
+    match /receptions_rapports/{id} {
+      allow read: if voitProjets();
+      allow create: if request.resource.data.keys().hasOnly(['qualite', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && parDirection(request.resource.data) && dejaAu('rapports', id);
+    }
+    // Demande de financement : même circuit que les dépenses. Elle autorise le budget ; chaque dépense est demandée ensuite.
+    match /demandes_financement/{id} {
+      allow read: if voitProjets();
+      allow create: if tientProjets()
+        && request.resource.data.keys().hasOnly(['projetId', 'montant', 'devise', 'objet', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && agitAvecNom(request.resource.data, ['charge_projets'], request.resource.data.parNom)
+        && signeParLui(request.resource.data)
+        && dejaAu('projets', request.resource.data.projetId)
+        && request.resource.data.montant is int && request.resource.data.montant > 0 && request.resource.data.devise in ['USD', 'CDF']
+        && texteCourt(request.resource.data.objet, 1);
+    }
+    function financement(id) {
+      return get(chemin('demandes_financement', id)).data;
+    }
+    match /avis_financements/{id} {
+      allow read: if voitProjets();
+      allow create: if avisValable(request.resource.data, financement(id), financement(id).par) && !dejaAu('decisions_financements', id);
+    }
+    match /decisions_financements/{id} {
+      allow read: if voitProjets();
+      // Sans équivalent en dollars, une délégation plafonnée ne couvre qu'une demande en dollars.
+      allow create: if decisionValable(request.resource.data, financement(id), financement(id).par,
+        auDessus(financement(id).montant, financement(id).devise), chemin('avis_financements', id), financement(id).devise == 'USD' ? financement(id).montant : 9000000000);
+    }
+
+    // --- Bénéficiaires et associations féminines. La chargée genre tient ce module avec le Directeur exécutif. Le Président n'en voit que des chiffres.
+
+    function voitSocial() {
+      return aRole(['superadmin', 'admin_technique', 'chargee_genre', 'directeur']);
+    }
+    function tientSocial() {
+      return ecrit(['superadmin', 'chargee_genre', 'directeur']);
+    }
+    match /beneficiaires/{id} {
+      function beneficiaireValide(b) {
+        return b.keys().hasOnly(['numero', 'nom', 'situation', 'dateNaissance', 'sexe', 'adresse', 'telephone', 'associationId', 'membreId', 'besoins', 'creePar', 'creeLe'])
+          && texteCourt(b.nom, 1) && texteCourt(b.situation, 1) && texteCourt(b.adresse, 0) && texteCourt(b.telephone, 0) && texteLong(b.besoins, 0)
+          && b.sexe in ['', 'F', 'M']
+          && (b.dateNaissance == null || dateValide(b.dateNaissance))
+          && (b.associationId == null || dejaAu('associations_feminines', b.associationId));
+      }
+      allow read: if voitSocial();
+      allow create: if tientSocial() && beneficiaireValide(request.resource.data)
+        && request.resource.data.creePar == request.auth.uid && request.resource.data.creeLe == request.time
+        && numeroNouveau('beneficiaire', request.resource.data.numero, id);
+      allow update: if tientSocial() && beneficiaireValide(request.resource.data) && !champsModifies().hasAny(['numero', 'creePar', 'creeLe']);
+    }
+    match /suivis/{id} {
+      allow read: if voitSocial();
+      allow create: if tientSocial() && signeParLui(request.resource.data)
+        && request.resource.data.keys().hasOnly(['beneficiaireId', 'date', 'note', 'par', 'parNom', 'le'])
+        && dejaAu('beneficiaires', request.resource.data.beneficiaireId)
+        && datePassee(request.resource.data.date) && texteLong(request.resource.data.note, 1);
+    }
+    match /associations_feminines/{id} {
+      allow read: if voitSocial();
+      allow create, update: if tientSocial() && signeParLui(request.resource.data)
+        && request.resource.data.keys().hasOnly(['nom', 'membres', 'activite', 'referente', 'telephone', 'active', 'par', 'parNom', 'le'])
+        && texteCourt(request.resource.data.nom, 1) && texteCourt(request.resource.data.activite, 0) && texteCourt(request.resource.data.referente, 0) && texteCourt(request.resource.data.telephone, 0)
+        && request.resource.data.membres is int && request.resource.data.membres >= 0 && request.resource.data.active is bool;
+    }
+    // Une aide ne nomme personne : elle porte le numéro du bénéficiaire. Le comptable la lit pour demander la dépense.
+    match /aides/{id} {
+      function remisePermise() {
+        return resource.data.enDon || get(chemin('decisions_depenses', id)).data.approuve == true;
+      }
+      allow read: if voitSocial() || aRole(['comptable']);
+      allow create: if tientSocial() && signeParLui(request.resource.data)
+        && request.resource.data.keys().hasOnly(['beneficiaireId', 'numero', 'date', 'nature', 'detail', 'montant', 'devise', 'projetId', 'enDon', 'remiseLe', 'par', 'parNom', 'le'])
+        && get(chemin('beneficiaires', request.resource.data.beneficiaireId)).data.numero == request.resource.data.numero
+        && dateValide(request.resource.data.date)
+        && request.resource.data.nature in ['vivres', 'argent', 'scolarite', 'soins', 'autre'] && texteCourt(request.resource.data.detail, 0)
+        && request.resource.data.montant is int && request.resource.data.montant > 0 && request.resource.data.devise in ['USD', 'CDF']
+        && (request.resource.data.projetId == null || dejaAu('projets', request.resource.data.projetId))
+        && request.resource.data.enDon is bool && !(request.resource.data.enDon && request.resource.data.nature == 'argent')
+        && request.resource.data.remiseLe == null;
+      // La remise vient après l'approbation de la dépense, avec la photo de la décharge.
+      allow update: if tientSocial() && champsModifies().hasOnly(['remiseLe']) && resource.data.remiseLe == null
+        && datePassee(request.resource.data.remiseLe)
+        && remisePermise() && existsAfter(chemin('decharges', id));
+    }
+    match /decharges/{id} {
+      allow read: if voitSocial();
+      allow create: if tientSocial() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image) && dejaAu('aides', id);
+    }
+    // Accompagnements et formations : la chargée genre les enregistre, le Directeur exécutif les valide.
+    // Le secrétaire général ne lit pas ce module : il ne le remplace pas ici.
+    function enregistreActiviteSociale() {
+      return ecrit(['superadmin', 'chargee_genre']) && signeParLui(request.resource.data);
+    }
+    function nouvelleOuCorrigee(id) {
+      return resource == null
+        ? request.resource.data.rang == 1
+        : request.resource.data.rang == resource.data.rang + 1
+          && get(chemin('validations_sociales', id)).data.rang == resource.data.rang && get(chemin('validations_sociales', id)).data.valide == false;
+    }
+    match /validations_sociales/{id} {
+      function activite() {
+        return get(chemin(request.resource.data.genre, id)).data;
+      }
+      allow read: if voitSocial();
+      allow create, update: if request.resource.data.keys().hasOnly(['genre', 'valide', 'motif', 'rang', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && request.resource.data.genre in ['accompagnements', 'formations']
+        && request.resource.data.valide is bool && motifAuRefus(request.resource.data, request.resource.data.valide)
+        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
+        && agitAvecNom(request.resource.data, ['directeur'], request.resource.data.parNom)
+        && activite().rang == request.resource.data.rang
+        && autreQueSonAuteur(request.resource.data, activite().par, activite())
+        && (resource == null || resource.data.valide == false && resource.data.rang < request.resource.data.rang);
+    }
+    match /accompagnements/{id} {
+      allow read: if voitSocial();
+      allow create, update: if enregistreActiviteSociale() && nouvelleOuCorrigee(id)
+        && request.resource.data.keys().hasOnly(['associationId', 'type', 'date', 'participantes', 'compteRendu', 'rang', 'par', 'parNom', 'le'])
+        && (request.resource.data.associationId == null || dejaAu('associations_feminines', request.resource.data.associationId))
+        && request.resource.data.type in ['activite', 'ecoute', 'famille', 'reunion']
+        && datePassee(request.resource.data.date)
+        && request.resource.data.participantes is int && request.resource.data.participantes >= 0 && texteLong(request.resource.data.compteRendu, 0);
+    }
+    match /formations/{id} {
+      allow read: if voitSocial();
+      allow create, update: if enregistreActiviteSociale() && nouvelleOuCorrigee(id)
+        && request.resource.data.keys().hasOnly(['theme', 'type', 'date', 'lieu', 'femmes', 'hommes', 'rang', 'par', 'parNom', 'le'])
+        && texteCourt(request.resource.data.theme, 1) && texteCourt(request.resource.data.lieu, 0) && request.resource.data.type in ['formation', 'sensibilisation']
+        && datePassee(request.resource.data.date)
+        && request.resource.data.femmes is int && request.resource.data.femmes >= 0 && request.resource.data.hommes is int && request.resource.data.hommes >= 0;
+    }
+    // Enfants et familles : deux profils seulement. Ni le Président, ni les administrateurs ne les lisent. Aucune photo.
+    match /dossiers_sensibles/{id} {
+      function dossierValide(d) {
+        return d.keys().hasOnly(['numero', 'type', 'nom', 'motif', 'tuteur', 'ouvertLe', 'closLe', 'notes', 'creePar', 'creeLe'])
+          && d.type in ['enfant', 'famille'] && texteCourt(d.nom, 0) && texteLong(d.motif, 1) && texteCourt(d.tuteur, 0)
+          && datePassee(d.ouvertLe) && (d.closLe == null || datePassee(d.closLe))
+          && d.notes is list && d.notes.size() <= 300;
+      }
+      allow read: if aRole(['chargee_genre', 'directeur']);
+      allow create: if aRole(['chargee_genre', 'directeur']) && dossierValide(request.resource.data)
+        && request.resource.data.creePar == request.auth.uid && request.resource.data.creeLe == request.time
+        && numeroNouveau('dossier', request.resource.data.numero, id);
+      // Les notes de suivi s'ajoutent, elles ne s'effacent pas.
+      allow update: if aRole(['chargee_genre', 'directeur']) && dossierValide(request.resource.data)
+        && champsModifies().hasOnly(['nom', 'motif', 'tuteur', 'closLe', 'notes'])
+        && request.resource.data.notes.hasAll(resource.data.notes);
+    }
+    // Chiffres sans noms, recopiés par l'application de la chargée genre ou du Directeur exécutif.
+    match /statistiques_sociales/{annee} {
+      function entiers(d, champs) {
+        return d.keys().hasOnly(champs.concat(['annee', 'le']));
+      }
+      allow read: if voitSocial() || aRole(['president', 'tresorier', 'secretaire_general', 'ca_lecture']);
+      allow create, update: if aRole(['chargee_genre', 'directeur'])
+        && annee == string(request.resource.data.annee) && request.resource.data.le == request.time
+        && entiers(request.resource.data, ['personnes', 'associations', 'aides', 'enfants', 'familles', 'dossiersOuverts', 'femmesAccompagnees', 'femmesFormees', 'hommesFormes'])
+        && request.resource.data.personnes is int && request.resource.data.associations is int && request.resource.data.aides is int
+        && request.resource.data.enfants is int && request.resource.data.familles is int && request.resource.data.dossiersOuverts is int
+        && request.resource.data.femmesAccompagnees is int && request.resource.data.femmesFormees is int && request.resource.data.hommesFormes is int;
+    }
+
+    // --- Conseil d'administration
+
+    function voitConseil() {
+      return aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'ca_lecture']);
+    }
+    function tientConseil() {
+      return ecrit(['superadmin', 'secretaire_general']);
+    }
+    // Un projet de procès-verbal se corrige. La copie signée le fige.
+    match /proces_verbaux/{numero} {
+      allow read: if voitConseil();
+      allow create, update: if tientConseil() && signeParLui(request.resource.data)
+        && numero.matches('^PV-[0-9]{4}-[0-9]{2,3}$')
+        && request.resource.data.keys().hasOnly(['reunion', 'date', 'presents', 'decisions', 'signe', 'par', 'parNom', 'le'])
+        && request.resource.data.reunion in ['conseil', 'extraordinaire'] && datePassee(request.resource.data.date)
+        && texteLong(request.resource.data.presents, 0) && texteLong(request.resource.data.decisions, 1)
+        && request.resource.data.signe is bool
+        && (resource == null ? request.resource.data.signe == false : resource.data.signe == false)
+        && (!request.resource.data.signe || existsAfter(chemin('copies_conseil', numero)));
+    }
+    match /copies_conseil/{numero} {
+      allow read: if voitConseil();
+      allow create: if tientConseil() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image)
+        && existsAfter(chemin('proces_verbaux', numero)) && getAfter(chemin('proces_verbaux', numero)).data.signe == true;
+    }
+    // Actes, résolutions et décisions. Une décision stratégique attend la validation du Président.
+    match /actes/{id} {
+      allow read: if voitConseil() || aRole(['directeur']);
+      allow create: if tientConseil() && signeParLui(request.resource.data)
+        && request.resource.data.keys().hasOnly(['numero', 'titre', 'texte', 'date', 'strategique', 'pv', 'par', 'parNom', 'le'])
+        && texteCourt(request.resource.data.numero, 1) && texteCourt(request.resource.data.titre, 1) && texteLong(request.resource.data.texte, 0)
+        && datePassee(request.resource.data.date) && request.resource.data.strategique is bool
+        && (request.resource.data.pv == null || dejaAu('proces_verbaux', request.resource.data.pv));
+    }
+    match /validations_actes/{id} {
+      allow read: if voitConseil() || aRole(['directeur']);
+      allow create: if request.resource.data.keys().hasOnly(['valide', 'motif', 'qualite', 'delegation', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && request.resource.data.valide is bool && motifAuRefus(request.resource.data, request.resource.data.valide)
+        && get(chemin('actes', id)).data.strategique == true
+        && parPresidence(request.resource.data, 'decisions', 0)
+        && autreQueSonAuteur(request.resource.data, get(chemin('actes', id)).data.par, get(chemin('actes', id)).data);
+    }
+
+    // --- Courrier et archives
+
+    function voitCourrier() {
+      return aRole(['superadmin', 'admin_technique', 'president', 'secretaire_general', 'directeur', 'secretaire']);
+    }
+    function tientCourrier() {
+      return ecrit(['superadmin', 'secretaire']);
+    }
+    // Le numéro est l'identifiant : deux courriers ne peuvent pas porter le même.
+    match /courriers/{numero} {
+      allow read: if voitCourrier();
+      allow create: if tientCourrier() && signeParLui(request.resource.data)
+        && numero.matches('^[AD]-[0-9]{4}-[0-9]{3,5}$')
+        && request.resource.data.keys().hasOnly(['sens', 'date', 'correspondant', 'objet', 'oriente', 'suite', 'par', 'parNom', 'le'])
+        && request.resource.data.sens == (numero[0:1] == 'A' ? 'recu' : 'envoye')
+        && datePassee(request.resource.data.date)
+        && texteCourt(request.resource.data.correspondant, 1) && texteCourt(request.resource.data.objet, 1) && texteCourt(request.resource.data.oriente, 0)
+        && request.resource.data.suite == (request.resource.data.sens == 'recu' ? 'a_traiter' : 'envoye');
+      allow update: if tientCourrier() && champsModifies().hasOnly(['suite'])
+        && (resource.data.suite == 'a_traiter' && request.resource.data.suite == 'traite'
+          || resource.data.suite in ['traite', 'envoye'] && request.resource.data.suite == 'archive');
+    }
+    match /copies_courriers/{numero} {
+      allow read: if voitCourrier();
+      allow create: if tientCourrier() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image)
+        && existsAfter(chemin('courriers', numero));
+    }
+    match /archives/{cote} {
+      allow read: if voitCourrier();
+      allow create: if tientCourrier() && signeParLui(request.resource.data)
+        && cote.matches('^(ADM|CON|COU|PRJ)-[0-9]{3,5}$')
+        && request.resource.data.keys().hasOnly(['titre', 'classe', 'date', 'lieu', 'courrier', 'par', 'parNom', 'le'])
+        && texteCourt(request.resource.data.titre, 1) && texteCourt(request.resource.data.lieu, 0)
+        && request.resource.data.classe in ['administration', 'conseil', 'courrier', 'projets']
+        && datePassee(request.resource.data.date)
+        && (request.resource.data.courrier == null || dejaAu('courriers', request.resource.data.courrier));
+    }
+    match /copies_archives/{cote} {
+      allow read: if voitCourrier();
+      allow create: if tientCourrier() && request.resource.data.keys().hasOnly(['image']) && imageLegere(request.resource.data.image)
+        && existsAfter(chemin('archives', cote));
     }
 
     // --- Messagerie et forum. Le super admin ne lit que ses propres conversations.
@@ -1129,7 +1681,7 @@ service cloud.firestore {
         return p.nom == compte.nom && p.email == compte.email && p.role == compte.role && p.actif == (compte.actif && compte.role != null);
       }
       allow read: if actif();
-      allow create, update: if administre()
+      allow create, update: if aRole(['superadmin', 'admin_technique'])
         && request.resource.data.keys().hasOnly(['nom', 'email', 'role', 'actif'])
         && conforme(request.resource.data, getAfter(chemin('utilisateurs', uid)).data);
     }
@@ -1178,6 +1730,7 @@ service cloud.firestore {
       allow update: if actif() && champsModifies().hasOnly(['dernierLe', 'dernierPar']) && signeDernier(request.resource.data);
 
       match /reponses/{reponse} {
+        allow delete: if administre() && trace() && ('sujets/' + id + '/reponses/' + reponse) in ligneDeTrace().supprime;
         allow read: if actif();
         allow create: if actif()
           && request.resource.data.keys().hasOnly(['texte', 'par', 'le'])

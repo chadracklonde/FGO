@@ -26,7 +26,7 @@ const cliquer = async (nom: string | RegExp) => userEvent.click(await screen.fin
 const images = () => (faux.imprimer.mock.calls[0]![0] as HTMLElement).querySelectorAll(`img[src="${image}"]`).length;
 
 test("les autres rôles n'ont pas accès aux cartes", () => {
-  for (const role of ["ca_ecriture", "ca_lecture", "secretaire", "comptable"] as const) {
+  for (const role of ["president", "tresorier", "ca_lecture", "secretaire", "comptable"] as const) {
     ouvrir(role);
     expect(screen.getByText(/Votre rôle ne permet pas/), role).toBeTruthy();
     cleanup();
@@ -70,7 +70,7 @@ test("carte validée : signature, nom et titre pour la personne qui a validé, s
   ouvrir("directeur", parSG);
   await userEvent.click(screen.getByRole("button", { name: /À imprimer \(1\)/ }));
   expect(bouton("Imprimer avec signature et sceau")).toBeNull();
-  expect(screen.getByText(/sort pour Autre Démo et pour le super admin/)).toBeTruthy();
+  expect(screen.getByText(/sort pour Autre Démo et pour le super administrateur/)).toBeTruthy();
   faux.imprimer.mockReset();
   await cliquer(/Imprimer sans signature/);
   await waitFor(() => expect(faux.imprimer).toHaveBeenCalledTimes(1));

@@ -7,7 +7,7 @@ import { nomComplet } from "../../domaine/membre";
 import { ajouterMois, aujourdhui, formatDate, moisDe, nomLong, suiteDeMois } from "../../domaine/mois";
 import { formatMontant, lireMontant } from "../../domaine/montants";
 import { controlerAvance, ecritureDePaie, restesDesAvances } from "../../domaine/paie";
-import { peutGererAgents } from "../../domaine/roles";
+import { peutGererAgents, peutGererPaie, peutVoirPaie } from "../../domaine/roles";
 import { enCours } from "../../domaine/service";
 import type { Devise } from "../../domaine/types";
 import { creerAgent, fixerConditions, modifierAgent, noterConge } from "../../donnees/agents";
@@ -45,8 +45,8 @@ function Nouveau() {
         <BoutonPhoto texte={contrat ? "Reprendre le contrat" : "Photographier le contrat"} reduire={reduireSouche} choisie={setContrat} />
         {contrat && <span className="note">Contrat photographié.</span>}
       </div></div>
-      <Formulaire depart={AGENT_VIDE} enregistrer={(f) => aller(`/agents/fiche?agent=${creerAgent(u, f, { photo, contrat, conditions: null }).id}`)} />
-      <p className="note">Le salaire et les primes se saisissent ensuite, dans « Rémunération ».</p>
+      <Formulaire depart={AGENT_VIDE} enregistrer={(f) => aller(`/agents/fiche?agent=${creerAgent(u, f, { photo, contrat }).id}`)} />
+      <p className="note">Le comptable saisit ensuite le salaire et les primes, dans « Rémunération ».</p>
     </div>
   );
 }
@@ -81,6 +81,8 @@ const ONGLETS = ["Identité", "Rémunération", "Paiements", "Avances", "Congés
 function Contenu({ a, agent }: { a: Agents; agent: Agent }) {
   const { utilisateur: u, membres } = useMagasin();
   const gere = peutGererAgents(u);
+  const gerePaie = peutGererPaie(u);
+  const onglets = peutVoirPaie(u) ? ONGLETS : (["Identité", "Congés"] as const);
   const jour = aujourdhui();
   const [onglet, setOnglet] = useState<(typeof ONGLETS)[number]>("Identité");
   const [edition, setEdition] = useState(false);
@@ -110,7 +112,7 @@ function Contenu({ a, agent }: { a: Agents; agent: Agent }) {
         </div>
         {ok && <div className="al ok" role="status">{ok}</div>}
       </div>
-      <div className="row" style={{ gap: 8 }} role="group" aria-label="Rubriques de la fiche">{ONGLETS.map((t) => <button type="button" key={t} className={`chip ${onglet === t ? "on" : ""}`} aria-pressed={onglet === t} onClick={() => { setOnglet(t); setOk(""); }}>{t}</button>)}</div>
+      <div className="row" style={{ gap: 8 }} role="group" aria-label="Rubriques de la fiche">{onglets.map((t) => <button type="button" key={t} className={`chip ${onglet === t ? "on" : ""}`} aria-pressed={onglet === t} onClick={() => { setOnglet(t); setOk(""); }}>{t}</button>)}</div>
 
       {onglet === "Identité" && (
         <div className="card">
@@ -127,8 +129,8 @@ function Contenu({ a, agent }: { a: Agents; agent: Agent }) {
           <NotesAssistance objet={`agents/${agent.id}`} dans={a.assistances} />
         </div>
       )}
-      {onglet === "Rémunération" && <Remuneration a={a} agent={agent} gere={gere} />}
-      {(onglet === "Paiements" || onglet === "Avances") && (f ? (onglet === "Paiements" ? <Paiements a={a} f={f} agent={agent} /> : <Avances a={a} f={f} agent={agent} gere={gere} />) : <p role="status">Chargement des finances…</p>)}
+      {onglet === "Rémunération" && <Remuneration a={a} agent={agent} gere={gerePaie} />}
+      {(onglet === "Paiements" || onglet === "Avances") && (f ? (onglet === "Paiements" ? <Paiements a={a} f={f} agent={agent} /> : <Avances a={a} f={f} agent={agent} gere={gerePaie} />) : <p role="status">Chargement des finances…</p>)}
       {onglet === "Congés" && <Conges a={a} agent={agent} gere={gere} />}
       {gere && <Fin a={a} agent={agent} fini={fini} />}
     </>
@@ -241,10 +243,10 @@ function Avances({ a, f, agent, gere }: { a: Agents; f: Finances; agent: Agent; 
   };
 
   function demander() {
-    const saisie = { montant: lireMontant(s.montant, s.devise), mensualite: lireMontant(s.mensualite, s.devise), devise: s.devise, motif: s.motif, taux: t.taux, tauxConfirme: t.confirme, date: jour, bon: null };
+    const saisie = { montant: lireMontant(s.montant, s.devise), mensualite: lireMontant(s.mensualite, s.devise), devise: s.devise, motif: s.motif, taux: t.taux, tauxConfirme: t.confirme, date: jour };
     const motifs = controlerAvance(saisie, jour, devises);
     if (motifs.length) return setErreur(motifs.join(" "));
-    agir(u, peutGererAgents, () => {
+    agir(u, peutGererPaie, () => {
       demanderAvance(u, agent, { ...saisie, montant: saisie.montant!, mensualite: saisie.mensualite! });
       setS({ ...s, montant: "", mensualite: "", motif: "" });
       t.remettre();

@@ -1,18 +1,20 @@
-import { doc, runTransaction, updateDoc, writeBatch } from "firebase/firestore";
+import { doc, runTransaction, writeBatch } from "firebase/firestore";
 import { ELEMENTS_PUBLICS, ASSOCIATION_DE_DEPART, type Association } from "../domaine/association";
 import type { CartePublique } from "../domaine/carte";
 import { CATEGORIES_DE_DEPART } from "../domaine/tarifs";
+import type { Utilisateur } from "../domaine/roles";
 import type { Categorie } from "../domaine/types";
-import { ecrireEnLigne } from "./envoi";
+import { ecrireEnLigne, inscrire, nouvelId } from "./envoi";
 import { db } from "./firebase";
 
-/** Crée l'identité à compléter et les cinq catégories si la base est vide. Super admin, en ligne. */
-export async function initialiserParametres(): Promise<void> {
+/** Crée l'identité à compléter et les cinq catégories si la base est vide. Administration, en ligne. */
+export async function initialiserParametres(u: Pick<Utilisateur, "uid" | "role">): Promise<void> {
   const association = doc(db, "parametres", "association");
   await runTransaction(db, async (t) => {
     if ((await t.get(association)).exists()) return;
     t.set(association, ASSOCIATION_DE_DEPART);
     for (const { id, ...c } of CATEGORIES_DE_DEPART) t.set(doc(db, "categories", id), c);
+    inscrire(t, nouvelId(), { uid: u.uid, action: "paramètres de départ créés", objet: "parametres/association" }, u.role === "superadmin" ? "Première ouverture de l'application" : "");
   });
 }
 
@@ -56,5 +58,5 @@ export async function enregistrerPublique(uid: string, publique: Association["pu
     for (const { code, copie } of copies.slice(i, i + CARTES_PAR_LOT)) lot.set(doc(db, "cartes", code), copie);
     await lot.commit();
   }
-  await updateDoc(association, { copiesARefaire: false });
+  await ecrireEnLigne({ uid, action: "copies publiques des cartes refaites", objet: "parametres/association" }, (lot) => lot.update(association, { copiesARefaire: false }));
 }

@@ -6,7 +6,7 @@ import { auth, configuration, db } from "./firebase";
 import { lireSaisies, retirerSaisie } from "./rejets";
 
 /** Chaque type a sa propre suite de numéros sur l'appareil. */
-export type TypeDeNumero = "recu" | "membre" | "depense" | "agent" | "service";
+export type TypeDeNumero = "recu" | "membre" | "depense" | "agent" | "service" | "beneficiaire" | "dossier";
 
 type Appareil = { serie: string } & Record<"recu" | "membre", number> & Partial<Record<TypeDeNumero, number>>;
 
@@ -15,6 +15,15 @@ const cle = (uid: string) => `fgo:appareil:${configuration.projectId}:${uid}`;
 export function lireAppareil(uid: string): Appareil | null {
   const t = localStorage.getItem(cle(uid));
   return t ? (JSON.parse(t) as Appareil) : null;
+}
+
+/** Après une remise à zéro, l'appareil garde sa série et reprend ses numéros à 1. Une même remise ne compte qu'une fois. */
+export function reprendreAUn(uid: string, remiseLe: number): void {
+  const vue = `fgo:remise:${configuration.projectId}:${uid}`;
+  if (localStorage.getItem(vue) === String(remiseLe)) return;
+  const a = lireAppareil(uid);
+  if (a) localStorage.setItem(cle(uid), JSON.stringify({ serie: a.serie, recu: 0, membre: 0 }));
+  localStorage.setItem(vue, String(remiseLe));
 }
 
 /** Réserve en ligne une nouvelle série pour cet appareil. */
@@ -36,7 +45,7 @@ export async function enregistrerAppareil(uid: string): Promise<{ serie: string 
 
 const UNE_HEURE = 3600_000;
 
-/** Signale la présence de l'appareil, une fois par heure au plus, et prévient s'il a été retiré par le super admin. */
+/** Signale la présence de l'appareil, une fois par heure au plus, et prévient s'il a été retiré par un administrateur. */
 export function surveillerAppareil(serie: string, retire: () => void): () => void {
   const appareil = doc(db, "appareils", serie);
   let signale = 0;

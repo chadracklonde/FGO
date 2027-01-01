@@ -40,7 +40,8 @@ export function etatAnnuel(d: {
   comptes: CompteDeTresorerie[];
   exercices: Exercice[];
   correspondance: Correspondance;
-  tauxCloture: number;
+  /** Vide tant qu'aucune opération n'a donné de taux : les francs comptent alors pour zéro. */
+  tauxCloture: number | null;
 }): EtatAnnuel {
   const annee = d.lignes.filter((l) => l.annee === d.annee);
   const fin = soldes(d.lignes, d.comptes, { annee: d.annee });
@@ -60,7 +61,8 @@ export function etatAnnuel(d: {
   });
 
   const precedent = d.exercices.find((e) => e.annee === d.annee - 1);
-  const enDollars = (compte: CompteId, montant: number, taux: number) => Math.sign(montant) * equivalentCents(Math.abs(montant), deviseDuCompte(compte), taux);
+  const enDollars = (compte: CompteId, montant: number, taux: number | null) =>
+    deviseDuCompte(compte) === "USD" ? montant : !montant || !taux ? 0 : Math.sign(montant) * equivalentCents(Math.abs(montant), "CDF", taux);
   const tauxDOuverture = (compte: CompteId) => {
     const c = d.comptes.find((x) => x.id === compte);
     const ouvertDansLAnnee = c?.ouvertLe?.slice(0, 4) === String(d.annee);
@@ -146,7 +148,7 @@ export const manquesDesEtats = (d: { clos: boolean; verifie: boolean; sansPoste:
   ...(d.clos ? [] : ["L'année n'est pas close."]),
   ...(d.sansPoste.length ? [`Rubriques sans poste officiel : ${d.sansPoste.join(", ")}.`] : []),
   ...(d.reglages.valide ? [] : ["Le modèle n'est pas encore validé par un comptable."]),
-  ...(d.verifie ? [] : ["Les états ne sont pas encore vérifiés par le comptable."]),
+  ...(d.verifie ? [] : ["Les états ne sont pas encore vérifiés par le Trésorier général."]),
 ];
 
 export interface LigneDEtat {

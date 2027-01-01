@@ -1,7 +1,7 @@
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, test } from "vitest";
-import { accepte, en, ouvrir, refuse, semer } from "./outils";
+import { accepte, en, ouvrir, refuse, semer, lotTrace } from "./outils";
 
 let env: RulesTestEnvironment;
 beforeAll(async () => { env = await ouvrir(); });
@@ -44,14 +44,16 @@ test("un nouvel appareil reçoit la série suivante", async () => {
   await accepte(lot("B"));
 });
 
-test("les paramètres et les catégories s'écrivent par le super admin", async () => {
+test("les paramètres et les catégories s'écrivent par les administrateurs ; le super administrateur dit pourquoi", async () => {
   const categorie = { nom: "Membre simple", active: true, tarifs: [{ depuis: "2000-01", adhesionCents: 100, cotisationCents: 100 }] };
-  await accepte(setDoc(doc(en(env, "admin"), "categories/simple"), categorie));
-  await accepte(updateDoc(doc(en(env, "admin"), "categories/simple"), { nom: "Autre nom" }));
-  await refuse(deleteDoc(doc(en(env, "admin"), "categories/simple")));
-  await refuse(setDoc(doc(en(env, "admin"), "categories/vide"), { ...categorie, tarifs: [] }));
-  await accepte(updateDoc(doc(en(env, "admin"), "parametres/association"), { adresse: "x" }));
-  for (const uid of ["ca", "comptable", "secretaire", "directeur"]) {
+  const db = en(env, "technique"), secours = en(env, "admin");
+  await accepte(setDoc(doc(db, "categories/simple"), categorie));
+  await refuse(updateDoc(doc(secours, "categories/simple"), { nom: "Autre nom" }));
+  await accepte(lotTrace(secours).update(doc(secours, "categories/simple"), { nom: "Autre nom" }).commit());
+  await refuse(deleteDoc(doc(db, "categories/simple")));
+  await refuse(setDoc(doc(db, "categories/vide"), { ...categorie, tarifs: [] }));
+  await accepte(updateDoc(doc(db, "parametres/association"), { adresse: "x" }));
+  for (const uid of ["ca", "comptable", "secretaire", "directeur", "president"]) {
     await refuse(updateDoc(doc(en(env, uid), "parametres/association"), { adresse: "y" }));
     await refuse(updateDoc(doc(en(env, uid), "categories/simple"), { active: false }));
     await accepte(getDoc(doc(en(env, uid), "parametres/association")));

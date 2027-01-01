@@ -10,7 +10,7 @@ import { Cadre } from "./Cadre";
 
 export const Sauvegarde = () => <Cadre titre="Sauvegarde" chemin="/parametres/sauvegarde" ouvert={peutRegler}>{() => <Contenu />}</Cadre>;
 
-const CONTENU = ["Paramètres et catégories", "Fiches et photos", "Versements et reçus", "Souches photographiées", "Comptes et rôles", "Journal", "Finances et pièces", "Agents, paies et cartes de service", "Forum"];
+const CONTENU = ["Paramètres et catégories", "Fiches et photos", "Versements et reçus", "Souches photographiées", "Comptes et rôles", "Journal", "Finances et pièces", "Agents, paies et cartes de service", "Projets et rapports", "Bénéficiaires et associations féminines", "Procès-verbaux et actes", "Courrier et archives", "Forum"];
 
 function Contenu() {
   const { utilisateur: u } = useMagasin();
@@ -35,14 +35,14 @@ function Contenu() {
         <button type="button" className="btn" disabled={attente} onClick={() => void telechargerTout()}>Télécharger la sauvegarde</button>
         {attente && avance && <p role="status" className="num">{avance}</p>}
         {avis}
-        <p className="note">Au moins une fois par mois. Demande internet. Réservé au super admin.</p>
+        <p className="note">Au moins une fois par mois. Demande internet. Réservé aux administrateurs.</p>
         <p className="note">Le fichier contient des données personnelles : gardez-le en lieu sûr, hors de cet appareil.</p>
       </div>
       <div className="col">
         <div className="card">
           <h2>Contenu</h2>
-          <div>{CONTENU.map((t) => <div className="dl" key={t}><span>{t}</span><span>oui</span></div>)}<div className="dl"><span>Conversations privées</span><span>non</span></div><div className="dl"><span>Signature et sceau</span><span>non</span></div></div>
-          <p className="note">Les images de la signature et du sceau n'y figurent pas : gardez les originaux à part.</p>
+          <div>{CONTENU.map((t) => <div className="dl" key={t}><span>{t}</span><span>oui</span></div>)}<div className="dl"><span>Dossiers d'enfants et de familles</span><span>non</span></div><div className="dl"><span>Conversations privées</span><span>non</span></div><div className="dl"><span>Signature et sceau</span><span>non</span></div></div>
+          <p className="note">Les dossiers d'enfants et de familles sont réservés à la Chargée Genre et au Directeur exécutif : ils ne sortent pas de l'application. Gardez à part les originaux de la signature et du sceau.</p>
         </div>
         <div className="card">
           <h2>Sauvegardes précédentes</h2>

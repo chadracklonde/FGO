@@ -16,7 +16,7 @@ test("l'import demande le droit de modifier les fiches et une mise en service r�
   expect(screen.getByText(/Votre rôle ne permet pas/)).toBeTruthy();
   cleanup();
   afficher(<Import />, "secretaire");
-  expect(screen.getByText(/Le super admin doit d'abord régler/)).toBeTruthy();
+  expect(screen.getByText(/L'administrateur technique doit d'abord régler/)).toBeTruthy();
   expect(screen.queryByLabelText("Choisir le fichier")).toBeNull();
 });
 

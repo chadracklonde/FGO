@@ -32,7 +32,7 @@ function Liste() {
   }
   const lignes = (liste ?? []).map((l) => ({ l, type: typeDAction(l), action: l.action[0]!.toUpperCase() + l.action.slice(1), objet: decrire(l), qui: comptes?.find((c) => c.id === l.auteur)?.nom ?? "…", aide: assistances?.find((a) => a.id === l.id), quand: formatInstant(l.date) }));
   const mots = simplifier(q).split(/\s+/).filter(Boolean);
-  const visibles = lignes.filter((x) => (!type || x.type === type) && mots.every((m) => simplifier(`${x.action} ${x.type} ${x.objet} ${x.qui} ${x.aide ? `${x.aide.pourNom} ${x.aide.motif}` : ""} ${x.quand}`).includes(m)));
+  const visibles = lignes.filter((x) => (!type || x.type === type) && mots.every((m) => simplifier(`${x.action} ${x.type} ${x.objet} ${x.qui} ${x.aide ? `${x.aide.pourNom} ${x.aide.motif}` : x.l.motif ?? ""} ${x.quand}`).includes(m)));
 
   return (
     <>
@@ -51,13 +51,15 @@ function Liste() {
           <div className="entree" key={l.id}>
             <div className="row" style={{ justifyContent: "space-between", gap: 8 }}><b>{x.action}</b><span className="tag">{x.type}</span></div>
             {x.objet && <div className="coupe">{x.objet}</div>}
+            {l.motif && !x.aide && <div className="coupe">Intervention du super administrateur. Motif : {l.motif}.</div>}
+            {!!l.supprime?.length && <details><summary>{l.supprime.length} document{l.supprime.length > 1 ? "s supprimés" : " supprimé"}</summary><div className="note coupe">{l.supprime.join(", ")}</div></details>}
             {x.aide && <div className="coupe">Fait par le super administrateur au nom de {x.aide.pourNom}. Motif : {x.aide.motif}.{x.aide.propre && <> <span className="tag warn">sur sa propre saisie</span></>}</div>}
             <div className="note num">{x.qui} · {x.quand}</div>
           </div>
         ))}
       </div>
       {liste && liste.length === nombre && <button type="button" className="btn s" onClick={() => setNombre(nombre + PAS)}>Charger les actions plus anciennes</button>}
-      <p className="note">Le journal ne se modifie pas. La recherche porte sur les actions chargées.</p>
+      <p className="note">Le journal ne se modifie pas et ne s'efface pas, même lors d'une remise à zéro. La recherche porte sur les actions chargées.</p>
     </>
   );
 }

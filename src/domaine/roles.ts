@@ -65,6 +65,28 @@ export const peutVoirParametres = (u: Utilisateur): boolean => parmi(u, "superad
 export const peutPreparerCarte = (u: Utilisateur, date: string): boolean =>
   peutEncaisser(u, date) || peutEditerFiches(u) || peutValiderCarte(u);
 
+// --- Deuxième lot : finances, agents, tableau de bord
+
+export const peutVoirFinances = (u: Utilisateur): boolean =>
+  parmi(u, "superadmin", "ca_ecriture", "ca_lecture", "comptable", "directeur", "secretaire_general");
+
+/** Recettes, dépenses, change et budget. Un remplaçant n'enregistre que des cotisations. */
+export const peutSaisirFinances = (u: Utilisateur): boolean => parmi(u, "superadmin", "ca_ecriture", "comptable");
+
+const approuve = (u: Utilisateur) => parmi(u, "comptable", "directeur", "secretaire_general");
+
+export const peutApprouverDepense = (u: Utilisateur, saisiPar: string): boolean => approuve(u) && u.uid !== saisiPar;
+
+export const peutCloturer = (u: Utilisateur): boolean => parmi(u, "superadmin");
+
+/** Le conseil d'administration ne voit que le total des rémunérations. */
+export const peutVoirAgents = (u: Utilisateur): boolean => parmi(u, "superadmin", "comptable", "directeur", "secretaire_general");
+export const peutGererAgents = (u: Utilisateur): boolean => parmi(u, "superadmin", "comptable");
+export const peutApprouverPaie = (u: Utilisateur, prepareePar: string): boolean => approuve(u) && u.uid !== prepareePar;
+
+export const partieDuTableau = (u: Utilisateur): "tout" | "membres" | null =>
+  peutVoirFinances(u) ? "tout" : parmi(u, "secretaire") ? "membres" : null;
+
 const MODULES: Record<Role, string[]> = {
   superadmin: ["Finances", "Cartes et QR", "Tableau de bord", "Paramètres", "Utilisateurs", "Journal", "Sauvegarde", "Agents", "Bénéficiaires", "Projets", "Dons", "Inventaire", "Communication", "États annuels"],
   ca_ecriture: ["Finances", "Tableau de bord", "Paramètres (lecture)"],

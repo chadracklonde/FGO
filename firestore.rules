@@ -86,7 +86,7 @@ service cloud.firestore {
       allow get: if actif();
       allow create: if actif()
         && request.resource.data.keys().hasOnly(['type', 'numero', 'serie', 'pour'])
-        && request.resource.data.type in ['recu', 'membre']
+        && request.resource.data.type in ['recu', 'membre', 'depense', 'agent', 'service']
         && id == request.resource.data.type + '_' + request.resource.data.numero
         && request.resource.data.numero.matches('^[A-Z]{1,4}-[0-9]{6,9}$')
         && request.resource.data.numero.split('-')[0] == request.resource.data.serie
@@ -532,6 +532,69 @@ service cloud.firestore {
         && request.resource.data.get('par', request.auth.uid) == request.auth.uid
         && imageLegere(request.resource.data.image);
       allow delete: if aRole(['superadmin', 'directeur']);
+    }
+
+    // --- Finances : comptes de trésorerie, rubriques, exercices et budget
+
+    function voitFinances() {
+      return aRole(['superadmin', 'ca_ecriture', 'ca_lecture', 'comptable', 'directeur', 'secretaire_general']);
+    }
+    function saisitFinances() {
+      return aRole(['superadmin', 'ca_ecriture', 'comptable']);
+    }
+    function compteValide(id) {
+      return id is string && id.matches('^(caisse|banque|mobile)_(usd|cdf)$');
+    }
+    function anneeDe(date) {
+      return int(date.split('-')[0]);
+    }
+    function anneeClose(annee) {
+      return exists(chemin('exercices', string(annee)));
+    }
+
+    // Le solde d'ouverture ne change plus une fois son année close.
+    match /comptes/{id} {
+      function ouvertureModifiable() {
+        let c = request.resource.data;
+        return c.ouvertLe == null && c.ouverture == 0 || datePassee(c.ouvertLe) && !anneeClose(anneeDe(c.ouvertLe));
+      }
+      allow read: if voitFinances();
+      allow create, update: if administre()
+        && compteValide(id)
+        && request.resource.data.keys().hasOnly(['actif', 'ouverture', 'ouvertLe', 'taux'])
+        && request.resource.data.actif is bool
+        && request.resource.data.ouverture is int && request.resource.data.ouverture >= 0
+        && (request.resource.data.taux == null || request.resource.data.taux is number && request.resource.data.taux > 0)
+        && (resource != null && !champsModifies().hasAny(['ouverture', 'ouvertLe', 'taux'])
+          || ouvertureModifiable() && (resource == null || resource.data.ouvertLe == null || !anneeClose(anneeDe(resource.data.ouvertLe))));
+    }
+
+    match /rubriques/{id} {
+      allow read: if voitFinances();
+      allow create, update: if administre()
+        && id.matches('^[a-z0-9_]{1,40}$')
+        && request.resource.data.keys().hasOnly(['nom', 'sens', 'active'])
+        && request.resource.data.nom is string && request.resource.data.nom.size() > 0 && request.resource.data.nom.size() < 100
+        && request.resource.data.sens in ['recette', 'depense']
+        && request.resource.data.active is bool
+        && (resource == null || resource.data.sens == request.resource.data.sens);
+    }
+
+    // Une année close le reste. Ce qui arrive ensuite compte dans l'année ouverte : rien n'est refusé pour cela.
+    match /exercices/{annee} {
+      function soldesEntiers(s) {
+        return s.keys().hasOnly(['caisse_usd', 'caisse_cdf', 'banque_usd', 'banque_cdf', 'mobile_usd', 'mobile_cdf'])
+          && s.caisse_usd is int && s.caisse_cdf is int && s.banque_usd is int && s.banque_cdf is int && s.mobile_usd is int && s.mobile_cdf is int;
+      }
+      allow read: if voitFinances();
+      allow create: if administre()
+        && request.resource.data.keys().hasOnly(['annee', 'soldes', 'taux', 'par', 'parNom', 'le'])
+        && request.resource.data.annee is int && annee == string(request.resource.data.annee)
+        && request.resource.data.annee < (request.time + duration.value(2, 'h')).year()
+        && soldesEntiers(request.resource.data.soldes)
+        && request.resource.data.taux is number && request.resource.data.taux > 0
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.le == request.time;
     }
   }
 }

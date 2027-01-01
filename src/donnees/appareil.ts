@@ -5,11 +5,10 @@ import { formatNumero, serieSuivante } from "../domaine/numeros";
 import { auth, configuration, db } from "./firebase";
 import { lireSaisies, retirerSaisie } from "./rejets";
 
-interface Appareil {
-  serie: string;
-  recu: number;
-  membre: number;
-}
+/** Chaque type a sa propre suite de numéros sur l'appareil. */
+export type TypeDeNumero = "recu" | "membre" | "depense" | "agent" | "service";
+
+type Appareil = { serie: string } & Record<"recu" | "membre", number> & Partial<Record<TypeDeNumero, number>>;
 
 const cle = (uid: string) => `fgo:appareil:${configuration.projectId}:${uid}`;
 
@@ -63,22 +62,23 @@ export async function viderAppareil(uid: string): Promise<void> {
 }
 
 /** Prend le prochain numéro de l'appareil et le réserve dans le lot, ce qui interdit les doublons. */
-export function prochainNumero(lot: WriteBatch, uid: string, type: "recu" | "membre", pour: string): string {
+export function prochainNumero(lot: WriteBatch, uid: string, type: TypeDeNumero, pour: string): string {
   const a = lireAppareil(uid);
   if (!a) throw new Error("Cet appareil n'a pas encore de série de numéros. Connectez-le à internet.");
-  a[type]++;
+  const suivant = (a[type] ?? 0) + 1;
+  a[type] = suivant;
   localStorage.setItem(cle(uid), JSON.stringify(a));
-  const numero = formatNumero(a.serie, a[type]);
+  const numero = formatNumero(a.serie, suivant);
   reserverNumero(lot, type, numero, pour);
   return numero;
 }
 
 /** Réserve un numéro déjà attribué, quand une saisie refusée est renvoyée. */
-export function reserverNumero(lot: WriteBatch, type: "recu" | "membre", numero: string, pour: string): void {
+export function reserverNumero(lot: WriteBatch, type: TypeDeNumero, numero: string, pour: string): void {
   lot.set(doc(db, "numeros", `${type}_${numero}`), { type, numero, serie: numero.split("-")[0], pour });
 }
 
 /** Vrai si le serveur connaît déjà ce numéro. Hors ligne, il est supposé libre : le serveur tranchera. */
-export async function numeroPris(type: "recu" | "membre", numero: string): Promise<boolean> {
+export async function numeroPris(type: TypeDeNumero, numero: string): Promise<boolean> {
   return (await getDocFromServer(doc(db, "numeros", `${type}_${numero}`)).catch(() => null))?.exists() ?? false;
 }

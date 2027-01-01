@@ -10,7 +10,7 @@ import "./carte.css";
 // Échelle du dessin : 10 pixels pour 1 mm. Aucun texte sous 20 pixels (5,5 points) à la taille normale.
 
 /** Réduit le texte jusqu'à ce qu'il tienne dans sa zone. */
-function Ajuste({ className, style, children }: { className?: string; style: CSSProperties; children: ReactNode }) {
+export function Ajuste({ className, style, children }: { className?: string; style: CSSProperties; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const e = ref.current!;

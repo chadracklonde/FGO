@@ -37,7 +37,7 @@ export interface ReglagesAgents {
   telephonePerte: string;
 }
 
-export const lireReglagesAgents = (d: Partial<ReglagesAgents> | undefined): ReglagesAgents => ({ actif: false, validiteMois: 12, telephonePerte: "", ...d });
+export const lireReglagesAgents = (d: Partial<ReglagesAgents> | undefined): ReglagesAgents => ({ actif: true, validiteMois: 12, telephonePerte: "", ...d });
 
 /** Même jour, `mois` mois plus tard, sans dépasser la fin de l'engagement. */
 export function finDeValidite(delivreeLe: string, mois: number, finEngagement: string | null): string {
@@ -92,6 +92,22 @@ export const SUPPORTS: Record<Support, string> = {
   a4: "Feuille A4 à découper",
 };
 export const controlerImpression = (support: Support | null): string[] => (support ? [] : ["Cochez le support d'impression."]);
+
+export type EtatService = "sans" | "a_valider" | "validee" | "imprimee" | "suspendue" | "perdue" | "annulee";
+
+export const ETATS_SERVICE: Record<EtatService, [texte: string, cls: string]> = {
+  sans: ["Pas de carte", ""], a_valider: ["À valider", "warn"], validee: ["Validée", "ok"], imprimee: ["Imprimée", "ok"],
+  suspendue: ["Suspendue", "warn"], perdue: ["Perdue", "bad"], annulee: ["Annulée", "bad"],
+};
+
+/** Carte en cours d'un agent, sinon la dernière. `le` : instant de sa préparation. */
+export const carteDeLAgent = <T extends CarteDeService>(agentId: string, cartes: (T & { le?: number })[]): (T & { le?: number }) | null =>
+  cartes.filter((c) => c.agentId === agentId).sort((a, b) => Number(enCours(b)) - Number(enCours(a)) || (b.le ?? Infinity) - (a.le ?? Infinity))[0] ?? null;
+
+export const enCours = (c: Pick<CarteDeService, "etat">): boolean => c.etat === "active" || c.etat === "suspendue";
+
+export const etatService = (c: CarteDeService | null, validees: Set<string>, imprimees: Set<string>): EtatService =>
+  !c ? "sans" : c.etat !== "active" ? c.etat : !validees.has(c.code) ? "a_valider" : imprimees.has(c.code) ? "imprimee" : "validee";
 
 /** Lien /s/CODE. Rend un texte vide pour un code mal formé, null pour un autre lien. */
 export function codeDeService(chemin: string): string | null {

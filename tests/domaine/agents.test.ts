@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { AGENT_VIDE, ajouterConditions, conditionsDuMois, controlerAgent, controlerConditions, controlerConge, enService, type Conditions } from "../../src/domaine/agents";
+import { AGENT_VIDE, ajouterConditions, changerConditions, conditionsDuMois, controlerAgent, controlerConditions, controlerConge, enService, type Conditions } from "../../src/domaine/agents";
 
 const c = (depuis: string, montant: number): Conditions => ({ depuis, salaire: { montant, devise: "USD" }, primes: [] });
 
@@ -27,4 +27,11 @@ test("contrôle d'une fiche, de conditions et d'un congé", () => {
   expect(controlerConditions({ depuis: "2027-01", salaire: null, primes: [] })[0]).toMatch(/salaire ou une prime/);
   expect(controlerConditions({ depuis: "2027-01", salaire: null, primes: [{ libelle: " ", montant: 0, devise: "CDF" }] })).toHaveLength(2);
   expect(controlerConge({ de: "2027-02-02", a: "2027-02-01", motif: "Repos" })).toHaveLength(1);
+});
+
+test("un changement de prime ou de salaire garde le reste des conditions", () => {
+  const avec = changerConditions([c("2027-01", 10000)], "2027-02", "Transport", { montant: 3000, devise: "USD" });
+  expect(avec).toEqual({ depuis: "2027-02", salaire: { montant: 10000, devise: "USD" }, primes: [{ libelle: "Transport", montant: 3000, devise: "USD" }] });
+  expect(changerConditions([avec], "2027-03", null, { montant: 12000, devise: "USD" }).primes).toHaveLength(1);
+  expect(changerConditions([avec], "2027-03", "transport ", { montant: 0, devise: "USD" }).primes).toEqual([]);
 });

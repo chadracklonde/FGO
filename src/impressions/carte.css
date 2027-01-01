@@ -28,3 +28,21 @@
 @media print{.carte-faces.apercu-carte{display:none!important}}
 @media screen and (max-width:379px){.carte-detail .carte-faces{zoom:.33}}
 @media screen and (min-width:900px){.carte-detail .carte-faces{zoom:.52}}
+.service .face{width:540px;height:856px}
+.service .verso{background:#fff;box-shadow:0 0 0 1px #d3dfdc}
+.face .noir{color:#14242b}
+.service .plaque{left:30px;top:12px;width:88px;height:92px;border-radius:10px;background:#fff}
+.service .plaque>*{left:8px;top:5px;width:72px;height:82px;object-fit:contain}
+.service .recto>img{max-width:none}
+.photo-service{left:170px;top:174px;width:200px;height:236px;box-sizing:border-box;border:4px solid #083a4c;border-radius:8px;overflow:hidden;background:#cfdedb}
+.face .photo-service>*{position:static;width:100%;height:100%;object-fit:cover;display:block}
+.grand-logo{left:130px;top:46px;width:280px;height:300px}
+.service .grand-logo>*{left:0;top:0;width:280px;height:300px;object-fit:contain}
+.service-detail .carte-faces{justify-content:center;zoom:.5}
+@media(max-width:379px){.service-detail .carte-faces{zoom:.44}}
+.planche .pose{position:absolute;left:51mm;top:34mm}
+.planche .carte-faces{zoom:.37795!important;display:flex;flex-wrap:nowrap;gap:0}
+.planche .face{border-radius:0;box-shadow:none!important;break-after:auto!important}
+.planche>svg{position:absolute;inset:0}
+.planche>p{position:absolute;left:0;right:0;top:137mm;text-align:center;font-size:15px;color:#36525c}
+@media print{.service-detail .carte-faces{zoom:.37795}}

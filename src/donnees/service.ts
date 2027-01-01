@@ -45,10 +45,11 @@ export function changerEtatService(u: Utilisateur, c: CarteDeService, etat: Cart
   void envoyerLot({ uid: u.uid, action: `carte de service ${ACTIONS[etat]}`, objet: `agents/${c.agentId}`, resume: `Carte de service ${c.numero} ${ACTIONS[etat]}` }, (lot) => poserEtat(lot, c, etat, validee));
 }
 
-export function remplacerCarteService(u: Utilisateur, perdue: CarteDeService, a: Agent, photo: string, delivreeLe: string, expireLe: string): CarteDeService {
+/** `motif` : « perdue », ou « annulee » quand la carte est refaite après une modification. */
+export function remplacerCarteService(u: Utilisateur, ancienne: CarteDeService, a: Agent, photo: string, delivreeLe: string, expireLe: string, motif: "perdue" | "annulee" = "perdue"): CarteDeService {
   let carte!: CarteDeService;
-  void envoyerLot({ uid: u.uid, action: "carte de service perdue, remplacée", objet: `agents/${a.id}`, resume: `Remplacement de la carte de service ${perdue.numero}` }, (lot) => {
-    poserEtat(lot, perdue, "perdue", false);
+  void envoyerLot({ uid: u.uid, action: motif === "perdue" ? "carte de service perdue, remplacée" : "carte de service refaite", objet: `agents/${a.id}`, resume: `Remplacement de la carte de service ${ancienne.numero}` }, (lot) => {
+    poserEtat(lot, ancienne, motif, false);
     carte = poserCarte(lot, u, a, photo, delivreeLe, expireLe);
   });
   return carte;

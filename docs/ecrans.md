@@ -95,11 +95,11 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 
 | N° | Écran | État |
 |---|---|---|
-| 37 | Liste des agents | validé |
-| 38 | Fiche d'un agent | validé |
-| 39 | Paiements, primes et avances | validé |
-| 40 | Formulaire et impression de la carte de service | validé |
-| 41 | Vérification publique d'une carte de service | validé |
+| 37 | Liste des agents | validé, construit |
+| 38 | Fiche d'un agent | validé, construit |
+| 39 | Paiements, primes et avances | validé, construit |
+| 40 | Formulaire et impression de la carte de service | validé, construit |
+| 41 | Vérification publique d'une carte de service | validé, construit |
 
 ### Messagerie et forum
 
@@ -112,8 +112,8 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 
 | N° | Écran | État |
 |---|---|---|
-| 42 | Carte de service | validé |
-| 43 | Bulletin de paie | validé |
+| 42 | Carte de service | validé, construit |
+| 43 | Bulletin de paie | validé, construit |
 | 44 | États annuels | validé, construit |
 
 ## Lot 3

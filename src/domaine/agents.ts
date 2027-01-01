@@ -55,6 +55,18 @@ export const ajouterConditions = (liste: Conditions[], nouvelles: Conditions): C
 export const conditionsDuMois = (liste: Conditions[], mois: Mois): Conditions | null =>
   [...liste].sort((a, b) => a.depuis.localeCompare(b.depuis)).findLast((c) => c.depuis <= mois) ?? null;
 
+/** Nouveau salaire, ou prime du même nom. Le reste des conditions du mois ne change pas ; un montant nul retire l'élément. */
+export function changerConditions(liste: Conditions[], depuis: Mois, prime: string | null, s: Somme): Conditions {
+  const { salaire, primes } = conditionsDuMois(liste, depuis) ?? { salaire: null, primes: [] };
+  if (prime === null) return { depuis, salaire: s.montant ? s : null, primes };
+  const nom = prime.trim();
+  const autres = primes.filter((p) => p.libelle.toLowerCase() !== nom.toLowerCase());
+  return { depuis, salaire, primes: s.montant ? [...autres, { libelle: nom, ...s }] : autres };
+}
+
+/** Le dernier jour de l'engagement est arrivé. */
+export const engagementTermine = (a: Pick<Agent, "fin">, jour: string): boolean => a.fin !== null && a.fin <= jour;
+
 /** Vrai si l'engagement couvre au moins un jour du mois. */
 export const enService = (a: Pick<Agent, "debut" | "fin">, mois: Mois): boolean =>
   a.debut <= finDuMois(mois) && (a.fin === null || a.fin >= `${mois}-01`);

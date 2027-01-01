@@ -329,3 +329,5 @@ a.tag.bad{color:#8f1f14}a.tag.ok{color:#135c22}
 @media(min-width:900px){.barres{display:block}.barres.etroit{display:none}}
 .tableau-argent{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px;padding:6px 0;font-size:15px}
 .tableau-argent>:not(:nth-child(3n+1)){text-align:right}
+.document .net{display:flex;justify-content:space-between;align-items:center;background:#e6f1e8;padding:4mm;margin:8mm 0 5mm;font-size:20px;font-weight:800}
+.portrait.grand{width:140px;height:176px;align-self:center}.portrait.grand>.portrait{width:100%;height:100%}

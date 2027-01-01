@@ -4,6 +4,7 @@ import { Mention } from "./composants/Mention";
 import { useRoute } from "./composants/Route";
 import { codeDuLien } from "./domaine/publique";
 import type { Utilisateur } from "./domaine/roles";
+import { codeDeService } from "./domaine/service";
 import { definirAssistance } from "./donnees/assistance";
 import { auth } from "./donnees/firebase";
 import { FournisseurDeDonnees } from "./donnees/magasin";
@@ -23,6 +24,11 @@ import { ModifierFiche } from "./ecrans/ModifierFiche";
 import { Membres } from "./ecrans/Membres";
 import { MotDePasseOublie } from "./ecrans/MotDePasseOublie";
 import { Refusees } from "./ecrans/Refusees";
+import { Bulletin } from "./ecrans/agents/Bulletin";
+import { CarteService } from "./ecrans/agents/CarteService";
+import { FicheAgent } from "./ecrans/agents/Fiche";
+import { ListeAgents } from "./ecrans/agents/Liste";
+import { PaieDuMois } from "./ecrans/agents/Paie";
 import { AApprouver } from "./ecrans/finances/AApprouver";
 import { Budget } from "./ecrans/finances/Budget";
 import { Caisses } from "./ecrans/finances/Caisses";
@@ -43,6 +49,7 @@ import { Tableau } from "./ecrans/Tableau";
 import { TicketDeCaisse } from "./ecrans/TicketDeCaisse";
 import { Souches } from "./ecrans/Souches";
 import { VerificationCarte, VerificationRecu } from "./ecrans/Verification";
+import { VerificationService } from "./ecrans/VerificationService";
 import { Versements } from "./ecrans/Versements";
 
 function Ecran() {
@@ -78,12 +85,20 @@ function Ecran() {
   if (chemin === "/finances/budget") return <Budget />;
   if (chemin === "/finances/etats") return <EtatsAnnuels />;
   if (chemin === "/parametres/modeles") return <Modeles />;
+  if (chemin === "/agents") return <ListeAgents />;
+  if (chemin === "/agents/fiche") return <FicheAgent key={`${parametres.get("agent")}${parametres.get("nouveau")}`} agentId={parametres.get("agent")} nouveau={parametres.has("nouveau")} />;
+  if (chemin === "/agents/paie") return <PaieDuMois />;
+  if (chemin === "/agents/bulletin") return <Bulletin paieId={parametres.get("paie")} agentId={parametres.get("agent")} />;
+  if (chemin === "/agents/carte") return <CarteService key={parametres.get("agent")} agentId={parametres.get("agent")} />;
   if (chemin === "/tableau") return <Tableau />;
   return <Accueil />;
 }
 
 export function App() {
-  const lien = codeDuLien(useRoute().chemin);
+  const { chemin } = useRoute();
+  const service = codeDeService(chemin);
+  if (service !== null) return <VerificationService key={service} code={service} />;
+  const lien = codeDuLien(chemin);
   if (lien) return lien.type === "carte" ? <VerificationCarte key={lien.code} code={lien.code} /> : <VerificationRecu key={lien.code} code={lien.code} />;
   return <Prive />;
 }

@@ -473,6 +473,7 @@ Propositions :
 - Les images ne sont jamais placées dans le dépôt GitHub.
 - Une image imprimée peut être recopiée. Le QR code permet de vérifier le document dans la base, une fois la saisie synchronisée.
 - La page de vérification d'un reçu montre seulement son numéro, sa date, son montant et s'il est annulé. Celle d'un reçu de don montre la même chose, avec la valeur estimée pour un don en nature, sans le nom du donateur.
+- À valider (écrans 82 à 85) : la page du code QR montrerait tous les détails du reçu imprimé, avec le nom du membre ou du donateur (un donateur anonyme le reste). Elle ne montrerait ni téléphone, ni adresse, ni signature, ni sceau. Les reçus émis avant ce changement garderaient la page courte. La règle ci-dessus s'applique tant que ces écrans ne sont pas validés.
 
 ## 8. Utilisateurs et droits d'accès
 

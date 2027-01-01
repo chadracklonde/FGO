@@ -171,6 +171,8 @@ La RDC est membre de l'OHADA. Le référentiel applicable est donc le SYCEBNL (s
 - Un compte lié à un projet ne paie que les dépenses de ce projet. Les dépenses suivent le circuit habituel.
 - Son solde figure à part. Il se rapproche et se clôture comme les autres.
 - Il se renomme et se ferme quand son solde est à zéro. Il ne se supprime pas, sauf par le super administrateur.
+- À valider : un compte spécial est alimenté par une recette directe, ou par un virement depuis un compte général de même devise approuvé par le Directeur exécutif ; il se renomme à tout moment, et la fermeture reste possible à solde nul seulement.
+- À valider : une situation générale, visible par les mêmes profils que les finances et exportable en tableur et en PDF, réunit tous les comptes par type et par devise, avec la part réservée aux comptes spéciaux, le disponible et un équivalent en dollars estimé au dernier taux saisi (les états gardent le taux de chaque opération).
 
 #### Circuit des dépenses
 

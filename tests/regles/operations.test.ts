@@ -14,14 +14,14 @@ let env: RulesTestEnvironment;
 beforeAll(async () => { env = await ouvrir(); });
 afterAll(() => env.cleanup());
 beforeEach(async () => {
-  await semer(env, { ...APPAREILS, "membres/m1": ficheTest(), "rubriques/loyer": { nom: "Loyer", sens: "depense", active: true }, "rubriques/don": { nom: "Dons", sens: "recette", active: true }, "rubriques/cotisation": { nom: "Cotisations", sens: "recette", active: true } });
+  await semer(env, { ...APPAREILS, "membres/m1": ficheTest(), "rubriques/loyer": { nom: "Loyer", sens: "depense", active: true }, "rubriques/autre_recette": { nom: "Autres recettes", sens: "recette", active: true }, "rubriques/cotisation": { nom: "Cotisations", sens: "recette", active: true } });
   oublier();
 });
 const image = "data:image/webp;base64,AAAA";
 const ok = async () => expect(await refusees()).toEqual([]);
 const non = async () => expect(await refusees()).toHaveLength(1);
 
-const r = { rubrique: "don", libelle: "Don fictif", compte: "caisse_cdf" as const, montant: 14000, devise: "CDF" as const, taux: 2800, tauxConfirme: true, date: "2026-12-01" };
+const r = { rubrique: "autre_recette", libelle: "Recette fictive", compte: "caisse_cdf" as const, montant: 14000, devise: "CDF" as const, taux: 2800, tauxConfirme: true, date: "2026-12-01" };
 const m = { de: "caisse_usd" as const, vers: "caisse_cdf" as const, montantDe: 333, montantVers: 9500, taux: 0, date: "2026-12-01", libelle: "" };
 const recette = (uid: string, o = {}) => enregistrerRecette(comme(env, uid), { ...r, ...o });
 const mouvement = (uid: string, o = {}) => enregistrerMouvement(comme(env, uid), { ...m, ...o });

@@ -72,6 +72,17 @@ test("le même signal n'envoie rien la seconde fois ; une demande refaite écrit
   expect(courriels).toHaveLength(4);
 });
 
+test("une sortie de bien prévient la direction, puis le Président après l'avis", () => {
+  base["sorties/b1_1"] = { explication: "Secret" };
+  base["avis_sorties/b1_1"] = { favorable: true };
+  base["annuaire/president"] = { nom: "p", email: "president@exemple.org", role: "president", actif: true };
+  expect(signal("comptable", "sortie", "b1_1")).toEqual({ etat: "envoye" });
+  expect(destinataires()).toEqual(["directeur@exemple.org", "secretaire_general@exemple.org"]);
+  courriels = [];
+  expect(signal("directeur", "avis_sortie", "b1_1")).toEqual({ etat: "envoye" });
+  expect(destinataires()).toEqual(["president@exemple.org"]);
+});
+
 test("jeton refusé, compte inactif, objet absent ou demande mal formée : aucun envoi", () => {
   expect(signal("comptable", "depense", "absente")).toEqual({ etat: "introuvable" });
   expect(signal("comptable", "depense", "../utilisateurs/ca")).toEqual({ etat: "invalide" });

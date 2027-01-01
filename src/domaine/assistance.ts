@@ -22,13 +22,14 @@ export interface AuNomDe {
   assistance?: string;
 }
 
-export type Portee = "membres" | "finances" | "agents" | "projets" | "admin";
+export type Portee = "membres" | "finances" | "agents" | "projets" | "inventaire" | "admin";
 
 /** Qui lit la trace : les mêmes personnes que l'objet. */
 export function porteeDe(objet: string): Portee {
   if (/^(membres|versements)\//.test(objet)) return "membres";
-  if (/^(depenses|ecritures|mouvements|comptages|budgets|exercices)\//.test(objet)) return "finances";
+  if (/^(depenses|ecritures|mouvements|comptages|budgets|exercices|dons|donateurs)\//.test(objet)) return "finances";
   if (/^(agents|paies|conges|remunerations)\//.test(objet)) return "agents";
+  if (/^(biens|sorties|inventaires)\//.test(objet)) return "inventaire";
   return /^(projets|activites|demandes_financement|rapports)\//.test(objet) ? "projets" : "admin";
 }
 

@@ -6,7 +6,7 @@ import { auth, configuration, db } from "./firebase";
 import { lireSaisies, retirerSaisie } from "./rejets";
 
 /** Chaque type a sa propre suite de numéros sur l'appareil. */
-export type TypeDeNumero = "recu" | "membre" | "depense" | "agent" | "service" | "beneficiaire" | "dossier";
+export type TypeDeNumero = "recu" | "membre" | "depense" | "agent" | "service" | "beneficiaire" | "dossier" | "don" | "bien";
 
 type Appareil = { serie: string } & Record<"recu" | "membre", number> & Partial<Record<TypeDeNumero, number>>;
 

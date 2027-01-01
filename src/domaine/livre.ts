@@ -25,6 +25,8 @@ export interface Ecriture {
   depenseId?: string;
   paieId?: string;
   avanceId?: string;
+  /** Don en argent : même identifiant. */
+  donId?: string;
   projetId?: string;
 }
 

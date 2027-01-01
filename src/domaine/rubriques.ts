@@ -29,8 +29,8 @@ export const RUBRIQUES_DE_DEPART: Rubrique[] = (
   ] as [string, string, Sens][]
 ).map(([id, nom, sens]) => ({ id, nom, sens, active: true }));
 
-/** Remplies par un encaissement, une avance ou une liste de paie. */
-export const RUBRIQUES_RESERVEES = ["adhesion", "cotisation", "remuneration", "avance"];
+/** Remplies par un encaissement, un don, une avance ou une liste de paie. */
+export const RUBRIQUES_RESERVEES = ["adhesion", "cotisation", "remuneration", "avance", "don"];
 
 export const rubriquesASaisir = (rubriques: Rubrique[], sens: Sens): Rubrique[] =>
   rubriques.filter((r) => r.sens === sens && r.active && !RUBRIQUES_RESERVEES.includes(r.id));

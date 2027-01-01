@@ -42,7 +42,7 @@ type Remplir = (lot: WriteBatch, lien: AuNomDe) => void;
 export const decision = (u: Utilisateur, lien: AuNomDe) => ({ par: u.uid, le: serverTimestamp(), absenceDirecteur: auNom(u).role === "secretaire_general", ...lien });
 
 /** Le journal nomme les opérations des finances, des agents et des modules suivants par leur résumé. */
-const precision = (t: Omit<Trace, "resume"> & { resume?: string }) => t.detail ?? (["Finances", "Agents", "Projets", "Bénéficiaires", "Conseil", "Courrier"].includes(typeDAction(t)) ? t.resume : undefined);
+const precision = (t: Omit<Trace, "resume"> & { resume?: string }) => t.detail ?? (["Finances", "Agents", "Projets", "Bénéficiaires", "Conseil", "Courrier", "Dons", "Inventaire", "Communication"].includes(typeDAction(t)) ? t.resume : undefined);
 
 /**
  * Ligne du journal d'une opération. Pour le super administrateur, elle porte son motif, et `traces` la désigne :

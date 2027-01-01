@@ -5,8 +5,8 @@ import { accepte, en, ouvrir, refuse, semer } from "./outils";
 
 vi.mock("../../src/donnees/firebase", async () => (await import("./application")).fauxFirebase);
 import { COLLECTIONS_DES_ORIENTATIONS, COLLECTIONS_DU_LOT_2 } from "../../src/domaine/administration";
-import { peutVoirAgents, peutVoirFinances, peutVoirPaie } from "../../src/domaine/roles";
-import { mesConversations, sourceSuivie, SUIVI_AGENTS, SUIVI_FICHES, SUIVI_FINANCES } from "../../src/donnees/suivi";
+import { peutVoirAgents, peutVoirDons, peutVoirFinances, peutVoirInventaire, peutVoirPaie } from "../../src/domaine/roles";
+import { mesConversations, sourceSuivie, SUIVI_AGENTS, SUIVI_DONS, SUIVI_FICHES, SUIVI_FINANCES, SUIVI_INVENTAIRE } from "../../src/donnees/suivi";
 import { APPAREILS, comme, oublier } from "./application";
 
 let env: RulesTestEnvironment;
@@ -20,7 +20,7 @@ test("le super admin lit tout ce qui est à sauvegarder, réponses du forum comp
 });
 
 test("chaque écoute des finances et des agents est permise aux rôles qui voient l'écran, et à eux seuls", async () => {
-  for (const [collections, voit, portee] of [[SUIVI_FINANCES, peutVoirFinances, "finances"], [SUIVI_AGENTS, peutVoirPaie, "agents"], [SUIVI_FICHES, peutVoirAgents, "agents"]] as const)
+  for (const [collections, voit, portee] of [[SUIVI_FINANCES, peutVoirFinances, "finances"], [SUIVI_AGENTS, peutVoirPaie, "agents"], [SUIVI_FICHES, peutVoirAgents, "agents"], [SUIVI_DONS, peutVoirDons, "finances"], [SUIVI_INVENTAIRE, peutVoirInventaire, "inventaire"]] as const)
     for (const uid of UIDS) {
       const permis = voit(comme(env, uid));
       for (const c of Object.keys(collections)) {
@@ -28,6 +28,8 @@ test("chaque écoute des finances et des agents est permise aux rôles qui voien
         if (!permis && (c === "ecritures" || c === "delegations")) continue;
         // Ces deux profils suivent l'état de leurs dépenses, sans les montants.
         if (!permis && (uid === "projets" || uid === "genre") && ["decisions_depenses", "decisions_finances"].includes(c)) continue;
+        // Le secrétaire administratif y voit les dépenses et les dons annulés, pour l'inventaire ; le conseil a les finances.
+        if (!permis && ["secretaire", "ca", "lecteur"].includes(uid) && c === "decisions_finances") continue;
         // L'administrateur technique n'a pas ces écrans, mais lit pour la sauvegarde ; le secrétaire administratif lit les fiches.
         if (!permis && (uid === "technique" || uid === "secretaire" && portee === "agents" && c in SUIVI_FICHES)) continue;
         await (permis ? accepte : refuse)(getDocs(sourceSuivie(c, portee))).catch((e: unknown) => { throw new Error(`${uid}, ${c}`, { cause: e }); });

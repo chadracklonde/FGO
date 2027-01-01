@@ -9,6 +9,8 @@ import type { Validation } from "../domaine/carte";
 import { lireComptes, type CompteDeTresorerie } from "../domaine/comptes";
 import type { Controle } from "../domaine/controle";
 import type { AvisDepense, DecisionDepense, Depense } from "../domaine/depenses";
+import type { Don, Donateur } from "../domaine/dons";
+import { situationDuBien, type Achat, type Bien, type Inventaire, type Pointage, type Sortie } from "../domaine/inventaire";
 import { tenirLivre, type Ecriture, type Exercice, type Mouvement } from "../domaine/livre";
 import type { MarqueDesEtats } from "../domaine/etats";
 import type { Conversation, Lectures, Message, Personne, Sujet } from "../domaine/messagerie";
@@ -62,6 +64,24 @@ interface Agents {
   assistances: Assistance[];
 }
 
+interface Dons {
+  dons: Don[];
+  donateurs: Donateur[];
+}
+interface Inventaires {
+  biens: Bien[];
+  achats: Achat[];
+  sorties: Sortie[];
+  avis_sorties: Avis[];
+  decisions_sorties: DecisionDuCircuit[];
+  inventaires: Inventaire[];
+  pointages: Pointage[];
+  /** Un bien dont la dépense ou le don est annulé ne compte plus. */
+  decisions_finances: DecisionFinance[];
+  delegations: Delegation[];
+  assistances: Assistance[];
+}
+
 /** Champ qui reçoit l'identifiant du document. */
 export const SUIVI_FINANCES: Record<keyof Finances, string> = {
   ecritures: "id", comptes: "id", rubriques: "id", exercices: "id", comptages: "id", budgets: "id", transmissions_budgets: "id", avis_budgets: "id", decisions_budgets: "id", depenses: "id", avis_depenses: "id", decisions_depenses: "id", mouvements: "id", demandes_finances: "id", decisions_finances: "id", etats_annuels: "id", controles: "id", delegations: "id", assistances: "id",
@@ -69,6 +89,11 @@ export const SUIVI_FINANCES: Record<keyof Finances, string> = {
 export const SUIVI_AGENTS: Record<keyof Agents, string> = {
   agents: "id", remunerations: "id", conges: "id", agents_comptes: "id", avances: "id", paies: "id", avis_paies: "id", approbations_paies: "id", refus_paies: "id",
   cartes_service: "code", validations_service: "id", impressions_service: "id", assistances: "id",
+};
+
+export const SUIVI_DONS: Record<keyof Dons, string> = { dons: "id", donateurs: "id" };
+export const SUIVI_INVENTAIRE: Record<keyof Inventaires, string> = {
+  biens: "id", achats: "id", sorties: "id", avis_sorties: "id", decisions_sorties: "id", inventaires: "id", pointages: "id", decisions_finances: "id", delegations: "id", assistances: "id",
 };
 
 /** Le secrétaire administratif tient les fiches sans voir les sommes : ces collections lui sont fermées. */
@@ -106,6 +131,18 @@ export function useFinances(actif: boolean) {
     const annulees = datesDAnnulation(ecritures, approbations, d.decisions_finances);
     return { ...d, ecritures, comptes, annulees, livre: tenirLivre({ ecritures, mouvements: d.mouvements, exercices: d.exercices, annulees, comptes }) };
   }, [d, versements, approbations]);
+}
+
+export const useDons = (actif: boolean): Dons | null => useCollections<Dons>(SUIVI_DONS, actif, "finances");
+
+/** Biens avec leur situation : en service, sortie demandée, sortis ou annulés. */
+export function useInventaire(actif: boolean) {
+  const d = useCollections<Inventaires>(SUIVI_INVENTAIRE, actif, "inventaire");
+  return useMemo(() => {
+    if (!d) return null;
+    const annules = new Set(d.decisions_finances.filter((x) => x.approuve).map((x) => x.id));
+    return { ...d, annules, situations: new Map(d.biens.map((b) => [b.id, situationDuBien(b, { sorties: d.sorties, avis: d.avis_sorties, decisions: d.decisions_sorties, annules })])) };
+  }, [d]);
 }
 
 export function useAgents(actif: boolean): Agents | null {

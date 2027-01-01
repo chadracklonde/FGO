@@ -48,7 +48,7 @@ export function controlerMouvement(m: SaisieMouvement, aujourdhui: string): stri
 }
 
 /** Ce qu'une annulation vise. Une recette de cotisation s'annule par son reçu. */
-export type Cible = "ecritures" | "mouvements" | "depenses";
+export type Cible = "ecritures" | "mouvements" | "depenses" | "dons";
 
 export interface DemandeFinance extends AuNomDe {
   id: string;

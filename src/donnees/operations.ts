@@ -43,8 +43,10 @@ export function demanderAnnulationFinance(u: Utilisateur, cible: Cible, id: stri
   signaler(u.uid, "annulation_finance", id);
 }
 
-/** Le secrétaire général décide en déclarant l'absence du Directeur exécutif. */
-export function deciderAnnulationFinance(u: Utilisateur, d: Pick<DemandeFinance, "id" | "cible" | "rang" | "demandeePar">, approuve: boolean): void {
-  void envoyerLot({ uid: u.uid, action: approuve ? "annulation approuvée" : "annulation refusée", objet: `${d.cible}/${d.id}`, resume: `${approuve ? "Approbation" : "Refus"} d'une annulation`, saisiePar: d.demandeePar }, (lot, lien) =>
-    lot.set(doc(db, "decisions_finances", d.id), { ...decision(u, lien), approuve, rang: d.rang }));
+/** `codePublic` : reçu du don annulé, à marquer dans le même envoi. Le secrétaire général décide en déclarant l'absence du Directeur exécutif. */
+export function deciderAnnulationFinance(u: Utilisateur, d: Pick<DemandeFinance, "id" | "cible" | "rang" | "demandeePar">, approuve: boolean, codePublic?: string): void {
+  void envoyerLot({ uid: u.uid, action: approuve ? "annulation approuvée" : "annulation refusée", objet: `${d.cible}/${d.id}`, resume: `${approuve ? "Approbation" : "Refus"} d'une annulation`, saisiePar: d.demandeePar }, (lot, lien) => {
+    lot.set(doc(db, "decisions_finances", d.id), { ...decision(u, lien), approuve, rang: d.rang });
+    if (approuve && codePublic) lot.update(doc(db, "recus_publics", codePublic), { annule: true });
+  });
 }

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { ecrireEnLigne } from "./envoi";
 import { db } from "./firebase";
 
-export type Reglage = "etats" | "retenues" | "agents" | "seuils";
+export type Reglage = "etats" | "retenues" | "agents" | "seuils" | "etiquettes";
 
 /** Suit un réglage de `parametres`. Un document absent donne les valeurs de départ ; null tant que rien n'est arrivé. */
 export function useParametre<T>(id: Reglage, lire: (d: Record<string, unknown>) => T, actif = true): T | null {
@@ -12,6 +12,6 @@ export function useParametre<T>(id: Reglage, lire: (d: Record<string, unknown>) 
   return d && lire(d);
 }
 
-/** Administration technique, ou Président pour le seuil, avec internet. Le journal garde les anciennes valeurs. */
+/** Administration technique, Président pour le seuil, ou secrétaire administratif pour les étiquettes, avec internet. Le journal garde les anciennes valeurs. */
 export const enregistrerParametre = (uid: string, id: Reglage, avant: object, apres: object): Promise<void> =>
   ecrireEnLigne({ uid, action: "paramètres modifiés", objet: `parametres/${id}`, avant: { ...avant } }, (lot) => lot.set(doc(db, "parametres", id), { ...apres }));

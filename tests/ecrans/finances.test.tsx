@@ -69,16 +69,16 @@ test("écritures : totaux et filtres du mois affiché", async () => {
 test("recette : taux à confirmer, puis enregistrée une seule fois", async () => {
   afficher(<Operations />, "comptable");
   await cliquer("Saisir une recette");
-  await userEvent.selectOptions(screen.getByLabelText("Rubrique de la recette"), "don");
+  await userEvent.selectOptions(screen.getByLabelText("Rubrique de la recette"), "autre_recette");
   await remplir(/^Montant/, "100");
   await remplir(/^Taux du jour/, "2800");
-  await remplir("Libellé", "Don anonyme");
+  await remplir("Libellé", "Vente de papier");
   await cliquer("Enregistrer la recette");
   expect(screen.getByRole("alert").textContent).toContain("Je confirme ce taux");
   await userEvent.click(screen.getByLabelText(/Je confirme ce taux/));
   await cliquer("Enregistrer la recette");
   expect(faux.enregistrerRecette).toHaveBeenCalledTimes(1);
-  expect(faux.enregistrerRecette.mock.calls[0]![1]).toMatchObject({ rubrique: "don", montant: 10000, devise: "USD", taux: 2800, compte: "caisse_usd", libelle: "Don anonyme", date: jour });
+  expect(faux.enregistrerRecette.mock.calls[0]![1]).toMatchObject({ rubrique: "autre_recette", montant: 10000, devise: "USD", taux: 2800, compte: "caisse_usd", libelle: "Vente de papier", date: jour });
   expect(screen.getByRole("status").textContent).toContain("Recette enregistrée");
 });
 

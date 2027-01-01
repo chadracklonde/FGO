@@ -16,6 +16,8 @@ var IMMEDIATS = {
   avis_depense: { collection: "avis_depenses", roles: PRESIDENCE, texte: "Une dépense attend la décision du Président" },
   avis_paie: { collection: "avis_paies", roles: PRESIDENCE, texte: "Une liste de paie attend la décision du Président" },
   avis_financement: { collection: "avis_financements", roles: PRESIDENCE, texte: "Une demande de financement attend la décision du Président" },
+  sortie: { collection: "sorties", roles: DIRECTION, texte: "Une sortie de bien attend une approbation" },
+  avis_sortie: { collection: "avis_sorties", roles: PRESIDENCE, texte: "Une sortie de bien attend la décision du Président" },
   // L'identifiant du signal porte le rang, « 2027_2 » ; celui du budget, l'année seule.
   budget: { collection: "budgets", roles: ["directeur"], texte: "Un budget attend sa transmission", parAnnee: true },
   budget_transmis: { collection: "transmissions_budgets", roles: ["tresorier"], texte: "Un budget attend l'avis du Trésorier général" },

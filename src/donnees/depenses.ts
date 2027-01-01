@@ -56,7 +56,11 @@ export function saisirDepense(u: Utilisateur, s: SaisieDepense & { montant: numb
 export function payerDepense(u: Utilisateur, d: Depense, s: SaisiePaiement): void {
   void envoyerLot(
     { uid: u.uid, action: "dépense payée", objet: `depenses/${d.id}`, resume: `Paiement de la dépense ${d.numero}`, donnees: s },
-    (lot) => poserPaiement(lot, u, d, s),
+    (lot) => {
+      poserPaiement(lot, u, d, s);
+      // Le secrétaire administratif ne lit pas les dépenses : cette copie lui dit lesquelles peuvent entrer à l'inventaire.
+      if (!d.aide && d.rubrique !== "avance") lot.set(doc(db, "achats", d.id), { numero: d.numero, libelle: d.libelle, date: s.date, cents: equivalentCents(d.montant, d.devise, s.taux) });
+    },
   );
 }
 

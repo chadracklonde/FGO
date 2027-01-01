@@ -29,6 +29,15 @@ test("chaque nouveau profil a son module ; les dossiers sensibles restent à deu
   expect(qui(r.peutSupprimer)).toEqual(["superadmin"]);
 });
 
+test("dons : le comptable tient, la direction et le trésorier consultent ; inventaire : le secrétaire administratif tient", () => {
+  expect(qui(r.peutVoirDons)).toEqual(["president", "tresorier", "secretaire_general", "directeur", "comptable", "superadmin"]);
+  expect(qui(r.peutTenirDons)).toEqual(["comptable", "superadmin"]);
+  expect(qui(r.peutVoirInventaire)).toEqual(["president", "tresorier", "secretaire_general", "directeur", "comptable", "secretaire", "superadmin"]);
+  expect(qui(r.peutTenirInventaire)).toEqual(["secretaire", "superadmin"]);
+  expect(qui(r.peutVoirEnvois)).toEqual(["president", "tresorier", "directeur", "comptable", "secretaire", "superadmin"]);
+  expect(qui(r.peutEnvoyer)).toEqual(["comptable", "secretaire", "superadmin"]);
+});
+
 test("l'administrateur technique n'attribue pas le compte de secours et ne touche pas au sien", () => {
   const t = u("admin_technique");
   expect(r.rolesAttribuables(t)).not.toContain("superadmin");

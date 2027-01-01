@@ -1,11 +1,13 @@
 import { COLLECTIONS_SAUVEGARDEES } from "./administration";
 import { nomDuCompte, type CompteId } from "./comptes";
+import { nomDuDonateur, numeroDeDon, type Don } from "./dons";
+import { numeroDeBien, type Bien } from "./inventaire";
 import { nomComplet, numeroDeFiche, type Membre } from "./membre";
 import { formatDate } from "./mois";
 import { formatMontant } from "./montants";
 
 /** Document lié : par son chemin, par un champ qui porte l'identifiant, ou par un autre genre à parcourir. */
-export type Lien = { chemin: string } | { dans: string; champ: string; vaut: string } | { genre: string; id: string };
+export type Lien = { chemin: string } | { dans: string; champ: string; vaut: string | number } | { genre: string; id: string };
 type Donnees = Record<string, unknown>;
 
 const memes = (id: string, ...collections: string[]): Lien[] => collections.map((c) => ({ chemin: `${c}/${id}` }));
@@ -18,7 +20,7 @@ const LIENS: Record<string, (id: string, d: Donnees) => Lien[]> = {
   cartes_membres: (id) => memes(id, "cartes", "validations_cartes", "impressions_cartes"),
   versements: (id, d) => [...(d.codePublic ? memes(d.codePublic as string, "recus_publics") : []), { genre: "recus", id: (d.recuId as string) ?? id }],
   recus: (id) => [...lies("recuId", id, "versements", "ecritures"), ...memes(id, "carnets", "justificatifs", "annulations", "approbations", "refus_annulations", "verifications", "ecarts")],
-  depenses: (id) => [...lies("depenseId", id, "pieces"), ...memes(id, "avis_depenses", "decisions_depenses", "ecritures", "demandes_finances", "decisions_finances"), ...controles(id)],
+  depenses: (id) => [...lies("depenseId", id, "pieces"), ...memes(id, "avis_depenses", "decisions_depenses", "ecritures", "demandes_finances", "decisions_finances", "achats", "biens"), ...controles(id)],
   ecritures: (id) => [...memes(id, "demandes_finances", "decisions_finances"), ...controles(id)],
   mouvements: (id) => [...memes(id, "demandes_finances", "decisions_finances"), ...controles(id)],
   comptages: (id) => [...memes(id, "copies_comptages"), ...controles(id)],
@@ -37,6 +39,11 @@ const LIENS: Record<string, (id: string, d: Donnees) => Lien[]> = {
   proces_verbaux: (id) => [...memes(id, "copies_conseil"), ...lies("pv", id, "actes")],
   actes: (id) => memes(id, "validations_actes"),
   courriers: (id) => memes(id, "copies_courriers"),
+  donateurs: (id) => lies("donateurId", id, "dons"),
+  dons: (id, d) => [...memes(id, "pieces_dons", "ecritures", "biens", "demandes_finances", "decisions_finances"), ...(d.codePublic ? memes(d.codePublic as string, "recus_publics") : [])],
+  biens: (id) => lies("bienId", id, "sorties", "pointages"),
+  sorties: (id) => memes(id, "avis_sorties", "decisions_sorties"),
+  inventaires: (id) => [{ dans: "pointages", champ: "annee", vaut: Number(id) }],
   archives: (id) => memes(id, "copies_archives"),
 };
 export const liensDe = (collection: string, id: string, d: Donnees): Lien[] => LIENS[collection]?.(id, d) ?? [];
@@ -70,10 +77,15 @@ export const GENRES: Genre[] = [
   { nom: "Acte ou décision", collection: "actes", titre: (d) => `${t(d.numero)} · ${t(d.titre)}` },
   { nom: "Courrier", collection: "courriers", titre: (d) => `${d.id} · ${t(d.objet)}` },
   { nom: "Document d'archives", collection: "archives", titre: (d) => `${d.id} · ${t(d.titre)}` },
+  { nom: "Donateur, avec ses dons", collection: "donateurs", titre: (d) => t(d.nom) },
+  { nom: "Don, avec sa recette ou son bien", collection: "dons", titre: (d) => `${numeroDeDon(d as unknown as Don)} · ${nomDuDonateur(d as unknown as Don)}` },
+  { nom: "Bien de l'inventaire, avec ses sorties", collection: "biens", titre: (d) => `${numeroDeBien(d as unknown as Bien)} · ${t(d.designation)}` },
+  { nom: "Inventaire annuel", collection: "inventaires", titre: (d) => d.id },
+  { nom: "Envoi de messages", collection: "envois", titre: (d) => t(d.modele) },
   { nom: "Sujet du forum", collection: "sujets", titre: (d) => t(d.titre) },
 ];
 /** Une écriture née d'un reçu, d'une dépense ou d'une paie se supprime avec eux. */
-export const supprimableSeule = (g: Genre, d: Donnees & { id: string }): boolean => g.collection !== "ecritures" || !(d.recuId || d.depenseId || d.versementId || d.id.startsWith("paie_"));
+export const supprimableSeule = (g: Genre, d: Donnees & { id: string }): boolean => g.collection !== "ecritures" || !(d.recuId || d.depenseId || d.versementId || d.donId || d.id.startsWith("paie_"));
 
 const GARDEES = ["parametres", "categories", "rubriques", "utilisateurs", "annuaire", "appareils", "journal", "assistances"];
 /** Collections vidées par la remise à zéro. Les dossiers sensibles et les numéros suivent à part. */

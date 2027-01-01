@@ -62,6 +62,7 @@ export const COLLECTIONS_DES_ORIENTATIONS = [
   "projets", "activites", "validations_activites", "indicateurs", "mesures", "rapports", "depenses_rapports", "receptions_rapports", "demandes_financement", "avis_financements", "decisions_financements",
   "beneficiaires", "suivis", "associations_feminines", "aides", "decharges", "accompagnements", "formations", "validations_sociales", "statistiques_sociales",
   "proces_verbaux", "copies_conseil", "actes", "validations_actes", "courriers", "copies_courriers", "archives", "copies_archives",
+  "donateurs", "dons", "pieces_dons", "achats", "biens", "sorties", "avis_sorties", "decisions_sorties", "inventaires", "pointages", "envois",
 ] as const;
 
 /** Dossiers d'enfants et de familles : seuls la chargée genre et le Directeur exécutif les lisent. Ils ne vont dans aucune sauvegarde. */
@@ -70,7 +71,7 @@ export const COLLECTION_SENSIBLE = "dossiers_sensibles";
 /** Les signatures, les copies publiques et les réservations de numéros n'y sont pas : elles se refont. */
 export const COLLECTIONS_SAUVEGARDEES: readonly string[] = [...COLLECTIONS_DU_LOT_1, ...COLLECTIONS_DU_LOT_2, ...COLLECTIONS_DES_ORIENTATIONS];
 
-export const TYPES_DACTION = ["Versements", "Fiches", "Cartes", "Finances", "Agents", "Projets", "Bénéficiaires", "Conseil", "Courrier", "Messages", "Suppressions", "Paramètres"] as const;
+export const TYPES_DACTION = ["Versements", "Fiches", "Cartes", "Finances", "Agents", "Projets", "Bénéficiaires", "Conseil", "Courrier", "Dons", "Inventaire", "Communication", "Messages", "Suppressions", "Paramètres"] as const;
 export type TypeDAction = (typeof TYPES_DACTION)[number];
 
 const TYPE_DE_LA_COLLECTION: Record<string, TypeDAction> = {
@@ -79,6 +80,7 @@ const TYPE_DE_LA_COLLECTION: Record<string, TypeDAction> = {
   projets: "Projets", activites: "Projets", indicateurs: "Projets", mesures: "Projets", rapports: "Projets", demandes_financement: "Projets",
   beneficiaires: "Bénéficiaires", suivis: "Bénéficiaires", associations_feminines: "Bénéficiaires", aides: "Bénéficiaires", accompagnements: "Bénéficiaires", formations: "Bénéficiaires", dossiers_sensibles: "Bénéficiaires",
   delegations: "Conseil", proces_verbaux: "Conseil", actes: "Conseil", courriers: "Courrier", archives: "Courrier",
+  dons: "Dons", donateurs: "Dons", biens: "Inventaire", sorties: "Inventaire", inventaires: "Inventaire", envois: "Communication",
   agents: "Agents", conges: "Agents", avances: "Agents", paies: "Agents", cartes_service: "Cartes", messagerie: "Messages",
 };
 

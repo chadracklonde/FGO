@@ -160,6 +160,16 @@ export const peutTenirConseil = (u: Utilisateur): boolean => parmi(u, "superadmi
 export const peutVoirCourrier = (u: Utilisateur): boolean => parmi(u, "superadmin", "president", "secretaire_general", "directeur", "secretaire");
 export const peutTenirCourrier = (u: Utilisateur): boolean => parmi(u, "superadmin", "secretaire");
 
+// --- Dons, inventaire, communication
+
+export const peutVoirDons = (u: Utilisateur): boolean => peutVoirControle(u);
+export const peutTenirDons = (u: Utilisateur): boolean => parmi(u, "superadmin", "comptable");
+export const peutVoirInventaire = (u: Utilisateur): boolean => peutVoirDons(u) || parmi(u, "secretaire");
+export const peutTenirInventaire = (u: Utilisateur): boolean => parmi(u, "superadmin", "secretaire");
+/** Messages aux membres. Le secrétaire général n'y figure pas : il ne remplace personne pour un envoi. */
+export const peutVoirEnvois = (u: Utilisateur): boolean => parmi(u, "superadmin", "president", "tresorier", "directeur", "comptable", "secretaire");
+export const peutEnvoyer = (u: Utilisateur): boolean => parmi(u, "superadmin", "comptable", "secretaire");
+
 /** Modules avec leur écran d'entrée. */
 const MODULES: [nom: string, ecran: string, ouvert: (u: Utilisateur) => boolean][] = [
   ["Membres", "/membres", peutVoirMembres],
@@ -173,6 +183,9 @@ const MODULES: [nom: string, ecran: string, ouvert: (u: Utilisateur) => boolean]
   ["Bénéficiaires", "/beneficiaires", peutVoirChiffresSociaux],
   ["Conseil", "/conseil", peutVoirActes],
   ["Courrier", "/courrier", peutVoirCourrier],
+  ["Dons", "/dons", peutVoirDons],
+  ["Inventaire", "/inventaire", peutVoirInventaire],
+  ["Communication", "/communication", peutVoirEnvois],
   ["Messagerie", "/messages", (u) => u.actif],
   ["Paramètres", "/parametres", peutRegler],
   ["Utilisateurs", "/parametres/utilisateurs", peutVoirComptes],

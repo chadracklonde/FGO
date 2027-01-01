@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { porteeDe } from "../../src/domaine/assistance";
 import { COLLECTIONS_DU_LOT_2, COLLECTIONS_SAUVEGARDEES, decrireAvant, dernierNumero, nomDAppareil, sauvegardeEnRetard, typeDAction } from "../../src/domaine/administration";
 
 test("le type d'une action vient de son objet et de son nom", () => {
@@ -40,6 +41,13 @@ test("les actions du deuxième lot se classent à part", () => {
   for (const objet of ["depenses/d", "ecritures/e", "mouvements/m", "comptes/caisse_usd", "rubriques", "exercices/2026", "budgets/2027", "comptages/c"]) expect(typeDAction({ action: "x", objet })).toBe("Finances");
   for (const objet of ["agents/a", "paies/2027-01_1", "avances/v", "conges/c"]) expect(typeDAction({ action: "x", objet })).toBe("Agents");
   expect(typeDAction({ action: "carte de service validée", objet: "cartes_service/c" })).toBe("Cartes");
+});
+
+test("dons, inventaire et messages ont leur type au journal et leur portée", () => {
+  const objets = ["dons/d", "donateurs/x", "biens/b", "sorties/b_1", "inventaires/2027", "envois/e"];
+  expect(objets.map((objet) => typeDAction({ action: "x", objet }))).toEqual(["Dons", "Dons", "Inventaire", "Inventaire", "Inventaire", "Communication"]);
+  expect(objets.map(porteeDe)).toEqual(["finances", "finances", "inventaire", "inventaire", "inventaire", "admin"]);
+  expect(COLLECTIONS_SAUVEGARDEES).toEqual(expect.arrayContaining(["dons", "donateurs", "pieces_dons", "achats", "biens", "sorties", "avis_sorties", "decisions_sorties", "inventaires", "pointages", "envois"]));
 });
 
 test("la sauvegarde contient les deux lots", () => {

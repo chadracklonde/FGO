@@ -8,11 +8,12 @@ import { ecrireEnLigne, envoyerLot } from "./envoi";
 import { db } from "./firebase";
 import { signaler, type TypeDeSignal } from "./signaux";
 
-/** Les trois demandes qui suivent le circuit d'approbation, et leurs documents. */
+/** Les demandes qui suivent le circuit d'approbation, et leurs documents. */
 const CIRCUITS = {
   depenses: { avis: "avis_depenses", oui: "decisions_depenses", non: "decisions_depenses", signal: "avis_depense", nom: "dépense" },
   paies: { avis: "avis_paies", oui: "approbations_paies", non: "refus_paies", signal: "avis_paie", nom: "paie" },
   demandes_financement: { avis: "avis_financements", oui: "decisions_financements", non: "decisions_financements", signal: "avis_financement", nom: "demande de financement" },
+  sorties: { avis: "avis_sorties", oui: "decisions_sorties", non: "decisions_sorties", signal: "avis_sortie", nom: "sortie de bien" },
 } as const satisfies Record<string, { avis: string; oui: string; non: string; signal: TypeDeSignal; nom: string }>;
 
 /** `nom` : « dépense E-000001 », affiché dans la liste des envois. `auteur` : qui a saisi la demande. */

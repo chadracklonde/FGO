@@ -3,11 +3,13 @@ import type { Ecriture } from "../../src/domaine/livre";
 import { avecInstants, controlerMouvement, controlerRecette, datesDAnnulation, etatDemande, tauxDuChange } from "../../src/domaine/operations";
 
 const jour = "2027-03-05";
-const recette = { rubrique: "don", libelle: "Don fictif", compte: "caisse_usd" as const, montant: 5000, devise: "USD" as const, taux: 2800, tauxConfirme: true, date: "2027-03-01" };
+const recette = { rubrique: "autre_recette", libelle: "Recette fictive", compte: "caisse_usd" as const, montant: 5000, devise: "USD" as const, taux: 2800, tauxConfirme: true, date: "2027-03-01" };
 
 test("une recette se saisit dans un compte de sa devise, hors cotisations", () => {
   expect(controlerRecette(recette, jour)).toEqual([]);
   expect(controlerRecette({ ...recette, rubrique: "cotisation" }, jour)[0]).toMatch(/rubrique/);
+  // Un don s'enregistre dans le module Dons, avec son reçu.
+  expect(controlerRecette({ ...recette, rubrique: "don" }, jour)[0]).toMatch(/rubrique/);
   expect(controlerRecette({ ...recette, compte: "caisse_cdf" }, jour)[0]).toMatch(/dollars/);
   expect(controlerRecette({ ...recette, libelle: "", montant: 0 }, jour)).toHaveLength(2);
 });

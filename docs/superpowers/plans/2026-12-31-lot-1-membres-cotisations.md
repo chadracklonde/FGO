@@ -38,7 +38,7 @@ La carte d'agent (lot 2) réutilisera la mise en page, le code QR et la page pub
 
 ## Hypothèses à confirmer
 
-- La date d'adhésion est celle du premier versement d'adhésion. Les cotisations commencent le mois suivant, même si l'adhésion est soldée plus tard.
+- La date d'adhésion est celle du premier versement d'adhésion. Les cotisations commencent le mois qui suit le solde de l'adhésion (partie payée en mai, solde en juillet : première cotisation en août).
 - L'impression Bluetooth attend le modèle de l'imprimante. Jusque-là, le reçu s'imprime par la boîte d'impression du système, en 58 ou 80 mm.
 - Logo officiel reçu (image de 1 024 px sur fond blanc). Couleurs : bleu `#083a4c`, vert `#1b7a2f`. L'utiliser dans l'application, les impressions, les icônes Android et Windows.
 
@@ -175,7 +175,7 @@ expect(tarifDuMois(t, "2027-03").cotisationCents).toBe(700);
 - Consumes: `prochainNumero`, `SituationCotisant`.
 - Produces:
   - `interface Membre extends SituationCotisant` avec les champs de la section 4, `numero`, `type: "personne" | "groupe"`, `statut: "actif" | "suspendu" | "sorti"`, `situations: string[]`, `dateAdhesion: string | null`
-  - `premierMoisApresAdhesion(dateAdhesion: string): Mois`
+  - `premierMoisApresAdhesion(dateSolde: string): Mois` (date du versement qui solde l'adhésion)
   - `estMineur(dateNaissance: string, aLaDate: string): boolean`
   - `lireListe(csv: string): { lignes: {nom: string; montantCents: number; dateAdhesion: string}[]; erreurs: {ligne: number; motif: string}[] }`
   - `reduireImage(fichier: Blob, o: {largeur: number; gris: boolean; maxOctets: number}): Promise<string>`

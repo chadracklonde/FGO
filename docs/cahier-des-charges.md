@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.9, 1er janvier 2027. Nom de la plateforme à choisir.
+Version 1.10, 1er janvier 2027. Nom de la plateforme à choisir.
 
 La version 1.2 est validée, avec les points qu'elle marquait « proposition ». Les ajouts suivants viennent des demandes et réponses données depuis.
 
@@ -73,7 +73,7 @@ Reprise de l'existant (proposition) : importer la liste actuelle des adhérents 
 - Un membre peut payer une partie d'un mois. Chaque mois est alors payé, partiel ou dû.
 - Un versement solde d'abord le mois impayé le plus ancien, et le surplus passe au mois suivant, y compris sur l'année suivante.
 - Les mois impayés en décembre restent dus l'année suivante. La clôture des comptes ne les efface pas, et la fiche les affiche avec leur année.
-- Pour les membres déjà inscrits, les cotisations passées sont saisies à la main, avec leur date réelle. Chaque fiche porte le premier mois dû, prérempli avec le mois qui suit l'adhésion et modifiable.
+- Pour les membres déjà inscrits, les cotisations passées sont saisies à la main, avec leur date réelle. Chaque fiche porte le premier mois dû, prérempli avec le mois qui suit le solde de l'adhésion et modifiable.
 - La fiche montre les mois payés, les mois partiels avec leur reste et les mois dus.
 - Le reçu indique le montant versé, les mois concernés et le reste à payer.
 - Exemple avec une cotisation de 5 $ : un versement de 8 $ solde janvier et laisse 2 $ à payer sur février.
@@ -410,7 +410,7 @@ Elles précisent les sections précédentes et l'emportent en cas d'écart.
 1. L'argent reçu avant la mise en service est noté sur les fiches, sans créer de recette. Le solde d'ouverture des caisses le couvre.
 2. Un mois en retard est dû au tarif et à la catégorie de ce mois.
 3. Les membres suspendus, sortis ou exemptés par le Directeur exécutif ne doivent pas de cotisation. Un groupe a une seule cotisation et une carte.
-4. L'adhésion couvre le mois où elle est payée. Les cotisations commencent le mois suivant.
+4. L'adhésion couvre le mois où elle est entièrement payée. Les cotisations commencent le mois suivant : un membre qui paie une partie en mai et le solde en juillet cotise à partir d'août.
 5. On peut payer d'avance des mois de l'année suivante.
 6. En l'absence du Directeur exécutif, le secrétaire général vérifie les reçus et valide les cartes.
 7. Les appareils sont personnels.

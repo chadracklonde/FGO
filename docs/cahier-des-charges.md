@@ -164,6 +164,14 @@ La RDC est membre de l'OHADA. Le référentiel applicable est donc le SYCEBNL (s
 - Clôture annuelle par le comptable : l'année close n'est plus modifiable et les soldes sont reportés.
 - La clôture reste bloquée tant qu'un point n'est pas réglé : souche manquante, à vérifier ou en écart, dépense payée sans décision ou à régulariser, appareil qui n'a pas joint le serveur depuis la fin de l'année, compte non rapproché ou dont le rapprochement laisse un écart. L'application donne la liste des points. Un appareil perdu se retire dans les paramètres.
 
+#### Comptes spéciaux
+
+- En plus des six comptes, le comptable peut ouvrir un compte spécial et lui donner un nom, par exemple le compte demandé par un bailleur. Il choisit caisse, banque ou monnaie mobile, la devise, et s'il le souhaite le projet concerné.
+- Le Directeur exécutif l'approuve avant toute écriture. Le Président et le Trésorier général le voient.
+- Un compte lié à un projet ne paie que les dépenses de ce projet. Les dépenses suivent le circuit habituel.
+- Son solde figure à part. Il se rapproche et se clôture comme les autres.
+- Il se renomme et se ferme quand son solde est à zéro. Il ne se supprime pas, sauf par le super administrateur.
+
 #### Circuit des dépenses
 
 Aucune dépense n'est payée avant son approbation par l'autorité compétente. Les règles de la base l'imposent, et pas seulement l'écran.

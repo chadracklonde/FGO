@@ -13,6 +13,8 @@ const dateDAdhesion = (l: LigneDeCotisation) => l.m.dateAdhesion ?? l.e.adhesion
 const somme = <T,>(liste: T[], f: (x: T) => number) => liste.reduce((t, x) => t + f(x), 0);
 const repartir = (noms: string[]) => [...Map.groupBy(noms, (n) => n)].map(([nom, x]) => ({ nom, n: x.length })).sort((a, b) => b.n - a.n || a.nom.localeCompare(b.nom, "fr"));
 
+const estExempte = (l: LigneDeCotisation, mois: Mois) => (l.m.exemptions ?? []).some((x) => x.de <= mois && (!x.a || x.a >= mois));
+
 /** Catégories et situations des membres actifs. Une personne peut avoir plusieurs situations. */
 export function tableauDesMembres(lignes: LigneDeCotisation[], jour: string) {
   const actifs = lignes.filter((l) => l.m.statut === "actif");
@@ -21,6 +23,8 @@ export function tableauDesMembres(lignes: LigneDeCotisation[], jour: string) {
   return {
     actifs: actifs.length,
     parStatut: { actif: compter("actif"), suspendu: compter("suspendu"), sorti: compter("sorti") },
+    /** Parmi les actifs, ceux qui ne cotisent pas ce mois-ci. */
+    exemptes: actifs.filter((l) => estExempte(l, moisDe(jour))).length,
     parCategorie: repartir(actifs.map((l) => l.categorie)),
     parSituation: repartir(actifs.flatMap((l) => l.m.situations)),
     adhesionsDuMois: adhesions(jour.slice(0, 7)),
@@ -59,6 +63,7 @@ export function tableauDeLArgent(livre: LigneDuLivre[], comptes: CompteDeTresore
     annee: totaux(annee),
     soldes: soldes(livre, comptes),
     /** Seul chiffre de la paie que voit le conseil d'administration. */
+    remunerationsDuMoisCents: totaux(livre.filter((l) => l.rubrique === "remuneration" && l.date.startsWith(jour.slice(0, 7)))).depenses.cents,
     remunerationsCents: totaux(annee.filter((l) => l.rubrique === "remuneration")).depenses.cents,
   };
 }

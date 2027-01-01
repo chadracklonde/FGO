@@ -21,7 +21,7 @@ const nouveau = ligne({ id: "m2", situations: ["Orphelin"], dateAdhesion: "2027-
 
 test("membres : un suspendu n'est pas dans le total actif", () => {
   expect(tableauDesMembres([ligne({}), nouveau, suspendu], jour)).toEqual({
-    actifs: 2, parStatut: { actif: 2, suspendu: 1, sorti: 0 }, parCategorie: [{ nom: "Membre physique", n: 2 }], parSituation: [{ nom: "Orphelin", n: 1 }], adhesionsDuMois: 1, adhesionsDeLAnnee: 1,
+    actifs: 2, parStatut: { actif: 2, suspendu: 1, sorti: 0 }, exemptes: 0, parCategorie: [{ nom: "Membre physique", n: 2 }], parSituation: [{ nom: "Orphelin", n: 1 }], adhesionsDuMois: 1, adhesionsDeLAnnee: 1,
   });
 });
 

@@ -25,11 +25,12 @@ export function useRoute(): { chemin: string; parametres: URLSearchParams } {
   return { chemin, parametres: new URLSearchParams(recherche) };
 }
 
-export function Lien({ a, className, courant, children }: { a: string; className?: string; courant?: boolean; children: ReactNode }) {
+export function Lien({ a, className, courant, titre, children }: { a: string; titre?: string; className?: string; courant?: boolean; children: ReactNode }) {
   return (
     <a
       href={a}
       className={className}
+      aria-label={titre}
       aria-current={courant ? "page" : undefined}
       onClick={(e) => {
         if (e.ctrlKey || e.metaKey || e.shiftKey) return;

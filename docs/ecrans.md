@@ -78,7 +78,7 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 
 | N° | Écran | État |
 |---|---|---|
-| 30 | Tableau de bord | validé |
+| 30 | Tableau de bord | validé, construit |
 
 ### Finances
 

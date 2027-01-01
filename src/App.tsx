@@ -39,6 +39,7 @@ import { PagePublique } from "./ecrans/parametres/PagePublique";
 import { Sauvegarde } from "./ecrans/parametres/Sauvegarde";
 import { Signature } from "./ecrans/parametres/Signature";
 import { Utilisateurs } from "./ecrans/parametres/Utilisateurs";
+import { Tableau } from "./ecrans/Tableau";
 import { TicketDeCaisse } from "./ecrans/TicketDeCaisse";
 import { Souches } from "./ecrans/Souches";
 import { VerificationCarte, VerificationRecu } from "./ecrans/Verification";
@@ -77,6 +78,7 @@ function Ecran() {
   if (chemin === "/finances/budget") return <Budget />;
   if (chemin === "/finances/etats") return <EtatsAnnuels />;
   if (chemin === "/parametres/modeles") return <Modeles />;
+  if (chemin === "/tableau") return <Tableau />;
   return <Accueil />;
 }
 

@@ -1,6 +1,6 @@
 import { doc, getDocFromServer, serverTimestamp, type WriteBatch } from "firebase/firestore";
 import type { Agent } from "../domaine/agents";
-import { copieService, type CarteDeService, type CopieService, type EtatPublic } from "../domaine/service";
+import { copieRetiree, copieService, type CarteDeService, type CopieService, type Support } from "../domaine/service";
 import type { Utilisateur } from "../domaine/roles";
 import { prochainNumero } from "./appareil";
 import { codeAleatoire, envoyerLot, nouvelId } from "./envoi";
@@ -16,7 +16,7 @@ function poserCarte(lot: WriteBatch, u: Utilisateur, a: Agent, photo: string, de
   return { code, ...carte };
 }
 
-/** Elle attend la validation du Directeur exécutif. Une fonction qui change demande une nouvelle carte. */
+/** Elle attend la validation du Directeur exécutif, ou du secrétaire général en son absence. Une fonction qui change demande une nouvelle carte. */
 export function preparerCarteService(u: Utilisateur, a: Agent, photo: string, delivreeLe: string, expireLe: string): CarteDeService {
   let carte!: CarteDeService;
   void envoyerLot({ uid: u.uid, action: "carte de service préparée", objet: `agents/${a.id}`, resume: `Carte de service de ${a.matricule}` }, (lot) => { carte = poserCarte(lot, u, a, photo, delivreeLe, expireLe); });
@@ -32,7 +32,7 @@ export function validerCarteService(u: Utilisateur, c: CarteDeService): void {
 
 function poserEtat(lot: WriteBatch, c: CarteDeService, etat: CarteDeService["etat"], validee: boolean) {
   lot.update(doc(db, "cartes_service", c.code), { etat });
-  const publique: CopieService = etat === "active" ? { ...c.copie, etat: validee ? "valable" : "a_valider" } : { numero: c.numero, etat: etat as EtatPublic };
+  const publique: CopieService = etat === "active" ? { ...c.copie, etat: validee ? "valable" : "a_valider" } : copieRetiree(c.copie, etat);
   lot.set(doc(db, "services_publics", c.code), publique);
 }
 
@@ -52,10 +52,10 @@ export function remplacerCarteService(u: Utilisateur, perdue: CarteDeService, a:
   return carte;
 }
 
-export function noterImpressionService(u: Utilisateur, c: CarteDeService, signee: boolean): void {
+export function noterImpressionService(u: Utilisateur, c: CarteDeService, signee: boolean, support: Support): void {
   const id = nouvelId();
   void envoyerLot({ uid: u.uid, action: "carte de service imprimée", objet: `agents/${c.agentId}`, resume: `Impression de la carte de service ${c.numero}` }, (lot) =>
-    lot.set(doc(db, "impressions_service", id), { code: c.code, signee, par: u.uid, le: serverTimestamp() }));
+    lot.set(doc(db, "impressions_service", id), { code: c.code, signee, support, par: u.uid, le: serverTimestamp() }));
 }
 
 /** Fin de l'engagement. `cartes` : celles de l'agent qui sont actives ou suspendues ; elles sont annulées dans le même envoi. */

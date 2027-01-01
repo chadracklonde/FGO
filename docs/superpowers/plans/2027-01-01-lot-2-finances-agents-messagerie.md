@@ -54,12 +54,21 @@ Le code suit la colonne « Retenu ». Une réponse différente se règle dans la
 | H14 | Une avance se retient-elle dans une autre devise ? | Non, dans sa devise seulement | 7 | utilisateur |
 | H15 | Les congés changent-ils la paie ? | Non, ils sont seulement notés | 6 | utilisateur |
 | H16 | Une carte de service non validée ? | Sa page publique dit « carte non validée » | 8 | utilisateur |
-| H17 | Une carte suspendue, perdue ou annulée ? | Sa page ne montre plus que le numéro et l'état | 8 | utilisateur |
+| H17 | Une carte suspendue, expirée, perdue ou annulée ? | Décidé, voir ci-dessous | 8 | tranché |
 | H18 | Qui entre dans la messagerie ? | Toute personne active ayant un rôle. Une personne ajoutée à un groupe lit tout l'historique | 9 | utilisateur |
 | H19 | Les messages dans la sauvegarde ? | Le forum oui, les conversations non : le super admin n'y a pas accès par l'application | 11 | utilisateur |
 | H20 | Compte Google du relais ? | Un compte de la fondation, à désigner ; 100 destinataires par jour avec un compte ordinaire | 10 | utilisateur |
 
-Deux points des règles d'accès sont à connaître. Elles ne savent pas additionner les lignes d'une liste de paie : l'application recalcule les totaux et signale un écart à la personne qui approuve. Elles reconnaissent une personne sur la liste par le lien entre son compte et sa fiche d'agent, que le super admin doit donc tenir à jour.
+Décisions de l'utilisateur du 1er janvier 2027 :
+
+- La clôture reste bloquée tant qu'un point n'est pas réglé : souche, dépense, appareil non synchronisé, comptage de caisse (tâche 2, écran 34).
+- Le secrétaire général valide les cartes de service en l'absence du Directeur exécutif, comme les cartes de membre (tâche 8).
+- Page publique : une carte suspendue ou expirée montre la photo, le nom et l'état ; une carte perdue ou annulée ne montre ni photo ni nom (tâche 8, écran 41).
+- La personne qui imprime une carte de service coche le support : carte PVC ou feuille A4 à découper (tâche 8, écran 40).
+
+Les autres hypothèses, dont celles sur les droits, restent à confirmer.
+
+Trois points des règles d'accès sont à connaître. Elles ne savent pas additionner les lignes d'une liste de paie : l'application recalcule les totaux et signale un écart à la personne qui approuve. Elles reconnaissent une personne sur la liste par le lien entre son compte et sa fiche d'agent, que le super admin doit donc tenir à jour. Elles ne savent pas non plus parcourir les souches ni les appareils : le blocage de la clôture est vérifié par l'application, et les règles contrôlent seulement la personne, l'année terminée et l'absence de clôture précédente.
 
 ---
 
@@ -103,15 +112,16 @@ Deux points des règles d'accès sont à connaître. Elles ne savent pas additio
   - `exerciceDe(annee, creeLe, exercices): number`
   - `tenirLivre(d): { lignes: LigneDuLivre[]; avantOuverture: LigneDuLivre[] }`
   - `soldes(lignes, comptes, jusqua?: { annee?: number; date?: string }): Record<CompteId, number>`
-  - `totaux(lignes)`, `parRubrique(lignes)`, `obstaclesALaCloture(d): string[]`
-  - `cloturer(u, annee, soldes, taux): Promise<void>`
+  - `totaux(lignes)`, `parRubrique(lignes)`
+  - Dans `src/domaine/cloture.ts` : `interface Comptage`, `controlerComptage`, `caissesACompter`, `souchesARegler`, `appareilsNonSynchronises`, `obstaclesALaCloture(d): string[]`
+  - `enregistrerComptage(u, s)` (collection `comptages`), `cloturer(u, annee, soldes, taux, obstacles): Promise<void>` qui refuse tant qu'il reste un obstacle
 
 - [x] **Step 1: Tests**
   - Recette de 2027 reçue après la clôture de 2027 : `annee` 2028, `tardive`, solde de 2027 inchangé.
   - Recette de 2027 annulée avant la clôture : absente. Annulée après : présente en 2027, ligne inverse en 2028, datée du jour de l'annulation.
   - Solde d'ouverture de 10 000 cents au 2027-01-10 : une recette du 2027-01-09 va dans `avantOuverture`, celle du 2027-01-10 compte.
   - Change de 10 000 cents contre 280 000 francs : ni recette ni dépense, deux lignes.
-  - Obstacles : année non terminée, année précédente ouverte avec des écritures, dépense payée sans décision, dépense à régulariser, saisies en attente sur l'appareil.
+  - Obstacles : année non terminée, année précédente ouverte avec des écritures, dépense payée sans décision, dépense à régulariser, saisies en attente sur l'appareil, souche non vérifiée, appareil non synchronisé, caisse non comptée ou en écart.
 - [x] **Step 2: Tests de règles** : `exercices/{annee}` se crée une fois, par le super admin, pour une année terminée ; il ne se modifie ni ne se supprime.
 - [x] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
 - [x] **Step 4:** Commit « Calcule les soldes des caisses et la clôture annuelle ».
@@ -233,7 +243,7 @@ Le paiement écrit `ecritures/paie_{id}_usd` et `_cdf`, au total du mois, sans n
 **Interfaces:**
 - Produces:
   - `interface CopieService { numero; nom?; photo?; fonction?; service?; matricule?; delivreeLe?; expireLe?; etat: "a_valider" | "valable" | "suspendue" | "perdue" | "annulee" }`
-  - `copieService(a, numero, photo, delivreeLe, expireLe)`, `finDeValidite(delivreeLe, mois, finEngagement)`, `verdict(copie, jour)`, `codeDeService(chemin): string | null` (lien `/s/CODE`), `manquesDeLaCarte(a, photo)`
+  - `copieService(a, numero, photo, delivreeLe, expireLe)`, `finDeValidite(delivreeLe, mois, finEngagement)`, `verdict(copie, jour)`, `contenuPublic(copie, jour)` (ce que la page affiche), `copieRetiree`, `controlerImpression(support)`, `SUPPORTS`, `codeDeService(chemin): string | null` (lien `/s/CODE`), `manquesDeLaCarte(a, photo)`
   - `preparerCarteService`, `validerCarteService`, `changerEtatService`, `remplacerCarteService`, `noterImpressionService`, `terminerEngagement`
 
 Collections : `cartes_service/{code}` (réservée, avec la copie figée), `services_publics/{code}`, `validations_service/{code}`, `impressions_service`.

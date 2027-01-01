@@ -168,26 +168,3 @@ export function parRubrique(lignes: LigneDuLivre[]): TotalDeRubrique[] {
   }
   return [...t.values()];
 }
-
-/** Ce qui empêche de clore une année ; liste vide si elle peut l'être. */
-export function obstaclesALaCloture(d: {
-  annee: number;
-  jour: string;
-  exercices: Pick<Exercice, "annee">[];
-  anneesAvecLignes: number[];
-  depensesSansDecision: number;
-  depensesARegulariser: number;
-  /** Sur cet appareil. Celles des autres appareils ne se voient pas : elles iront dans l'année ouverte. */
-  saisiesEnAttente: number;
-}): string[] {
-  const close = (a: number) => d.exercices.some((e) => e.annee === a);
-  const o: string[] = [];
-  if (close(d.annee)) return [`L'année ${d.annee} est déjà close.`];
-  if (anneeDe(d.jour) <= d.annee) o.push(`L'année ${d.annee} n'est pas terminée.`);
-  const ouvertes = [...new Set(d.anneesAvecLignes)].filter((a) => a < d.annee && !close(a)).sort();
-  if (ouvertes.length) o.push(`À clore d'abord : ${ouvertes.join(", ")}.`);
-  if (d.depensesSansDecision) o.push(`Dépenses payées sans décision : ${d.depensesSansDecision}.`);
-  if (d.depensesARegulariser) o.push(`Dépenses à régulariser : ${d.depensesARegulariser}.`);
-  if (d.saisiesEnAttente) o.push(`Saisies en attente d'envoi sur cet appareil : ${d.saisiesEnAttente}.`);
-  return o;
-}

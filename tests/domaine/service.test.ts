@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { AGENT_VIDE, type Agent } from "../../src/domaine/agents";
-import { codeDeService, copieService, finDeValidite, lireReglagesAgents, manquesDeLaCarte, verdict, type CopieService } from "../../src/domaine/service";
+import { codeDeService, contenuPublic, controlerImpression, copieRetiree, copieService, finDeValidite, lireReglagesAgents, manquesDeLaCarte, verdict, type CopieService } from "../../src/domaine/service";
 
 const a: Agent = { ...AGENT_VIDE, id: "a", matricule: "A-000001", nom: "essai", prenom: "Nadine", fonction: "Secrétaire", service: "Administration", adresse: "Avenue fictive 12", telephone: "000", dateNaissance: "1994-05-14", lieuNaissance: "Ville-Exemple", debut: "2026-01-01", creePar: "u" };
 const copie = copieService(a, "A-000007", "data:photo", "2027-01-05", "2028-01-05");
@@ -36,4 +36,21 @@ test("lien du code QR et informations manquantes", () => {
   expect(codeDeService(`/c/${code}`)).toBe(null);
   expect(manquesDeLaCarte(a, "x")).toEqual([]);
   expect(manquesDeLaCarte({ ...a, service: "", dateNaissance: null }, null)).toEqual(["la photo", "le service", "la date de naissance"]);
+});
+
+test("suspendue ou expirée : photo, nom et état ; perdue ou annulée : ni photo ni nom", () => {
+  const reduite = { numero: "A-000007", nom: "ESSAI Nadine", photo: "data:photo" };
+  expect(copieRetiree(copie, "suspendue")).toEqual({ ...reduite, etat: "suspendue" });
+  for (const etat of ["perdue", "annulee"] as const) expect(copieRetiree(copie, etat)).toEqual({ numero: "A-000007", etat });
+  const valable: CopieService = { ...copie, etat: "valable" };
+  expect(contenuPublic(valable, "2028-01-05")).toEqual({ verdict: "valable", ...valable });
+  expect(contenuPublic(valable, "2028-01-06")).toEqual({ verdict: "expiree", ...reduite, etat: "valable" });
+  expect(contenuPublic({ ...copie, etat: "perdue" }, "2027-05-01")).toEqual({ verdict: "perdue", numero: "A-000007", etat: "perdue" });
+  expect(contenuPublic(null, "2027-05-01")).toEqual({ verdict: "inconnue" });
+});
+
+test("le support d'impression est à choisir", () => {
+  expect(controlerImpression(null)).toHaveLength(1);
+  expect(controlerImpression("pvc")).toEqual([]);
+  expect(controlerImpression("a4")).toEqual([]);
 });

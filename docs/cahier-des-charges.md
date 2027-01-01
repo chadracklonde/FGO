@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.22, 1er janvier 2027. Nom de la plateforme à choisir.
+Version 1.23, 1er janvier 2027. Nom de la plateforme à choisir.
 
 La version 1.2 est validée, avec les points qu'elle marquait « proposition ». Les ajouts suivants viennent des demandes et réponses données depuis.
 
@@ -127,6 +127,7 @@ La RDC est membre de l'OHADA. Le référentiel applicable est donc le SYCEBNL (s
 - Rapports : journal, solde par compte, recettes et dépenses par rubrique sur une période, budget comparé au réalisé, membres en retard.
 - Export en PDF et en tableur.
 - Clôture annuelle : l'année close n'est plus modifiable et les soldes sont reportés.
+- La clôture reste bloquée tant qu'un point n'est pas réglé : souche manquante, à vérifier ou en écart, dépense payée sans décision ou à régulariser, appareil qui n'a pas joint le serveur depuis la fin de l'année, caisse non comptée ou dont le comptage diffère du solde. L'application donne la liste des points. Un appareil perdu se retire dans les paramètres.
 
 #### Approbation des dépenses
 
@@ -211,8 +212,11 @@ La liste à payer approuvée vaut approbation de la dépense.
 - Verso : logo complet, demande d'assistance au porteur, numéro à appeler si la carte est retrouvée, adresse et contacts de la fondation.
 - Un nom ou une adresse trop longs sont réduits automatiquement pour ne pas déborder.
 - Validité d'un an, réglable (proposition).
+- Le Directeur exécutif valide la carte. En son absence, le secrétaire général la valide et le déclare, comme pour une carte de membre.
 - États : validée, imprimée, suspendue, perdue, annulée, expirée. Le remplacement d'une carte perdue désactive l'ancien code QR. Les impressions sont enregistrées.
+- À l'impression, la personne coche le support : carte PVC (imprimante à cartes, par exemple Evolis) ou feuille A4 à découper. Le choix est enregistré avec l'impression.
 - Le code QR ouvre une page publique qui dit si la carte est valable et montre la photo, les noms, la fonction, le service, le matricule, le numéro de carte et les dates. L'adresse, la date de naissance et la rémunération n'y figurent jamais.
+- Pour une carte suspendue ou expirée, cette page montre la photo, le nom et l'état. Pour une carte perdue ou annulée, elle ne montre ni photo ni nom.
 - La carte est retirée à la fin de l'engagement : elle passe à « annulée ».
 
 ## 6 ter. Mission de la fondation (proposition)
@@ -395,6 +399,7 @@ Si l'association dispose plus tard d'un budget, les photos pourront passer dans 
 | rubriques | Classement des recettes et dépenses | nom, type |
 | budgets | Prévisions facultatives | année, rubrique, montant |
 | exercices | Années | année, ouverte ou close, soldes à la clôture |
+| comptages | Argent compté dans les caisses | compte, date, somme, compté par |
 | cartes | Copie publique des cartes, lue par le QR code | code aléatoire, membre, informations autorisées, active |
 | recus_publics | Copie publique des reçus, lue par le QR code | code aléatoire, numéro, date, montant, annulé |
 | utilisateurs | Comptes et droits | nom, rôle, actif |

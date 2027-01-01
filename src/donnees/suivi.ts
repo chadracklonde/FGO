@@ -2,6 +2,7 @@ import { collection, doc, onSnapshot, orderBy, query, where, type Query } from "
 import { useEffect, useMemo, useState } from "react";
 import type { Agent, Conditions, Conge } from "../domaine/agents";
 import type { Budget } from "../domaine/budget";
+import type { Comptage } from "../domaine/cloture";
 import { lireComptes, type CompteDeTresorerie } from "../domaine/comptes";
 import type { DecisionDepense, Depense } from "../domaine/depenses";
 import { tenirLivre, type Ecriture, type Exercice, type Mouvement } from "../domaine/livre";
@@ -9,7 +10,7 @@ import type { Conversation, Lectures, Message, Personne, Sujet } from "../domain
 import { avecInstants, datesDAnnulation, type DecisionFinance, type DemandeFinance } from "../domaine/operations";
 import type { Avance, Paie } from "../domaine/paie";
 import type { Rubrique } from "../domaine/rubriques";
-import type { CarteDeService } from "../domaine/service";
+import type { CarteDeService, Support } from "../domaine/service";
 import { db } from "./firebase";
 import { lireDoc, useMagasin } from "./magasin";
 
@@ -18,6 +19,7 @@ interface Finances {
   comptes: CompteDeTresorerie[];
   rubriques: Rubrique[];
   exercices: Exercice[];
+  comptages: Comptage[];
   budgets: Budget[];
   depenses: Depense[];
   decisions_depenses: DecisionDepense[];
@@ -38,12 +40,12 @@ interface Agents {
   refus_paies: { id: string; motif: string; par: string; parNom: string; le: number }[];
   cartes_service: (CarteDeService & { id: string })[];
   validations_service: { id: string; par: string; le: number }[];
-  impressions_service: { id: string; code: string; signee: boolean; le: number }[];
+  impressions_service: { id: string; code: string; signee: boolean; support: Support; le: number }[];
 }
 
 /** Champ qui reçoit l'identifiant du document. */
 export const SUIVI_FINANCES: Record<keyof Finances, string> = {
-  ecritures: "id", comptes: "id", rubriques: "id", exercices: "id", budgets: "id", depenses: "id", decisions_depenses: "id", mouvements: "id", demandes_finances: "id", decisions_finances: "id",
+  ecritures: "id", comptes: "id", rubriques: "id", exercices: "id", comptages: "id", budgets: "id", depenses: "id", decisions_depenses: "id", mouvements: "id", demandes_finances: "id", decisions_finances: "id",
 };
 export const SUIVI_AGENTS: Record<keyof Agents, string> = {
   agents: "id", remunerations: "id", conges: "id", agents_comptes: "id", avances: "id", paies: "id", approbations_paies: "id", refus_paies: "id",

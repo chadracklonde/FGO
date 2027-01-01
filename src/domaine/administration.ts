@@ -52,7 +52,7 @@ export const COLLECTIONS_SAUVEGARDEES = [
  * Les conversations et les lectures n'y sont pas : le super admin n'y a pas accès.
  */
 export const COLLECTIONS_DU_LOT_2 = [
-  "comptes", "rubriques", "exercices", "budgets", "depenses", "decisions_depenses", "pieces", "mouvements", "demandes_finances", "decisions_finances",
+  "comptes", "rubriques", "exercices", "comptages", "budgets", "depenses", "decisions_depenses", "pieces", "mouvements", "demandes_finances", "decisions_finances",
   "agents", "remunerations", "photos_agents", "contrats", "conges", "agents_comptes", "avances", "paies", "approbations_paies", "refus_paies",
   "cartes_service", "validations_service", "impressions_service", "annuaire", "sujets",
 ] as const;

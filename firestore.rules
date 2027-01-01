@@ -604,6 +604,18 @@ service cloud.firestore {
         && request.resource.data.le == request.time;
     }
 
+    // Argent compté à la main. L'application le compare au solde avant la clôture.
+    match /comptages/{id} {
+      allow read: if voitFinances();
+      allow create: if saisitFinances()
+        && request.resource.data.keys().hasOnly(['compte', 'date', 'montant', 'par', 'parNom', 'le'])
+        && compteValide(request.resource.data.compte)
+        && datePassee(request.resource.data.date)
+        && request.resource.data.montant is int && request.resource.data.montant >= 0
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.le == request.time;
+    }
+
     // Prévisions facultatives, en cents de dollar. L'application contrôle chaque montant.
     match /budgets/{annee} {
       allow read: if voitFinances();
@@ -943,7 +955,7 @@ service cloud.firestore {
           : getAfter(chemin('services_publics', code)).data.etat == request.resource.data.etat);
     }
 
-    // Copie publique : le contenu figé de la carte tant qu'elle est active, son seul numéro ensuite.
+    // Copie publique : le contenu figé de la carte tant qu'elle est active, photo et nom si elle est suspendue, son seul numéro si elle est perdue ou annulée.
     match /services_publics/{code} {
       function contenuPermis(d, carte) {
         return carte.etat == 'active'
@@ -952,7 +964,10 @@ service cloud.firestore {
             && imageLegere(d.photo)
             && (d.etat == 'valable' && existsAfter(chemin('validations_service', code))
               || d.etat == 'a_valider' && !existsAfter(chemin('validations_service', code)))
-          : d.keys().hasOnly(['numero', 'etat']) && d.numero == carte.numero && d.etat == carte.etat;
+          : d.numero == carte.numero && d.etat == carte.etat
+            && (carte.etat == 'suspendue'
+              ? d.keys().hasOnly(['numero', 'nom', 'photo', 'etat']) && d.nom == carte.copie.nom && d.photo == carte.copie.photo
+              : d.keys().hasOnly(['numero', 'etat']));
       }
       allow get: if true;
       allow create, update: if voitAgents()
@@ -969,7 +984,8 @@ service cloud.firestore {
 
     match /impressions_service/{id} {
       allow read: if voitAgents();
-      allow create: if request.resource.data.keys().hasOnly(['code', 'signee', 'par', 'le'])
+      allow create: if request.resource.data.keys().hasOnly(['code', 'signee', 'support', 'par', 'le'])
+        && request.resource.data.support in ['pvc', 'a4']
         && request.resource.data.par == request.auth.uid
         && request.resource.data.le == request.time
         && (aRole(['superadmin', 'directeur']) && request.resource.data.signee is bool || aRole(['secretaire_general']) && request.resource.data.signee == false)

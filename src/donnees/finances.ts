@@ -1,9 +1,10 @@
 import { collection, doc, getDocs, serverTimestamp } from "firebase/firestore";
 import type { Budget } from "../domaine/budget";
-import type { CompteDeTresorerie, CompteId } from "../domaine/comptes";
+import type { SaisieComptage } from "../domaine/cloture";
+import { nomDuCompte, type CompteDeTresorerie, type CompteId } from "../domaine/comptes";
 import type { Utilisateur } from "../domaine/roles";
 import { RUBRIQUES_DE_DEPART, type Rubrique } from "../domaine/rubriques";
-import { ecrireEnLigne, exigerConnexion } from "./envoi";
+import { ecrireEnLigne, envoyerLot, exigerConnexion, nouvelId } from "./envoi";
 import { db } from "./firebase";
 
 /** Ajoute les rubriques de départ qui manquent, sans toucher aux autres. Super admin, en ligne. */
@@ -30,10 +31,19 @@ export const reglerCompte = (uid: string, avant: CompteDeTresorerie, { id, ...c 
     (lot) => lot.set(doc(db, "comptes", id), c),
   );
 
-/** Sans retour possible. `soldes` vient du livre, à la fin de l'année. */
-export const cloturer = (u: Utilisateur, annee: number, soldes: Record<CompteId, number>, taux: number): Promise<void> =>
-  ecrireEnLigne({ uid: u.uid, action: "année close", objet: `exercices/${annee}` }, (lot) =>
+/** La saisie a déjà été contrôlée par `controlerComptage`. */
+export function enregistrerComptage(u: Utilisateur, s: SaisieComptage & { montant: number }): void {
+  const id = nouvelId();
+  void envoyerLot({ uid: u.uid, action: "caisse comptée", objet: `comptages/${id}`, resume: `Comptage : ${nomDuCompte(s.compte)}`, donnees: s }, (lot) =>
+    lot.set(doc(db, "comptages", id), { compte: s.compte, date: s.date, montant: s.montant, par: u.uid, parNom: u.nom, le: serverTimestamp() }));
+}
+
+/** Sans retour possible. `soldes` vient du livre, à la fin de l'année ; `obstacles`, de `obstaclesALaCloture`. */
+export async function cloturer(u: Utilisateur, annee: number, soldes: Record<CompteId, number>, taux: number, obstacles: string[]): Promise<void> {
+  if (obstacles.length) throw new Error(obstacles.join(" "));
+  await ecrireEnLigne({ uid: u.uid, action: "année close", objet: `exercices/${annee}` }, (lot) =>
     lot.set(doc(db, "exercices", String(annee)), { annee, soldes, taux, par: u.uid, parNom: u.nom, le: serverTimestamp() }));
+}
 
 /** Un seul document par année : la dernière version remplace la précédente, que le journal garde. */
 export const enregistrerBudget = (uid: string, avant: Budget | null, b: Budget): Promise<void> =>

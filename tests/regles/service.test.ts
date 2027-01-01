@@ -1,5 +1,5 @@
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { accepte, en, ouvrir, refuse, semer } from "./outils";
 
@@ -55,10 +55,14 @@ test("suspendue puis rétablie ; perdue ou annulée sans retour, avec son seul n
   const c = preparer("comptable"); await ok();
   valider("directeur", c); await ok();
   passer("directeur", c, "suspendue"); await ok();
-  expect(await publique(c)).toEqual({ numero: c.numero, etat: "suspendue" });
+  expect(await publique(c)).toEqual({ numero: c.numero, nom: c.copie.nom, photo, etat: "suspendue" });
+  await refuse(updateDoc(doc(en(env, "directeur"), `services_publics/${c.code}`), { nom: "AUTRE" }));
+  await refuse(updateDoc(doc(en(env, "directeur"), `services_publics/${c.code}`), { fonction: "Secrétaire" }));
   passer("directeur", c, "active"); await ok();
   expect((await publique(c))!.etat).toBe("valable");
   passer("comptable", c, "perdue"); await ok();
+  expect(await publique(c)).toEqual({ numero: c.numero, etat: "perdue" });
+  await refuse(updateDoc(doc(en(env, "directeur"), `services_publics/${c.code}`), { nom: c.copie.nom, photo }));
   passer("directeur", c, "active"); await non();
   passer("directeur", c, "suspendue"); await non();
 });
@@ -81,11 +85,26 @@ test("remplacement d'une carte perdue et fin de l'engagement", async () => {
 
 test("l'impression demande une carte validée ; la signature est réservée au directeur et au super admin", async () => {
   const c = preparer("comptable"); await ok();
-  const imprimer = (uid: string, signee: boolean) => noterImpressionService(comme(env, uid), c, signee);
+  const imprimer = (uid: string, signee: boolean, support: "pvc" | "a4" = "pvc") => noterImpressionService(comme(env, uid), c, signee, support);
   imprimer("directeur", true); await non();
   valider("directeur", c); await ok();
   imprimer("directeur", true); await ok();
   imprimer("sg", true); await non();
-  imprimer("sg", false); await ok();
+  imprimer("sg", false, "a4"); await ok();
+  imprimer("directeur", true, "carton" as never); await non();
   imprimer("comptable", false); await non();
+});
+
+test("le secrétaire général valide en l'absence du Directeur exécutif, et le déclare", async () => {
+  const c = preparer("comptable"); await ok();
+  const lot = (absenceDirecteur: boolean) => {
+    const db = en(env, "sg");
+    const b = writeBatch(db);
+    b.set(doc(db, `validations_service/${c.code}`), { par: "sg", le: serverTimestamp(), absenceDirecteur });
+    b.set(doc(db, `services_publics/${c.code}`), { ...c.copie, etat: "valable" });
+    return b.commit();
+  };
+  await refuse(lot(false));
+  valider("sg", c); await ok();
+  expect((await publique(c))!.etat).toBe("valable");
 });

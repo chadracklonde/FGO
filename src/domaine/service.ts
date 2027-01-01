@@ -4,7 +4,7 @@ import { ajouterMois, finDuMois, moisDe } from "./mois";
 
 export type EtatPublic = "a_valider" | "valable" | "suspendue" | "perdue" | "annulee";
 
-/** Ce que voit la personne qui scanne une carte de service. Une carte retirée ne montre que son numéro. */
+/** Ce que voit la personne qui scanne une carte de service. Suspendue, elle garde la photo et le nom ; perdue ou annulée, son seul numéro. */
 export interface CopieService {
   numero: string;
   nom?: string;
@@ -73,6 +73,25 @@ export function verdict(c: CopieService | null, jour: string): Verdict {
   if (!c) return "inconnue";
   return c.etat === "valable" && (!c.expireLe || jour > c.expireLe) ? "expiree" : c.etat;
 }
+
+/** Copie publique d'une carte qui n'est plus active. */
+export const copieRetiree = ({ numero, nom, photo }: CopieService, etat: "suspendue" | "perdue" | "annulee"): CopieService =>
+  etat === "suspendue" ? { numero, nom, photo, etat } : { numero, etat };
+
+/** Ce que la page publique affiche. Une carte expirée se réduit comme une carte suspendue. */
+export function contenuPublic(c: CopieService | null, jour: string): { verdict: Verdict } & Partial<CopieService> {
+  const v = verdict(c, jour);
+  if (!c) return { verdict: v };
+  return { verdict: v, ...(v === "expiree" ? { ...copieRetiree(c, "suspendue"), etat: c.etat } : v === "suspendue" || v === "perdue" || v === "annulee" ? copieRetiree(c, v) : c) };
+}
+
+/** Coché par la personne qui imprime. */
+export type Support = "pvc" | "a4";
+export const SUPPORTS: Record<Support, string> = {
+  pvc: "Carte PVC (imprimante à cartes, par exemple Evolis)",
+  a4: "Feuille A4 à découper",
+};
+export const controlerImpression = (support: Support | null): string[] => (support ? [] : ["Cochez le support d'impression."]);
 
 /** Lien /s/CODE. Rend un texte vide pour un code mal formé, null pour un autre lien. */
 export function codeDeService(chemin: string): string | null {

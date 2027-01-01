@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { lireComptes } from "../../src/domaine/comptes";
-import { exerciceDe, obstaclesALaCloture, parRubrique, soldes, tenirLivre, totaux, type Ecriture, type Exercice, type Mouvement } from "../../src/domaine/livre";
+import { exerciceDe, parRubrique, soldes, tenirLivre, totaux, type Ecriture, type Exercice, type Mouvement } from "../../src/domaine/livre";
 
 const le = (t: string) => Date.parse(t);
 const recette = (o: Partial<Ecriture> = {}): Ecriture => ({
@@ -69,13 +69,4 @@ test("solde à une date, totaux et rubriques", () => {
     { rubrique: "cotisation", sens: "recette", USD: 500, CDF: 14000, cents: 1000 },
     { rubrique: "loyer", sens: "depense", USD: 200, CDF: 0, cents: 200 },
   ]);
-});
-
-test("obstacles à la clôture", () => {
-  const base = { annee: 2027, jour: "2028-01-10", exercices: [], anneesAvecLignes: [2027], depensesSansDecision: 0, depensesARegulariser: 0, saisiesEnAttente: 0 };
-  expect(obstaclesALaCloture(base)).toEqual([]);
-  expect(obstaclesALaCloture({ ...base, jour: "2027-12-31" })[0]).toMatch(/n'est pas terminée/);
-  expect(obstaclesALaCloture({ ...base, exercices: [clos(2027)] })[0]).toMatch(/déjà close/);
-  expect(obstaclesALaCloture({ ...base, anneesAvecLignes: [2026, 2027] })[0]).toMatch(/2026/);
-  expect(obstaclesALaCloture({ ...base, depensesSansDecision: 1, depensesARegulariser: 2, saisiesEnAttente: 3 })).toHaveLength(3);
 });

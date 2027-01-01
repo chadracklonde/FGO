@@ -428,6 +428,11 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 - L'e-mail part quand l'appareil de l'auteur est connecté. Il ne reprend pas le contenu du message ni de montant.
 - Envoi par un relais Google Apps Script depuis un compte de la fondation, sans frais. Un compte Google ordinaire écrit à 100 destinataires par jour, un compte Google Workspace à 1 500 ([quotas](https://developers.google.com/apps-script/guides/services/quotas)). À essayer avant de s'y engager.
 
+### Bouton d'assistance (à valider)
+
+- Un bouton flottant, en bas à droite de tous les écrans et de la page de connexion, ouvre WhatsApp (lien wa.me) vers le numéro d'assistance avec un message préparé : profil et page en cours, ou seulement la page avant connexion. Aucun nom ni donnée sensible, aucun formulaire, aucun frais.
+- Le numéro se règle dans les paramètres (Identité) ; sans numéro, le bouton n'apparaît pas. Il ne cache ni les boutons, ni le pied de page, ni la barre du bas, et ne s'imprime pas (écrans 79 à 81).
+
 ## 7. Cartes de membre et QR code
 
 La fiche d'un membre montre un aperçu de sa carte, même si l'adhésion n'est pas soldée. L'aperçu porte en travers la mention « APERÇU, non valable », n'a ni code QR, ni signature, ni sceau, ne s'imprime pas, et le montant restant à payer figure à côté.

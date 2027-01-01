@@ -9,6 +9,7 @@ import { suivreUtilisateur } from "./donnees/utilisateurs";
 import { Accueil } from "./ecrans/Accueil";
 import { Adhesion } from "./ecrans/Adhesion";
 import { Connexion } from "./ecrans/Connexion";
+import { Cotisations } from "./ecrans/Cotisations";
 import { Encaisser } from "./ecrans/Encaisser";
 import { Fiche } from "./ecrans/Fiche";
 import { Membres } from "./ecrans/Membres";
@@ -18,6 +19,7 @@ function Ecran() {
   const { chemin, parametres } = useRoute();
   if (chemin === "/membres") return <Membres />;
   if (chemin === "/fiche") return <Fiche key={parametres.get("membre")} membreId={parametres.get("membre")} />;
+  if (chemin === "/cotisations") return <Cotisations />;
   if (chemin === "/adhesion") return <Adhesion />;
   if (chemin === "/encaisser") return <Encaisser key={parametres.get("membre")} membreId={parametres.get("membre")} />;
   if (chemin === "/souches") return <Souches />;

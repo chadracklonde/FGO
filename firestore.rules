@@ -315,7 +315,7 @@ service cloud.firestore {
         && getAfter(chemin('recus_publics', request.resource.data.codePublic)).data.numero == request.resource.data.numero;
     }
 
-    // Recettes liées aux versements. Les autres écritures viendront avec le module Finances.
+    // Recettes liées aux versements.
     match /ecritures/{id} {
       allow read: if aRole(['superadmin', 'ca_ecriture', 'ca_lecture', 'comptable', 'directeur', 'secretaire_general'])
         || actif() && resource.data.saisiPar == request.auth.uid;
@@ -327,6 +327,10 @@ service cloud.firestore {
         && request.resource.data.saisiPar == request.auth.uid
         && !exists(chemin('versements', id))
         && getAfter(chemin('versements', id)).data.encaissePar == request.auth.uid;
+      // Opérations du module Finances. Elles ne se modifient ni ne se suppriment.
+      allow create: if saisitFinances()
+        && operationValable(request.resource.data)
+        && paieLaDepense(id, request.resource.data);
     }
 
     // Copie publique d'un reçu : numéro, date, montant, annulé ou non.
@@ -595,6 +599,84 @@ service cloud.firestore {
         && request.resource.data.taux is number && request.resource.data.taux > 0
         && request.resource.data.par == request.auth.uid
         && request.resource.data.le == request.time;
+    }
+
+    // --- Dépenses
+
+    function approuveDepenses() {
+      return aRole(['comptable', 'directeur', 'secretaire_general']);
+    }
+    function equivalentCoherent(v) {
+      return v.montant is int && v.montant > 0 && v.cents is int && v.cents >= 0 && v.taux is number && v.taux > 0
+        && (v.devise == 'USD' && v.cents == v.montant || v.devise == 'CDF' && math.abs(v.cents - v.montant * 100.0 / v.taux) <= 1);
+    }
+    function texteCourt(t, mini) {
+      return t is string && t.size() >= mini && t.size() <= 300;
+    }
+    function rubriqueDe(id, sens) {
+      return get(chemin('rubriques', id)).data.sens == sens;
+    }
+
+    // Une dépense s'ajoute avec son numéro. Le paiement, la décision et l'annulation sont des documents à part.
+    match /depenses/{id} {
+      allow read: if voitFinances();
+      allow create: if saisitFinances()
+        && request.resource.data.keys().hasOnly(['numero', 'rubrique', 'libelle', 'beneficiaire', 'date', 'montant', 'devise', 'taux', 'cents',
+          'bon', 'saisiPar', 'saisiParNom', 'creeLe'])
+        && request.resource.data.saisiPar == request.auth.uid
+        && request.resource.data.creeLe == request.time
+        && texteCourt(request.resource.data.libelle, 1)
+        && texteCourt(request.resource.data.beneficiaire, 0)
+        && datePassee(request.resource.data.date)
+        && equivalentCoherent(request.resource.data)
+        && !(request.resource.data.rubrique in ['remuneration', 'avance'])
+        && rubriqueDe(request.resource.data.rubrique, 'depense')
+        && numeroNouveau('depense', request.resource.data.numero, id)
+        // Sur bon signé, la photo du bon et le paiement partent avec la dépense.
+        && request.resource.data.bon is bool
+        && existsAfter(chemin('ecritures', id)) == request.resource.data.bon
+        && (!request.resource.data.bon || existsAfter(chemin('pieces', id + '_bon')));
+    }
+
+    match /decisions_depenses/{id} {
+      allow read: if voitFinances();
+      allow create: if approuveDepenses()
+        && request.resource.data.keys().hasOnly(['approuve', 'motif', 'par', 'parNom', 'le'])
+        && request.resource.data.approuve is bool
+        && texteCourt(request.resource.data.motif, request.resource.data.approuve ? 0 : 1)
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.le == request.time
+        && get(chemin('depenses', id)).data.saisiPar != request.auth.uid;
+    }
+
+    // Une pièce se reprend tant que rien n'est décidé. Ensuite, seule une pièce manquante s'ajoute.
+    match /pieces/{id} {
+      allow read: if voitFinances();
+      allow create, update: if saisitFinances()
+        && request.resource.data.keys().hasOnly(['depenseId', 'nature', 'image', 'par', 'le'])
+        && request.resource.data.nature in ['facture', 'bon']
+        && id == request.resource.data.depenseId + '_' + request.resource.data.nature
+        && imageLegere(request.resource.data.image)
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.le == request.time
+        && existsAfter(chemin('depenses', request.resource.data.depenseId))
+        && (resource == null || resource.data.par == request.auth.uid && !exists(chemin('decisions_depenses', request.resource.data.depenseId)));
+    }
+
+    function operationValable(e) {
+      return e.saisiPar == request.auth.uid
+        && e.creeLe == request.time
+        && datePassee(e.date) && e.annee == anneeDe(e.date)
+        && compteValide(e.compte) && e.compte.split('_')[1] == e.devise.lower()
+        && equivalentCoherent(e);
+    }
+    // Paiement d'une dépense approuvée, ou envoyé avec elle sur bon signé. Même identifiant : il n'y en a qu'un.
+    function paieLaDepense(id, e) {
+      let d = getAfter(chemin('depenses', id)).data;
+      return e.keys().hasOnly(['type', 'rubrique', 'depenseId', 'date', 'annee', 'montant', 'devise', 'taux', 'cents', 'compte', 'libelle', 'saisiPar', 'creeLe'])
+        && e.type == 'depense' && e.depenseId == id
+        && e.rubrique == d.rubrique && e.libelle == d.libelle && e.montant == d.montant && e.devise == d.devise
+        && (d.bon && !exists(chemin('depenses', id)) || !d.bon && get(chemin('decisions_depenses', id)).data.approuve == true);
     }
   }
 }

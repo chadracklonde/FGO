@@ -1,8 +1,7 @@
 import { doc, serverTimestamp, type WriteBatch } from "firebase/firestore";
 import { partVivante, type CartePublique } from "../domaine/carte";
-import { toleranceCents } from "../domaine/montants";
 import type { Utilisateur } from "../domaine/roles";
-import { controlerAnnulation, partager, type SaisieVersement, type Versement } from "../domaine/versement";
+import { controlerAnnulation, preparerVersements, type SaisieVersement, type Versement } from "../domaine/versement";
 import { prochainNumero } from "./appareil";
 import { codeAleatoire, envoyerLot, nouvelId } from "./envoi";
 import { db } from "./firebase";
@@ -11,6 +10,7 @@ import { poserCarnet } from "./souches";
 export interface RecuEmis {
   recuId: string;
   numero: string;
+  codePublic: string;
   versements: Versement[];
 }
 
@@ -32,29 +32,12 @@ function actualiserCarte(lot: WriteBatch, carte: MajCarte | null) {
 export function encaisser(u: Utilisateur, membreId: string, s: SaisieVersement & { montant: number }, resteAdhesionCents: number, seuilResteCdf: number, souche: string | null, carte: MajCarte | null): RecuEmis {
   const recuId = nouvelId();
   const codePublic = codeAleatoire();
-  const parts = partager(s.nature, s.montant, s.devise, s.taux, resteAdhesionCents);
   let recu!: RecuEmis;
   const trace = { uid: u.uid, action: "versement", objet: `versements/${recuId}`, resume: "", donnees: { membreId, ...s } };
   void envoyerLot(trace, (lot) => {
     const numero = prochainNumero(lot, u.uid, "recu", recuId);
     trace.resume = `Versement ${numero}`;
-    const versements = parts.map((p, i): Versement => ({
-      id: i ? `${recuId}_cotisation` : recuId,
-      recuId,
-      numero,
-      membreId,
-      ...p,
-      devise: s.devise,
-      taux: s.taux,
-      toleranceCents: toleranceCents(seuilResteCdf, s.devise, s.taux),
-      date: s.date,
-      caisse: s.caisse,
-      recu: s.recu,
-      numeroCarnet: s.recu === "manuel" ? s.numeroCarnet!.trim() : null,
-      encaissePar: u.uid,
-      encaisseParNom: u.nom,
-      codePublic,
-    }));
+    const versements = preparerVersements(s, membreId, resteAdhesionCents, seuilResteCdf, { recuId, numero, encaissePar: u.uid, encaisseParNom: u.nom, codePublic });
     for (const { id, ...v } of versements) {
       lot.set(doc(db, "versements", id), { ...v, creeLe: serverTimestamp() });
       lot.set(doc(db, "ecritures", id), {
@@ -76,7 +59,7 @@ export function encaisser(u: Utilisateur, membreId: string, s: SaisieVersement &
     lot.set(doc(db, "recus_publics", codePublic), { numero, date: s.date, montant: s.montant, devise: s.devise, annule: false });
     if (s.recu === "manuel") poserCarnet(lot, u.uid, recuId, s.numeroCarnet!, souche);
     actualiserCarte(lot, carte);
-    recu = { recuId, numero, versements };
+    recu = { recuId, numero, codePublic, versements };
   });
   return recu;
 }

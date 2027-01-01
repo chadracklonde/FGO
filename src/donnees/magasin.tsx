@@ -1,0 +1,190 @@
+import { collection, doc, onSnapshot, type DocumentData } from "firebase/firestore";
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ASSOCIATION_DE_DEPART, type Association } from "../domaine/association";
+import { copiePublique, type CarteMembre, type CartePublique } from "../domaine/carte";
+import { etatDuMembre, type EtatDuMembre } from "../domaine/cotisant";
+import type { Membre } from "../domaine/membre";
+import { aujourdhui, moisDe } from "../domaine/mois";
+import { categorieDuMois } from "../domaine/repartition";
+import { peutEditerFiches, peutEncaisser, type Utilisateur } from "../domaine/roles";
+import type { Categorie } from "../domaine/types";
+import { recusAnnules, type Annulation, type Approbation, type Versement } from "../domaine/versement";
+import { enregistrerAppareil, lireAppareil } from "./appareil";
+import { verifierEnvois } from "./envoi";
+import { db } from "./firebase";
+import { initialiserParametres } from "./parametres";
+import { lireSaisies, suivreSaisies, type Saisie } from "./rejets";
+import type { Carnet } from "./souches";
+
+/** Collections suivies en direct, et le nom du champ qui reçoit l'identifiant du document. */
+const SUIVIES = {
+  membres: "id",
+  versements: "id",
+  categories: "id",
+  annulations: "recuId",
+  approbations: "recuId",
+  carnets: "recuId",
+  verifications: "recuId",
+  cartes_membres: "code",
+  validations_cartes: "code",
+} as const;
+
+interface Collections {
+  membres: Membre[];
+  versements: Versement[];
+  categories: Categorie[];
+  annulations: Annulation[];
+  approbations: Approbation[];
+  carnets: Carnet[];
+  verifications: { recuId: string }[];
+  cartes_membres: CarteMembre[];
+  validations_cartes: { code: string }[];
+}
+
+export interface Magasin extends Collections {
+  utilisateur: Utilisateur;
+  association: Association;
+  /** Vrai quand cet appareil a reçu toutes les données au moins une fois. */
+  complet: boolean;
+  /** Vrai quand les données affichées sont arrivées (du cache ou du serveur). */
+  charge: boolean;
+  enLigne: boolean;
+  saisies: Saisie[];
+  derniereSynchro: string | null;
+  serie: string | null;
+  annules: Set<string>;
+  etat: (m: Membre, enPlus?: Versement[]) => EtatDuMembre;
+  categorieDe: (m: Membre) => Categorie | undefined;
+  copieDe: (m: Membre, photo: string | null, enPlus?: Versement[]) => CartePublique;
+  carteActive: (m: Membre) => CarteMembre | undefined;
+}
+
+const VIDE = Object.fromEntries(Object.keys(SUIVIES).map((k) => [k, []])) as unknown as Collections;
+export const Contexte = createContext<Magasin | null>(null);
+
+export function useMagasin(): Magasin {
+  const m = useContext(Contexte);
+  if (!m) throw new Error("Magasin absent");
+  return m;
+}
+
+const lireDoc = (d: DocumentData) => ({ ...d, ...(d.creeLe?.toMillis ? { creeLe: d.creeLe.toMillis() } : {}) });
+
+function useEnLigne(): boolean {
+  return useSyncExternalStore(
+    (f) => {
+      addEventListener("online", f);
+      addEventListener("offline", f);
+      return () => {
+        removeEventListener("online", f);
+        removeEventListener("offline", f);
+      };
+    },
+    () => navigator.onLine,
+  );
+}
+
+export function FournisseurDeDonnees({ utilisateur: u, children }: { utilisateur: Utilisateur; children: ReactNode }) {
+  const cleSynchro = `fgo:synchro:${u.uid}`;
+  const [recues, setRecues] = useState<Collections>(VIDE);
+  const [association, setAssociation] = useState<Association>(ASSOCIATION_DE_DEPART);
+  const [recus, setRecus] = useState<Record<string, "cache" | "serveur">>({});
+  const [saisies, setSaisies] = useState(() => lireSaisies(u.uid));
+  const [serie, setSerie] = useState(() => lireAppareil(u.uid)?.serie ?? null);
+  const [derniereSynchro, setDerniereSynchro] = useState(() => localStorage.getItem(cleSynchro));
+  const enLigne = useEnLigne();
+  const numerote = peutEncaisser(u, aujourdhui()) || peutEditerFiches(u);
+
+  useEffect(() => suivreSaisies(() => setSaisies(lireSaisies(u.uid))), [u.uid]);
+
+  useEffect(() => {
+    const marquer = (nom: string, fromCache: boolean) =>
+      setRecus((r) => {
+        const etat = fromCache ? "cache" : "serveur";
+        return r[nom] === etat ? r : { ...r, [nom]: etat };
+      });
+    const arrets = Object.entries(SUIVIES).map(([nom, cle]) => {
+      let premier = true;
+      return onSnapshot(collection(db, nom), { includeMetadataChanges: true }, (s) => {
+        if (premier || s.docChanges().length) {
+          premier = false;
+          const liste = s.docs.map((d) => ({ ...lireDoc(d.data({ serverTimestamps: "estimate" })), [cle]: d.id }));
+          setRecues((x) => ({ ...x, [nom]: liste }));
+        }
+        marquer(nom, s.metadata.fromCache);
+      });
+    });
+    arrets.push(
+      onSnapshot(doc(db, "parametres", "association"), { includeMetadataChanges: true }, (s) => {
+        if (s.exists()) setAssociation({ ...ASSOCIATION_DE_DEPART, ...(s.data() as Association) });
+        marquer("association", s.metadata.fromCache);
+      }),
+    );
+    return () => arrets.forEach((f) => f());
+  }, [u.uid]);
+
+  useEffect(() => {
+    if (!enLigne) return;
+    void verifierEnvois(u.uid).catch(() => {});
+    if (numerote && !serie) void enregistrerAppareil(u.uid).then((a) => setSerie(a.serie), () => {});
+    if (u.role === "superadmin") void initialiserParametres().catch(() => {});
+  }, [enLigne, u.uid, u.role, numerote, serie]);
+
+  const attendus = Object.keys(SUIVIES).length + 1;
+  const charge = Object.keys(recus).length === attendus;
+  // Les collections arrivent séparément : rien n'est calculé tant qu'il en manque une (membres sans tarifs, par exemple).
+  const donnees = charge ? recues : VIDE;
+  const aJour = charge && Object.values(recus).every((x) => x === "serveur");
+  const enAttente = saisies.some((s) => s.etat === "attente");
+  useEffect(() => {
+    if (!aJour || enAttente || !enLigne) return;
+    const t = new Date().toISOString();
+    localStorage.setItem(cleSynchro, t);
+    setDerniereSynchro(t);
+  }, [aJour, enAttente, enLigne, donnees, cleSynchro]);
+
+  const magasin = useMemo((): Magasin => {
+    const annules = recusAnnules(donnees.annulations, donnees.approbations);
+    const tarifs = Object.fromEntries(donnees.categories.map((c) => [c.id, c.tarifs]));
+    const parMembre = Map.groupBy(donnees.versements, (v) => v.membreId);
+    const moisCourant = moisDe(aujourdhui());
+    const versementsDe = (m: Membre, enPlus: Versement[]) => [...(parMembre.get(m.id) ?? []), ...enPlus];
+    const etat = (m: Membre, enPlus: Versement[] = []) => etatDuMembre(m, versementsDe(m, enPlus), annules, tarifs, moisCourant);
+    const categorieDe = (m: Membre) => donnees.categories.find((c) => c.id === categorieDuMois(m.categories, moisCourant));
+    return {
+      ...donnees,
+      utilisateur: u,
+      association,
+      complet: derniereSynchro !== null,
+      charge,
+      enLigne,
+      saisies,
+      derniereSynchro,
+      serie,
+      annules,
+      etat,
+      categorieDe,
+      carteActive: (m) => donnees.cartes_membres.find((c) => c.membreId === m.id && c.active),
+      copieDe: (m, photo, enPlus = []) => {
+        const e = etat(m, enPlus);
+        return copiePublique({
+          membre: m,
+          association,
+          categorie: categorieDe(m)?.nom ?? "",
+          dateAdhesion: m.dateAdhesion ?? e.adhesion.dateSolde,
+          historique: [
+            ...m.reprises.filter((r) => r.type === "cotisation"),
+            ...versementsDe(m, enPlus).filter((v) => v.type === "cotisation" && !annules.has(v.recuId)),
+          ]
+            .map(({ date, cents }) => ({ date, cents }))
+            .sort((a, b) => b.date.localeCompare(a.date)),
+          resteCents: e.adhesion.resteCents + e.resteCents,
+          photo,
+          aujourdhui: aujourdhui(),
+        });
+      },
+    };
+  }, [donnees, association, charge, enLigne, saisies, derniereSynchro, serie, u]);
+
+  return <Contexte value={magasin}>{children}</Contexte>;
+}

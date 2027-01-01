@@ -1,4 +1,4 @@
-import { equivalentCents } from "./montants";
+import { equivalentCents, toleranceCents } from "./montants";
 import { ordreDesApports, type Apport } from "./repartition";
 import type { Devise } from "./types";
 
@@ -83,6 +83,29 @@ export function partager(nature: Nature, montant: number, devise: Devise, taux: 
     { type: "adhesion", montant: adhesion, cents: resteAdhesionCents },
     { type: "cotisation", montant: montant - adhesion, cents: cents - resteAdhesionCents },
   ];
+}
+
+/** Versements d'une saisie : un seul, ou deux si l'adhésion laisse un surplus. */
+export function preparerVersements(
+  s: SaisieVersement & { montant: number },
+  membreId: string,
+  resteAdhesionCents: number,
+  seuilResteCdf: number,
+  identite: Pick<Versement, "recuId" | "numero" | "encaissePar" | "encaisseParNom" | "codePublic">,
+): Versement[] {
+  return partager(s.nature, s.montant, s.devise, s.taux, resteAdhesionCents).map((p, i) => ({
+    id: i ? `${identite.recuId}_cotisation` : identite.recuId,
+    ...identite,
+    membreId,
+    ...p,
+    devise: s.devise,
+    taux: s.taux,
+    toleranceCents: toleranceCents(seuilResteCdf, s.devise, s.taux),
+    date: s.date,
+    caisse: s.caisse,
+    recu: s.recu,
+    numeroCarnet: s.recu === "manuel" ? s.numeroCarnet!.trim() : null,
+  }));
 }
 
 export interface Annulation {

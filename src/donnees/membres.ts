@@ -107,8 +107,9 @@ export function importerMembres(uid: string, lignes: LigneImportee[], categories
   return { crees, sansCategorie };
 }
 
+/** Lève une erreur si la photo n'est ni sur l'appareil ni accessible. */
 export async function lirePhoto(membreId: string): Promise<string | null> {
-  const s = await getDoc(doc(db, "photos", membreId)).catch(() => null);
-  return s?.exists() ? (s.data().image as string) : null;
+  const s = await getDoc(doc(db, "photos", membreId));
+  return s.exists() ? (s.data().image as string) : null;
 }
 

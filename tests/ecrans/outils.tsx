@@ -21,10 +21,10 @@ export function afficher(ecran: ReactNode, role: Role, o: Partial<Magasin> = {})
   const tarifs = Object.fromEntries(CATEGORIES_DE_DEPART.map((c) => [c.id, c.tarifs]));
   const etat: Magasin["etat"] = (m, plus = []) => etatDuMembre(m, [...versements, ...plus], new Set(), tarifs, moisDe(aujourdhui()));
   const magasin: Magasin = {
-    membres, versements, categories: CATEGORIES_DE_DEPART, annulations: [], approbations: [], carnets: [], verifications: [], cartes_membres: [], validations_cartes: [],
+    membres, versements, categories: CATEGORIES_DE_DEPART, annulations: [], approbations: [], carnets: [], verifications: [], ecarts: [], cartes_membres: [], validations_cartes: [],
     utilisateur: { uid: "u1", nom: "Compte Démo", email: "demo@exemple.org", role, actif: true, remplacantJusquau: null },
     association: ASSOCIATION_DE_DEPART, complet: true, charge: true, enLigne: true, saisies: [], derniereSynchro: null, serie: "A", annules: new Set(),
-    etat, categorieDe: (m) => CATEGORIES_DE_DEPART.find((c) => c.id === m.categories[0]!.categorieId), carteActive: () => undefined,
+    etat, motifDe: () => "Cotisation : essai", categorieDe: (m) => CATEGORIES_DE_DEPART.find((c) => c.id === m.categories[0]!.categorieId), carteActive: () => undefined,
     copieDe: (m, photo) => copiePublique({ membre: m, association: ASSOCIATION_DE_DEPART, categorie: "", dateAdhesion: null, historique: [], resteCents: 0, photo, aujourdhui: aujourdhui() }),
     ...o,
   };

@@ -8,7 +8,7 @@ import { civilite, initiales, nomComplet, numeroDeFiche, type Membre } from "../
 import { aujourdhui, finDuMois, formatDate, moisDe, nomCourt, nomLong } from "../domaine/mois";
 import { ecartDeTaux, equivalentCents, formatCdf, formatMontant, formatUsd, lireMontant } from "../domaine/montants";
 import { formatNumero } from "../domaine/numeros";
-import { apercu, resumeDesMois } from "../domaine/recu";
+import { apercu, libelleDuMotif, resumeDesMois } from "../domaine/recu";
 import { resteDuMois } from "../domaine/repartition";
 import { peutEncaisser, peutPreparerCarte } from "../domaine/roles";
 import { tarifDuMois } from "../domaine/tarifs";
@@ -124,7 +124,7 @@ function Versement({ m, recommencer }: { m: Membre; recommencer: () => void }) {
       soldee: a.vientDeSolder,
       donnees: {
         numero: recu.numero, codePublic: recu.codePublic, recuDe: civilite(m) + nomComplet(m), montant: montant!, devise, taux: t, cents,
-        motif: estAdh ? `Adhésion, ${categorie?.nom ?? ""}${surplus ? " et cotisations" : ""}` : `Cotisation : ${touches}`,
+        motif: libelleDuMotif(a, estAdh, categorie?.nom ?? ""),
         surplus: surplus ? { adhesionCents: a.partAdhesionCents, cotisationsCents: a.surplusCents, parts: a.parts } : null,
         resteLibelle, resteCents, date, encaissePar: u.nom,
       },

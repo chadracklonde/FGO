@@ -11,6 +11,7 @@ function useTaches(): { nom: string; n: number }[] {
   const u = d.utilisateur;
   const taches: { nom: string; n: number }[] = [];
   const verifies = new Set(d.verifications.map((v) => v.recuId));
+  const ecarts = new Set(d.ecarts.map((e) => e.recuId));
   const carnets = d.carnets.filter((c) => !d.annules.has(c.recuId));
   const mois = moisDe(aujourdhui());
   const etats = d.membres.map((m) => ({ m, e: d.etat(m) }));
@@ -18,10 +19,11 @@ function useTaches(): { nom: string; n: number }[] {
   if (peutEncaisser(u, aujourdhui())) {
     const remplace = u.role === "secretaire";
     taches.push({ nom: remplace ? "Mes souches à photographier" : "Souches à photographier", n: carnets.filter((c) => !c.photo && (!remplace || c.par === u.uid)).length });
+    taches.push({ nom: "Écarts de souche signalés", n: carnets.filter((c) => ecarts.has(c.recuId) && (!remplace || c.par === u.uid)).length });
   }
   if (peutValiderCarte(u)) {
     const valides = new Set(d.validations_cartes.map((v) => v.code));
-    taches.push({ nom: "Reçus à vérifier", n: carnets.filter((c) => c.photo && c.par !== u.uid && !verifies.has(c.recuId)).length });
+    taches.push({ nom: "Reçus à vérifier", n: carnets.filter((c) => c.photo && c.par !== u.uid && !verifies.has(c.recuId) && !ecarts.has(c.recuId)).length });
     taches.push({ nom: "Cartes à valider", n: d.cartes_membres.filter((c) => c.active && !valides.has(c.code)).length });
     taches.push({ nom: "Annulations à approuver", n: d.annulations.filter((a) => !d.annules.has(a.recuId) && peutApprouverAnnulation(u, a.demandeePar)).length });
   }

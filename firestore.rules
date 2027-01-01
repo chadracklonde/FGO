@@ -290,14 +290,26 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['image'])
         && imageLegere(request.resource.data.image)
         && encaissePar(recuId) == request.auth.uid
-        && !exists(chemin('verifications', recuId));
+        && !exists(chemin('verifications', recuId))
+        && !exists(chemin('ecarts', recuId));
     }
     match /verifications/{recuId} {
       allow read: if actif();
       allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur'])
         && dirige(request.resource.data)
         && get(chemin('carnets', recuId)).data.photo == true
-        && encaissePar(recuId) != request.auth.uid;
+        && encaissePar(recuId) != request.auth.uid
+        && !existsAfter(chemin('ecarts', recuId));
+    }
+    // Écart entre la souche et le montant saisi. La correction passe par une annulation.
+    match /ecarts/{recuId} {
+      allow read: if actif();
+      allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'montantLu'])
+        && (request.resource.data.montantLu == null || request.resource.data.montantLu is int && request.resource.data.montantLu >= 0)
+        && dirige(request.resource.data)
+        && get(chemin('carnets', recuId)).data.photo == true
+        && encaissePar(recuId) != request.auth.uid
+        && !existsAfter(chemin('verifications', recuId));
     }
 
     // --- Cartes de membre

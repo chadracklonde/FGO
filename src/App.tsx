@@ -11,12 +11,14 @@ import { Adhesion } from "./ecrans/Adhesion";
 import { Connexion } from "./ecrans/Connexion";
 import { Encaisser } from "./ecrans/Encaisser";
 import { Membres } from "./ecrans/Membres";
+import { Souches } from "./ecrans/Souches";
 
 function Ecran() {
   const { chemin, parametres } = useRoute();
   if (chemin === "/membres") return <Membres />;
   if (chemin === "/adhesion") return <Adhesion />;
   if (chemin === "/encaisser") return <Encaisser key={parametres.get("membre")} membreId={parametres.get("membre")} />;
+  if (chemin === "/souches") return <Souches />;
   return <Accueil />;
 }
 

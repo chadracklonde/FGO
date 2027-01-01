@@ -30,6 +30,13 @@ export const peutEditerFiches = (u: Utilisateur): boolean => parmi(u, "superadmi
 /** Le secrétaire général agit en l'absence du Directeur exécutif. */
 const dirige = (u: Utilisateur) => parmi(u, "directeur", "secretaire_general");
 
+/** Lit toutes les souches ; les autres personnes ne voient que les leurs. */
+export const voitToutesLesSouches = (u: Utilisateur): boolean =>
+  parmi(u, "superadmin", "ca_ecriture", "ca_lecture", "comptable", "directeur", "secretaire_general");
+
+/** Un remplaçant garde l'accès à ses souches après son dernier jour, pour ajouter une photo manquante. */
+export const peutVoirSouches = (u: Utilisateur): boolean => voitToutesLesSouches(u) || (u.actif && u.remplacantJusquau !== null);
+
 export const peutVerifier = (u: Utilisateur, encaissePar: string): boolean => dirige(u) && u.uid !== encaissePar;
 
 export const peutApprouverAnnulation = (u: Utilisateur, demandeePar: string): boolean => dirige(u) && u.uid !== demandeePar;

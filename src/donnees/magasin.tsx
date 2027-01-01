@@ -5,6 +5,7 @@ import { copiePublique, type CarteMembre, type CartePublique } from "../domaine/
 import { etatDuMembre, type EtatDuMembre } from "../domaine/cotisant";
 import type { Membre } from "../domaine/membre";
 import { aujourdhui, moisDe } from "../domaine/mois";
+import { motifDuRecu } from "../domaine/recu";
 import { categorieDuMois } from "../domaine/repartition";
 import { peutEditerFiches, peutEncaisser, type Utilisateur } from "../domaine/roles";
 import type { Categorie } from "../domaine/types";
@@ -25,9 +26,17 @@ const SUIVIES = {
   approbations: "recuId",
   carnets: "recuId",
   verifications: "recuId",
+  ecarts: "recuId",
   cartes_membres: "code",
   validations_cartes: "code",
 } as const;
+
+/** Décision du Directeur exécutif, ou du secrétaire général en son absence. */
+export interface Controle {
+  recuId: string;
+  le: number;
+  absenceDirecteur: boolean;
+}
 
 interface Collections {
   membres: Membre[];
@@ -36,7 +45,8 @@ interface Collections {
   annulations: Annulation[];
   approbations: Approbation[];
   carnets: Carnet[];
-  verifications: { recuId: string }[];
+  verifications: Controle[];
+  ecarts: Controle[];
   cartes_membres: CarteMembre[];
   validations_cartes: { code: string }[];
 }
@@ -54,6 +64,7 @@ export interface Magasin extends Collections {
   serie: string | null;
   annules: Set<string>;
   etat: (m: Membre, enPlus?: Versement[]) => EtatDuMembre;
+  motifDe: (m: Membre, recuId: string) => string;
   categorieDe: (m: Membre) => Categorie | undefined;
   copieDe: (m: Membre, photo: string | null, enPlus?: Versement[]) => CartePublique;
   carteActive: (m: Membre) => CarteMembre | undefined;
@@ -68,7 +79,8 @@ export function useMagasin(): Magasin {
   return m;
 }
 
-const lireDoc = (d: DocumentData) => ({ ...d, ...(d.creeLe?.toMillis ? { creeLe: d.creeLe.toMillis() } : {}) });
+/** Les instants Firestore deviennent des millisecondes. */
+const lireDoc = (d: DocumentData) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v?.toMillis ? v.toMillis() : v]));
 
 function useEnLigne(): boolean {
   return useSyncExternalStore(
@@ -163,6 +175,7 @@ export function FournisseurDeDonnees({ utilisateur: u, children }: { utilisateur
       serie,
       annules,
       etat,
+      motifDe: (m, recuId) => motifDuRecu(m, versementsDe(m, []), annules, tarifs, moisCourant, recuId, categorieDe(m)?.nom ?? ""),
       categorieDe,
       carteActive: (m) => donnees.cartes_membres.find((c) => c.membreId === m.id && c.active),
       copieDe: (m, photo, enPlus = []) => {

@@ -130,3 +130,7 @@ body{background:#fff}
 }
 fieldset.card{border:1px solid #d3dfdc;padding:16px}
 fieldset.card>h2{float:none}
+button.ligne{font:inherit;text-align:left;width:100%;background:#fff;border:1px solid #d3dfdc;border-radius:8px;padding:10px 12px;cursor:pointer;color:#10242c;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+button.ligne.on{border:2px solid #083a4c;background:#eef6f5}
+button.ligne>span:last-child{text-align:right}
+.souche.grande{max-width:420px}

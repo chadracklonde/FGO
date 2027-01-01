@@ -1,7 +1,7 @@
 import { signOut } from "firebase/auth";
 import type { ReactNode } from "react";
 import { aujourdhui } from "../domaine/mois";
-import { peutEditerFiches, peutEncaisser } from "../domaine/roles";
+import { peutEditerFiches, peutEncaisser, peutVoirSouches } from "../domaine/roles";
 import { auth } from "../donnees/firebase";
 import { useMagasin } from "../donnees/magasin";
 import { Logo } from "./Logo";
@@ -15,6 +15,7 @@ function useMenu() {
     { a: "/membres", court: "Membres", long: "Membres", visible: true, trace: <><circle cx="9" cy="8" r="3" /><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6" /></> },
     { a: "/adhesion", court: "Adhésion", long: "Nouvelle adhésion", visible: peutEditerFiches(u), trace: <path d="M12 5v14M5 12h14" /> },
     { a: "/encaisser", court: "Encaisser", long: "Encaisser", visible: peutEncaisser(u, aujourdhui()), trace: <><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="3" /></> },
+    { a: "/souches", court: "Souches", long: "Souches", visible: peutVoirSouches(u), trace: <path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" /> },
   ].filter((x) => x.visible);
 }
 

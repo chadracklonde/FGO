@@ -41,6 +41,14 @@ export function verifierRecu(u: Utilisateur, c: Carnet): void {
   );
 }
 
+/** L'écart reste inscrit ; la correction passe par une annulation. */
+export function signalerEcart(u: Utilisateur, c: Carnet, montantLu: number | null): void {
+  void envoyerLot(
+    { uid: u.uid, action: "écart signalé", objet: `versements/${c.recuId}`, resume: `Écart sur le carnet n° ${c.numeroCarnet}`, donnees: { montantLu } },
+    (lot) => lot.set(doc(db, "ecarts", c.recuId), { par: u.uid, le: serverTimestamp(), absenceDirecteur: u.role === "secretaire_general", montantLu }),
+  );
+}
+
 export async function lireSouche(recuId: string): Promise<string | null> {
   const s = await getDoc(doc(db, "justificatifs", recuId)).catch(() => null);
   return s?.exists() ? (s.data().image as string) : null;

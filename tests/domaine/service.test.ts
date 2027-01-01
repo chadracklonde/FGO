@@ -1,0 +1,39 @@
+import { expect, test } from "vitest";
+import { AGENT_VIDE, type Agent } from "../../src/domaine/agents";
+import { codeDeService, copieService, finDeValidite, lireReglagesAgents, manquesDeLaCarte, verdict, type CopieService } from "../../src/domaine/service";
+
+const a: Agent = { ...AGENT_VIDE, id: "a", matricule: "A-000001", nom: "essai", prenom: "Nadine", fonction: "Secrétaire", service: "Administration", adresse: "Avenue fictive 12", telephone: "000", dateNaissance: "1994-05-14", lieuNaissance: "Ville-Exemple", debut: "2026-01-01", creePar: "u" };
+const copie = copieService(a, "A-000007", "data:photo", "2027-01-05", "2028-01-05");
+
+test("la copie publique ne montre ni adresse, ni naissance, ni contact", () => {
+  expect(copie).toEqual({ numero: "A-000007", nom: "ESSAI Nadine", photo: "data:photo", fonction: "Secrétaire", service: "Administration", matricule: "A-000001", delivreeLe: "2027-01-05", expireLe: "2028-01-05", etat: "a_valider" });
+  expect(JSON.stringify(copie)).not.toMatch(/fictive|1994|Ville|000"$/);
+});
+
+test("fin de validité : durée réglée, bornée par la fin de l'engagement", () => {
+  expect(finDeValidite("2027-02-28", 12, null)).toBe("2028-02-28");
+  expect(finDeValidite("2027-08-31", 6, null)).toBe("2028-02-29");
+  expect(finDeValidite("2027-02-28", 12, "2027-06-30")).toBe("2027-06-30");
+  expect(finDeValidite("2027-02-28", 12, "2030-01-01")).toBe("2028-02-28");
+  expect(lireReglagesAgents(undefined).validiteMois).toBe(12);
+  expect(lireReglagesAgents({ validiteMois: 6 })).toMatchObject({ validiteMois: 6, telephonePerte: "" });
+});
+
+test("verdict de la page publique", () => {
+  const v = (o: Partial<CopieService>, jour = "2027-05-01") => verdict({ ...copie, ...o } as CopieService, jour);
+  expect(v({})).toBe("a_valider");
+  expect(v({ etat: "valable" })).toBe("valable");
+  expect(v({ etat: "valable" }, "2028-01-05")).toBe("valable");
+  expect(v({ etat: "valable" }, "2028-01-06")).toBe("expiree");
+  expect(v({ etat: "perdue" }, "2028-01-06")).toBe("perdue");
+  expect(verdict(null, "2027-05-01")).toBe("inconnue");
+});
+
+test("lien du code QR et informations manquantes", () => {
+  const code = "a".repeat(32);
+  expect(codeDeService(`/s/${code}`)).toBe(code);
+  expect(codeDeService("/s/court")).toBe("");
+  expect(codeDeService(`/c/${code}`)).toBe(null);
+  expect(manquesDeLaCarte(a, "x")).toEqual([]);
+  expect(manquesDeLaCarte({ ...a, service: "", dateNaissance: null }, null)).toEqual(["la photo", "le service", "la date de naissance"]);
+});

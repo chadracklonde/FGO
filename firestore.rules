@@ -912,5 +912,69 @@ service cloud.firestore {
         && !exists(chemin('refus_paies', e.paieId))
         && e.approbateurs is list && listeApprouvee(e.paieId, p.lignes, e.approbateurs);
     }
+
+    // --- Cartes de service
+
+    match /cartes_service/{code} {
+      function transitionPermise(avant, apres) {
+        return avant in ['active', 'suspendue'] && avant != apres && apres in ['active', 'suspendue', 'perdue', 'annulee'];
+      }
+      allow read: if voitAgents();
+      allow create: if voitAgents()
+        && code.matches('^[0-9a-f]{32}$')
+        && request.resource.data.keys().hasOnly(['agentId', 'numero', 'etat', 'delivreeLe', 'expireLe', 'copie', 'creePar', 'le'])
+        && request.resource.data.etat == 'active'
+        && request.resource.data.creePar == request.auth.uid
+        && request.resource.data.le == request.time
+        && datePassee(request.resource.data.delivreeLe) && dateValide(request.resource.data.expireLe)
+        && request.resource.data.expireLe >= request.resource.data.delivreeLe
+        && request.resource.data.copie.numero == request.resource.data.numero
+        && request.resource.data.copie.expireLe == request.resource.data.expireLe
+        && request.resource.data.copie.delivreeLe == request.resource.data.delivreeLe
+        && request.resource.data.copie.matricule == get(chemin('agents', request.resource.data.agentId)).data.matricule
+        && numeroNouveau('service', request.resource.data.numero, code)
+        && existsAfter(chemin('services_publics', code));
+      allow update: if voitAgents()
+        && champsModifies().hasOnly(['etat'])
+        && transitionPermise(resource.data.etat, request.resource.data.etat)
+        // La page publique suit dans la même opération.
+        && (request.resource.data.etat == 'active'
+          ? getAfter(chemin('services_publics', code)).data.etat in ['valable', 'a_valider']
+          : getAfter(chemin('services_publics', code)).data.etat == request.resource.data.etat);
+    }
+
+    // Copie publique : le contenu figé de la carte tant qu'elle est active, son seul numéro ensuite.
+    match /services_publics/{code} {
+      function contenuPermis(d, carte) {
+        return carte.etat == 'active'
+          ? d.keys().hasOnly(['numero', 'nom', 'photo', 'fonction', 'service', 'matricule', 'delivreeLe', 'expireLe', 'etat'])
+            && d.diff(carte.copie).affectedKeys().hasOnly(['etat'])
+            && imageLegere(d.photo)
+            && (d.etat == 'valable' && existsAfter(chemin('validations_service', code))
+              || d.etat == 'a_valider' && !existsAfter(chemin('validations_service', code)))
+          : d.keys().hasOnly(['numero', 'etat']) && d.numero == carte.numero && d.etat == carte.etat;
+      }
+      allow get: if true;
+      allow create, update: if voitAgents()
+        && contenuPermis(request.resource.data, getAfter(chemin('cartes_service', code)).data);
+    }
+
+    match /validations_service/{code} {
+      allow read: if voitAgents();
+      allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur'])
+        && dirige(request.resource.data)
+        && get(chemin('cartes_service', code)).data.etat == 'active'
+        && getAfter(chemin('services_publics', code)).data.etat == 'valable';
+    }
+
+    match /impressions_service/{id} {
+      allow read: if voitAgents();
+      allow create: if request.resource.data.keys().hasOnly(['code', 'signee', 'par', 'le'])
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.le == request.time
+        && (aRole(['superadmin', 'directeur']) && request.resource.data.signee is bool || aRole(['secretaire_general']) && request.resource.data.signee == false)
+        && exists(chemin('validations_service', request.resource.data.code))
+        && get(chemin('cartes_service', request.resource.data.code)).data.etat == 'active';
+    }
   }
 }

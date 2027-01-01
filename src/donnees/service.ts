@@ -1,0 +1,73 @@
+import { doc, getDocFromServer, serverTimestamp, type WriteBatch } from "firebase/firestore";
+import type { Agent } from "../domaine/agents";
+import { copieService, type CarteDeService, type CopieService, type EtatPublic } from "../domaine/service";
+import type { Utilisateur } from "../domaine/roles";
+import { prochainNumero } from "./appareil";
+import { codeAleatoire, envoyerLot, nouvelId } from "./envoi";
+import { db } from "./firebase";
+
+function poserCarte(lot: WriteBatch, u: Utilisateur, a: Agent, photo: string, delivreeLe: string, expireLe: string): CarteDeService {
+  const code = codeAleatoire();
+  const numero = prochainNumero(lot, u.uid, "service", code);
+  const copie = copieService(a, numero, photo, delivreeLe, expireLe);
+  const carte = { agentId: a.id, numero, etat: "active" as const, delivreeLe, expireLe, copie };
+  lot.set(doc(db, "cartes_service", code), { ...carte, creePar: u.uid, le: serverTimestamp() });
+  lot.set(doc(db, "services_publics", code), copie);
+  return { code, ...carte };
+}
+
+/** Elle attend la validation du Directeur exécutif. Une fonction qui change demande une nouvelle carte. */
+export function preparerCarteService(u: Utilisateur, a: Agent, photo: string, delivreeLe: string, expireLe: string): CarteDeService {
+  let carte!: CarteDeService;
+  void envoyerLot({ uid: u.uid, action: "carte de service préparée", objet: `agents/${a.id}`, resume: `Carte de service de ${a.matricule}` }, (lot) => { carte = poserCarte(lot, u, a, photo, delivreeLe, expireLe); });
+  return carte;
+}
+
+export function validerCarteService(u: Utilisateur, c: CarteDeService): void {
+  void envoyerLot({ uid: u.uid, action: "carte de service validée", objet: `agents/${c.agentId}`, resume: `Validation de la carte de service ${c.numero}` }, (lot) => {
+    lot.set(doc(db, "validations_service", c.code), { par: u.uid, le: serverTimestamp(), absenceDirecteur: u.role === "secretaire_general" });
+    lot.set(doc(db, "services_publics", c.code), { ...c.copie, etat: "valable" });
+  });
+}
+
+function poserEtat(lot: WriteBatch, c: CarteDeService, etat: CarteDeService["etat"], validee: boolean) {
+  lot.update(doc(db, "cartes_service", c.code), { etat });
+  const publique: CopieService = etat === "active" ? { ...c.copie, etat: validee ? "valable" : "a_valider" } : { numero: c.numero, etat: etat as EtatPublic };
+  lot.set(doc(db, "services_publics", c.code), publique);
+}
+
+const ACTIONS = { active: "rétablie", suspendue: "suspendue", perdue: "déclarée perdue", annulee: "annulée" };
+
+/** Une carte suspendue peut être rétablie. Une carte perdue ou annulée ne revient pas. */
+export function changerEtatService(u: Utilisateur, c: CarteDeService, etat: CarteDeService["etat"], validee: boolean): void {
+  void envoyerLot({ uid: u.uid, action: `carte de service ${ACTIONS[etat]}`, objet: `agents/${c.agentId}`, resume: `Carte de service ${c.numero} ${ACTIONS[etat]}` }, (lot) => poserEtat(lot, c, etat, validee));
+}
+
+export function remplacerCarteService(u: Utilisateur, perdue: CarteDeService, a: Agent, photo: string, delivreeLe: string, expireLe: string): CarteDeService {
+  let carte!: CarteDeService;
+  void envoyerLot({ uid: u.uid, action: "carte de service perdue, remplacée", objet: `agents/${a.id}`, resume: `Remplacement de la carte de service ${perdue.numero}` }, (lot) => {
+    poserEtat(lot, perdue, "perdue", false);
+    carte = poserCarte(lot, u, a, photo, delivreeLe, expireLe);
+  });
+  return carte;
+}
+
+export function noterImpressionService(u: Utilisateur, c: CarteDeService, signee: boolean): void {
+  const id = nouvelId();
+  void envoyerLot({ uid: u.uid, action: "carte de service imprimée", objet: `agents/${c.agentId}`, resume: `Impression de la carte de service ${c.numero}` }, (lot) =>
+    lot.set(doc(db, "impressions_service", id), { code: c.code, signee, par: u.uid, le: serverTimestamp() }));
+}
+
+/** Fin de l'engagement. `cartes` : celles de l'agent qui sont actives ou suspendues ; elles sont annulées dans le même envoi. */
+export function terminerEngagement(u: Utilisateur, a: Agent, fin: string, cartes: CarteDeService[]): void {
+  void envoyerLot({ uid: u.uid, action: "engagement terminé", objet: `agents/${a.id}`, resume: `Fin de l'engagement de ${a.matricule}`, avant: { fin: a.fin } }, (lot) => {
+    lot.update(doc(db, "agents", a.id), { fin });
+    for (const c of cartes) poserEtat(lot, c, "annulee", false);
+  });
+}
+
+/** Toujours sur le serveur : une carte a pu être retirée depuis. */
+export async function lireCopieService(code: string): Promise<CopieService | null> {
+  const s = await getDocFromServer(doc(db, "services_publics", code));
+  return s.exists() ? (s.data() as CopieService) : null;
+}

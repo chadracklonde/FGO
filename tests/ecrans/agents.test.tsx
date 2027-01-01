@@ -20,7 +20,7 @@ const f = vi.hoisted(() => ({
   creerAgent: vi.fn(), modifierAgent: vi.fn(), fixerConditions: vi.fn(), noterConge: vi.fn(), lireImageAgent: vi.fn(),
   demanderAvance: vi.fn(), nomDeListe: () => "paie du mois", envoyerPaie: vi.fn(), decider: vi.fn(), donnerAvis: vi.fn(), payerPaie: vi.fn(),
   preparerCarteService: vi.fn(), validerCarteService: vi.fn(), changerEtatService: vi.fn(), remplacerCarteService: vi.fn(), noterImpressionService: vi.fn(), terminerEngagement: vi.fn(),
-  lireImages: vi.fn(), imprimer: vi.fn(),
+  lireImages: vi.fn(), imprimer: vi.fn(), preparerFichiers: vi.fn(),
 }));
 vi.mock("../../src/donnees/suivi", () => ({ useAgents: (actif: boolean) => (actif ? f.agents : null), useFinances: (actif: boolean) => (actif ? f.finances : null) }));
 vi.mock("../../src/donnees/agents", () => f);
@@ -30,6 +30,7 @@ vi.mock("../../src/donnees/circuit", () => f);
 vi.mock("../../src/donnees/administration", () => ({ useListe: () => ({ liste: f.annuaire, erreur: false }) }));
 vi.mock("../../src/donnees/cartes", () => f);
 vi.mock("../../src/impressions/imprimer", () => f);
+vi.mock("../../src/impressions/fichiers", async (o) => ({ ...(await o<object>()), preparerFichiers: f.preparerFichiers }));
 vi.mock("../../src/donnees/reglages", () => ({ useParametre: (id: string, lire: (x: unknown) => unknown) => (id === "seuils" ? lire({}) : id === "retenues" ? f.retenues : lireReglagesAgents({ telephonePerte: "000 111" })), enregistrerParametre: vi.fn() }));
 afterEach(() => { cleanup(); definirAssistance("", null); });
 beforeEach(() => {
@@ -274,10 +275,54 @@ test("le directeur valide ; l'impression attend le choix du support", async () =
   await clic("Imprimer la carte");
   expect(screen.getByRole("alert").textContent).toContain("support");
   expect(f.imprimer).not.toHaveBeenCalled();
-  await userEvent.click(screen.getByLabelText(/Carte PVC/));
+  await userEvent.click(screen.getByLabelText(/Carte PVC \(imprimante/));
   await clic("Imprimer la carte");
   await vi.waitFor(() => expect(f.imprimer).toHaveBeenCalledWith(expect.anything(), "size:54mm 85.6mm;margin:0"));
   expect(f.noterImpressionService.mock.calls[0]!.slice(2)).toEqual([true, "pvc"]);
+});
+
+test("carte de service sur Epson : recto et verso téléchargés, impression notée seulement si les fichiers sont prêts", async () => {
+  f.agents = agents({ agents: [agent()], cartes_service: [carte()], validations_service: [validation] });
+  f.lireImages.mockResolvedValue({ signature: "data:image/png;base64,AA", sceau: "data:image/png;base64,AA", nom: "Compte Démo", fonction: "Directeur exécutif" });
+  afficher(<CarteService agentId="a1" />, "directeur");
+  await userEvent.click(screen.getByLabelText(/Epson Photo/));
+  expect(screen.getByText(/imprimables au jet d'encre/)).toBeTruthy();
+  f.preparerFichiers.mockRejectedValueOnce(new Error("panne"));
+  await clic("Télécharger le recto et le verso");
+  expect((await screen.findByRole("alert")).textContent).toContain("Rien n'est enregistré");
+  expect(f.noterImpressionService).not.toHaveBeenCalled();
+  const enregistrer = vi.fn();
+  let images = 0;
+  f.preparerFichiers.mockImplementationOnce(async (e: HTMLElement) => { images = e.querySelectorAll('img[src="data:image/png;base64,AA"]').length; return enregistrer; });
+  await clic("Télécharger le recto et le verso");
+  await vi.waitFor(() => expect(enregistrer).toHaveBeenCalledTimes(1));
+  expect(images).toBe(3); // photo, signature et sceau
+  expect(f.noterImpressionService.mock.calls[0]!.slice(2)).toEqual([true, "epson"]);
+  expect(f.imprimer).not.toHaveBeenCalled();
+});
+
+test("carte de service, impression directe : recto puis verso, une seule impression notée", async () => {
+  localStorage.clear();
+  f.agents = agents({ agents: [agent()], cartes_service: [carte()], validations_service: [validation] });
+  f.lireImages.mockResolvedValue({ signature: "data:image/png;base64,AA", sceau: "data:image/png;base64,AA", nom: "Compte Démo", fonction: "Directeur exécutif" });
+  afficher(<CarteService agentId="a1" />, "directeur");
+  await userEvent.click(screen.getByLabelText(/Impression directe/));
+  await clic("1. Imprimer le recto");
+  await vi.waitFor(() => expect(f.imprimer).toHaveBeenCalledTimes(1));
+  const [recto, page] = f.imprimer.mock.calls[0]! as [HTMLElement, string];
+  expect(page).toContain("A4 portrait");
+  expect(recto.querySelectorAll(".face.recto")).toHaveLength(1);
+  expect(recto.querySelector(".face.verso")).toBeNull();
+  expect(recto.querySelector<HTMLElement>(".face")!.style.transform).toBe("");
+  expect(recto.querySelectorAll('img[src="data:image/png;base64,AA"]')).toHaveLength(3);
+  expect(f.noterImpressionService.mock.calls.map((c) => c.slice(2))).toEqual([[true, "epson"]]);
+  await clic("2. Imprimer le verso");
+  await vi.waitFor(() => expect(f.imprimer).toHaveBeenCalledTimes(2));
+  expect(f.imprimer.mock.calls[1]![0].querySelectorAll(".face.verso")).toHaveLength(1);
+  expect(f.noterImpressionService).toHaveBeenCalledTimes(1);
+  // Un verso seul, sans recto juste avant, laisse une trace.
+  await clic("2. Imprimer le verso");
+  await vi.waitFor(() => expect(f.noterImpressionService).toHaveBeenCalledTimes(2));
 });
 
 test("une carte modifiée se refait et repasse à valider", async () => {

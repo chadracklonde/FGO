@@ -86,12 +86,14 @@ test("remplacement d'une carte perdue et fin de l'engagement", async () => {
 
 test("l'impression demande une carte validée ; la signature est réservée à la personne qui a validé et au super admin", async () => {
   const c = preparer("secretaire"); await ok();
-  const imprimer = (uid: string, signee: boolean, support: "pvc" | "a4" = "pvc") => noterImpressionService(comme(env, uid), c, signee, support);
+  const imprimer = (uid: string, signee: boolean, support: "pvc" | "epson" | "a4" = "pvc") => noterImpressionService(comme(env, uid), c, signee, support);
   imprimer("directeur", true); await non();
   valider("directeur", c); await ok();
   imprimer("directeur", true); await ok();
   imprimer("sg", true); await non();
   imprimer("sg", false, "a4"); await ok();
+  imprimer("sg", false, "epson"); await ok();
+  imprimer("sg", false, "autre" as never); await non();
   imprimer("directeur", true, "carton" as never); await non();
   imprimer("comptable", false); await non();
 });

@@ -86,12 +86,19 @@ export function contenuPublic(c: CopieService | null, jour: string): { verdict: 
 }
 
 /** Coché par la personne qui imprime. */
-export type Support = "pvc" | "a4";
-export const SUPPORTS: Record<Support, string> = {
+export type Support = "pvc" | "epson" | "a4";
+/** L'impression directe sur Epson s'enregistre comme une carte PVC par Epson : seule la façon d'imprimer change. */
+export type ChoixSupport = Support | "direct";
+export const SUPPORTS: Record<ChoixSupport, string> = {
   pvc: "Carte PVC (imprimante à cartes, par exemple Evolis)",
+  epson: "Epson Photo+ (images recto et verso), recommandé pour une Epson",
+  direct: "Impression directe sur Epson L8050, à régler avec votre imprimante",
   a4: "Feuille A4 à découper",
 };
-export const controlerImpression = (support: Support | null): string[] => (support ? [] : ["Cochez le support d'impression."]);
+export const supportEnregistre = (c: ChoixSupport): Support => (c === "direct" ? "epson" : c);
+/** Dans le suivi de la carte. */
+export const SUPPORTS_IMPRIMES: Record<Support, string> = { pvc: "carte PVC", epson: "carte PVC par Epson", a4: "feuille A4" };
+export const controlerImpression = (support: ChoixSupport | null): string[] => (support ? [] : ["Cochez le support d'impression."]);
 
 export type EtatService = "sans" | "a_valider" | "validee" | "imprimee" | "suspendue" | "perdue" | "annulee";
 

@@ -50,3 +50,8 @@
 .planche>svg{position:absolute;inset:0}
 .planche>p{position:absolute;left:0;right:0;top:137mm;text-align:center;font-size:15px;color:#36525c}
 @media print{.service-detail .carte-faces{zoom:.37795}}
+.plateau .pose{position:absolute;overflow:hidden}
+.plateau .carte-faces{zoom:.37795!important;display:block}
+.plateau .face{border-radius:0;box-shadow:none!important;break-after:auto!important;transform-origin:0 0}
+.schema-plateau svg{width:130px;height:auto;border:1px solid #93aaa6;background:#fff;display:block}
+.impression .schema-plateau svg{width:210mm;height:296mm;border:0}

@@ -1113,7 +1113,7 @@ service cloud.firestore {
     match /impressions_service/{id} {
       allow read: if voitAgents();
       allow create: if request.resource.data.keys().hasOnly(['code', 'signee', 'support', 'par', 'le'])
-        && request.resource.data.support in ['pvc', 'a4']
+        && request.resource.data.support in ['pvc', 'epson', 'a4']
         && request.resource.data.par == request.auth.uid
         && request.resource.data.le == request.time
         && request.resource.data.signee is bool

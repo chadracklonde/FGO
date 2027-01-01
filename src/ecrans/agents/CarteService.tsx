@@ -8,7 +8,7 @@ import { signataireDeLaCarte } from "../../domaine/carte";
 import { nomComplet } from "../../domaine/membre";
 import { aujourdhui, formatDate, formatInstant } from "../../domaine/mois";
 import { peutPreparerService, peutImprimerSignee, peutValiderCarte } from "../../domaine/roles";
-import { controlerImpression, ETATS_SERVICE, finDeValidite, lireReglagesAgents, manquesDeLaCarte, SUPPORTS, type ReglagesAgents, type Support } from "../../domaine/service";
+import { controlerImpression, ETATS_SERVICE, finDeValidite, lireReglagesAgents, manquesDeLaCarte, SUPPORTS, supportEnregistre, SUPPORTS_IMPRIMES, type ChoixSupport, type ReglagesAgents } from "../../domaine/service";
 import { modifierAgent } from "../../donnees/agents";
 import { agir, auNom } from "../../donnees/assistance";
 import { lireImages } from "../../donnees/cartes";
@@ -17,8 +17,10 @@ import { useMagasin } from "../../donnees/magasin";
 import { useParametre } from "../../donnees/reglages";
 import { changerEtatService, noterImpressionService, preparerCarteService, remplacerCarteService, validerCarteService } from "../../donnees/service";
 import { CarteDeServiceImprimee, PlancheService, type DonneesService } from "../../impressions/CarteService";
+import { APRES_EPSON, CONSIGNE_EPSON, preparerFichiers } from "../../impressions/fichiers";
 import { imprimer } from "../../impressions/imprimer";
 import { BoutonPhoto } from "../finances/commun";
+import { APRES_RECTO, directPossible, ReglagePlateau, usePlateau } from "../ImpressionDirecte";
 import { CadreAgents, carteEtEtat, ChoisirAgent, useImageAgent, type Agents } from "./commun";
 
 export const CarteService = ({ agentId }: { agentId: string | null }) => (
@@ -33,8 +35,9 @@ function AvecReglages({ a, agent }: { a: Agents; agent: Agent }) {
 }
 
 const CHAMPS = ["fonction", "service", "lieuNaissance", "dateNaissance", "adresse"] as const;
-const CONSIGNES: Record<Support, string> = {
+const CONSIGNES: Record<Exclude<ChoixSupport, "direct">, string> = {
   pvc: "Format CR80, 54 × 85,6 mm, recto puis verso, à 100 %, sans marge.",
+  epson: CONSIGNE_EPSON,
   a4: "Recto et verso côte à côte avec repères de coupe, à 100 %, à plier puis plastifier.",
 };
 
@@ -50,10 +53,13 @@ function Contenu({ a, agent, r }: { a: Agents; agent: Agent; r: ReglagesAgents }
   const [v, setV] = useState<Partial<FicheAgent>>({});
   const [dates, setDates] = useState<{ delivreeLe?: string; expireLe?: string }>({});
   const [nouvellePhoto, setNouvellePhoto] = useState<string | null>(null);
-  const [support, setSupport] = useState<Support | null>(null);
+  const [support, setSupport] = useState<ChoixSupport | null>(null);
   const [question, setQuestion] = useState<"perdue" | "annulee" | null>(null);
   const [message, setMessage] = useState<{ cls: "ok" | "warn" | "bad"; texte: string } | null>(null);
-  const [tirage, setTirage] = useState<{ signature?: string; sceau?: string; signataire?: { nom?: string; fonction?: string }; support: Support } | null>(null);
+  const [tirage, setTirage] = useState<{ signature?: string; sceau?: string; signataire?: { nom?: string; fonction?: string }; support: ChoixSupport; face?: "recto" | "verso" } | null>(null);
+  const plateau = usePlateau();
+  // Le verso qui suit son recto est la même impression : il n'est pas noté deux fois.
+  const [rectoDe, setRectoDe] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const dite = (texte: string, cls: "ok" | "warn" | "bad" = "ok") => setMessage({ cls, texte });
   const photoDeLaFiche = useImageAgent("photos_agents", agent.id);
@@ -92,25 +98,36 @@ function Contenu({ a, agent, r }: { a: Agents; agent: Agent; r: ReglagesAgents }
     if (!tirage) return;
     let actuel = true;
     const element = ref.current!.firstElementChild as HTMLElement;
-    void Promise.allSettled([...element.querySelectorAll("img")].map((i) => i.decode?.())).then(() => {
+    void Promise.allSettled([...element.querySelectorAll("img")].map((i) => i.decode?.())).then(async () => {
+      const epson = tirage.support === "epson";
+      const enregistrer = epson ? await preparerFichiers(element, `carte-service-${carte!.numero}`) : null;
       if (!actuel) return;
       const signee = !!tirage.signature;
-      noterImpressionService(u, carte!, signee, tirage.support);
-      imprimer(element, tirage.support === "pvc" ? "size:54mm 85.6mm;margin:0" : "size:A4;margin:0");
+      const { face } = tirage;
+      if (face !== "verso" || rectoDe !== carte!.code) noterImpressionService(u, carte!, signee, supportEnregistre(tirage.support));
+      setRectoDe(face === "recto" ? carte!.code : null);
+      if (enregistrer) enregistrer();
+      else if (face) plateau.imprimerFace(element, face);
+      else imprimer(element, tirage.support === "pvc" ? "size:54mm 85.6mm;margin:0" : "size:A4;margin:0");
       setTirage(null);
-      dite(`Envoyée à l'impression sur ${tirage.support === "pvc" ? "carte PVC" : "feuille A4"}, ${signee ? "avec signature et sceau" : "à signer à la main"}. L'impression est enregistrée.`);
+      if (face) return dite(face === "recto" ? `Recto envoyé à l'impression, ${signee ? "avec signature et sceau" : "à signer à la main"}. L'impression est enregistrée. ${APRES_RECTO}` : "Verso envoyé à l'impression. Laissez sécher 24 heures avant d'empiler les cartes.");
+      dite(`${epson ? "Recto et verso téléchargés" : `Envoyée à l'impression sur ${SUPPORTS_IMPRIMES[supportEnregistre(tirage.support)]}`}, ${signee ? "avec signature et sceau" : "à signer à la main"}. L'impression est enregistrée.${epson ? ` ${APRES_EPSON}` : ""}`);
+    }).catch(() => {
+      if (!actuel) return;
+      setTirage(null);
+      dite("Les fichiers n'ont pas pu être préparés. Rien n'est enregistré. Réessayez avec internet.", "bad");
     });
     return () => { actuel = false; };
     // Un tirage part une seule fois, même si les données changent pendant ce temps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tirage]);
 
-  async function lancer(signee: boolean) {
+  async function lancer(signee: boolean, face?: "recto" | "verso") {
     const motifs = controlerImpression(support);
     if (motifs.length) return dite("Cochez d'abord le support d'impression.", "bad");
-    if (!signee) return setTirage({ support: support! });
+    if (!signee) return setTirage({ support: support!, face });
     const { signature, sceau, ...signataire } = await lireImages(validation!);
-    if (signature && sceau) setTirage({ signature, sceau, signataire, support: support! });
+    if (signature && sceau) setTirage({ signature, sceau, signataire, support: support!, face });
     else dite("Les images de la signature et du sceau ne sont pas enregistrées, ou pas sur cet appareil. Imprimez sans, ou réessayez avec internet.", "bad");
   }
 
@@ -123,13 +140,15 @@ function Contenu({ a, agent, r }: { a: Agents; agent: Agent; r: ReglagesAgents }
   };
   const champ = (k: (typeof CHAMPS)[number], nom: string, type = "text") => <label className="f">{nom}<input type={type} readOnly={!gere} value={fiche[k] ?? ""} onChange={(e) => { setV({ ...v, [k]: e.target.value || (k === "dateNaissance" ? null : "") }); setMessage(null); }} /></label>;
   const imprimable = active && !!validation && !aRefaire && peutValiderCarte(u);
+  const recto = support === "direct" ? "recto" as const : undefined;
+  const bloque = !!recto && !directPossible();
   const absence = useAbsence();
   const signable = peutImprimerSignee(u, validation);
   const suivi: [string, string][] = [
     ...a.cartes_service.filter((c) => c.agentId === agent.id && c !== carte).map((c): [string, string] => [`N° ${c.numero}`, ETATS_SERVICE[c.etat === "active" ? "a_valider" : c.etat][0].toLowerCase()]),
     ...(carte ? [[formatDate(carte.delivreeLe), `N° ${carte.numero} délivrée`] as [string, string]] : []),
     ...(validation?.le ? [[formatInstant(validation.le), `Validée par ${validation.nom}${validation.absenceDirecteur ? ", en l'absence du Directeur exécutif" : ""}`] as [string, string]] : []),
-    ...a.impressions_service.filter((i) => i.code === carte?.code).sort((x, y) => x.le - y.le).map((i): [string, string] => [formatInstant(i.le), `Imprimée sur ${i.support === "pvc" ? "carte PVC" : "feuille A4"}${i.signee ? "" : ", à signer à la main"}`]),
+    ...a.impressions_service.filter((i) => i.code === carte?.code).sort((x, y) => x.le - y.le).map((i): [string, string] => [formatInstant(i.le), `Imprimée sur ${SUPPORTS_IMPRIMES[i.support]}${i.signee ? "" : ", à signer à la main"}`]),
   ];
 
   return (
@@ -163,12 +182,13 @@ function Contenu({ a, agent, r }: { a: Agents; agent: Agent; r: ReglagesAgents }
               <>
                 <fieldset>
                   <legend>Support d'impression, à cocher</legend>
-                  <div className="col" style={{ gap: 10 }}>{(Object.keys(SUPPORTS) as Support[]).map((k) => <label className="ck" key={k}><input type="radio" name="support" checked={support === k} onChange={() => { setSupport(k); setMessage(null); }} /><span>{SUPPORTS[k]}</span></label>)}</div>
+                  <div className="col" style={{ gap: 10 }}>{(Object.keys(SUPPORTS) as ChoixSupport[]).map((k) => <label className="ck" key={k}><input type="radio" name="support" checked={support === k} onChange={() => { setSupport(k); setMessage(null); }} /><span>{SUPPORTS[k]}</span></label>)}</div>
                 </fieldset>
-                <p className="note">{support ? CONSIGNES[support] : "Cochez le support pour voir la consigne et l'aperçu."}</p>
+                {support === "direct" ? <ReglagePlateau p={plateau} /> : <p className="note">{support ? CONSIGNES[support] : "Cochez le support pour voir la consigne et l'aperçu."}</p>}
                 <div className="row">
-                  {signable && <button type="button" className="btn" disabled={!!tirage} onClick={() => void lancer(true)}>Imprimer la carte</button>}
-                  <button type="button" className="btn s" disabled={!!tirage} onClick={() => void lancer(false)}>Imprimer sans signature ni sceau</button>
+                  {signable && <button type="button" className="btn" disabled={!!tirage || bloque} onClick={() => void lancer(true, recto)}>{support === "epson" ? "Télécharger le recto et le verso" : recto ? "1. Imprimer le recto" : "Imprimer la carte"}</button>}
+                  <button type="button" className="btn s" disabled={!!tirage || bloque} onClick={() => void lancer(false, recto)}>{support === "epson" ? "Télécharger" : recto ? "1. Imprimer le recto" : "Imprimer"} sans signature ni sceau</button>
+                  {recto && <button type="button" className="btn s" disabled={!!tirage || bloque} onClick={() => void lancer(false, "verso")}>2. Imprimer le verso</button>}
                 </div>
                 {!signable && <p className="note">La signature et le sceau sortent pour {validation.nom ?? "la personne qui a validé cette carte"}.</p>}
               </>

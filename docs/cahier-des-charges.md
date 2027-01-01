@@ -1,6 +1,6 @@
 # Hub FGO : cahier des charges
 
-Version 3.0, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
+Version 3.1, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
 
 Cette version reprend tout le document sur la base des orientations du Président du conseil d'administration. En cas de contradiction avec ce qui était décidé ou construit, les orientations du Président l'emportent ; la section 13 donne la liste des points remplacés. Les décisions prises ensuite sur les comptes d'administration sont à la section 8.
 
@@ -306,7 +306,26 @@ La liste à payer approuvée vaut approbation de la dépense.
 - Validité d'un an, réglable (proposition).
 - Le Directeur exécutif valide la carte. En son absence, le secrétaire général la valide et le déclare, comme pour une carte de membre.
 - États : validée, imprimée, suspendue, perdue, annulée, expirée. Le remplacement d'une carte perdue désactive l'ancien code QR. Les impressions sont enregistrées.
-- À l'impression, la personne coche le support : carte PVC (imprimante à cartes, par exemple Evolis) ou feuille A4 à découper. Le choix est enregistré avec l'impression.
+- À l'impression, la personne coche le support parmi les quatre de la partie « Impression des cartes ». Pour une carte de service, le registre garde le support : carte PVC, carte PVC par Epson ou feuille A4.
+
+### Impression des cartes
+
+La carte de membre et la carte de service ont les mêmes choix, les mêmes droits et le même registre des impressions.
+
+| Choix | Usage |
+|---|---|
+| Carte PVC | imprimante à cartes, par exemple Evolis |
+| Epson Photo+ (images recto et verso) | choix recommandé pour une imprimante Epson à jet d'encre avec plateau pour cartes PVC |
+| Impression directe sur Epson L8050 | depuis un ordinateur, à régler avec l'imprimante |
+| Feuille A4 | à découper, puis à coller ou à plastifier |
+
+- Images pour Epson : le recto et le verso se téléchargent en PNG, à la taille exacte de la carte (85,6 × 54 mm), à 508 points par pouce, fond jusqu'au bord. Les plateaux et les logiciels changent selon le modèle : la plateforme ne fait donc pas de mise en page pour ce choix.
+- Il faut des cartes PVC imprimables au jet d'encre, et un essai avant une série.
+- Impression directe : page A4 debout, cartes debout côte à côte, emplacement 1, 2 ou les deux (deux exemplaires de la même carte), recto puis verso. La carte se retourne comme une page de livre, dans le même emplacement.
+- Epson ne publie pas la position exacte des emplacements. Les valeurs de départ viennent d'un modèle mis au point par un utilisateur de L8050 : coin haut gauche à 8,6 mm et 86 mm du bord gauche, à 38,5 mm du haut. Elles se règlent par pas de 0,5 mm, pour chaque emplacement, et le réglage reste sur l'ordinateur.
+- Un essai d'alignement imprime seulement les contours des cartes. Il n'est pas enregistré comme une impression.
+- Le recto et le verso qui le suit comptent pour une seule impression.
+- L'impression directe reste à essayer sur une vraie imprimante.
 - Le code QR ouvre une page publique qui dit si la carte est valable et montre la photo, les noms, la fonction, le service, le matricule, le numéro de carte et les dates. L'adresse, la date de naissance et la rémunération n'y figurent jamais.
 - Pour une carte suspendue ou expirée, cette page montre la photo, le nom et l'état. Pour une carte perdue ou annulée, elle ne montre ni photo ni nom.
 - La carte est retirée à la fin de l'engagement : elle passe à « annulée ».

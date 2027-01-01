@@ -6,10 +6,13 @@ import { etatDeCarte, signataireDeLaCarte } from "../domaine/carte";
 import { nomComplet } from "../domaine/membre";
 import { aujourdhui, formatDate } from "../domaine/mois";
 import { peutImprimerSignee, peutVoirCartes } from "../domaine/roles";
+import { SUPPORTS, type ChoixSupport } from "../domaine/service";
 import { lireImages, noterImpression } from "../donnees/cartes";
 import { useMagasin } from "../donnees/magasin";
 import { Carte } from "../impressions/Carte";
+import { APRES_EPSON, CONSIGNE_EPSON, preparerFichiers } from "../impressions/fichiers";
 import { reserve } from "./Cartes";
+import { APRES_RECTO, directPossible, ReglagePlateau, usePlateau } from "./ImpressionDirecte";
 import { imprimer } from "../impressions/imprimer";
 
 const ETATS = { avalider: "à valider", aimprimer: "validée", imprimee: "imprimée" };
@@ -18,7 +21,12 @@ export function Impression({ membreId }: { membreId: string | null }) {
   const d = useMagasin();
   const u = d.utilisateur;
   const ref = useRef<HTMLDivElement>(null);
-  const [a4, setA4] = useState(false);
+  const [support, setSupport] = useState<ChoixSupport>("pvc");
+  const [occupe, setOccupe] = useState(false);
+  const [a4, epson, direct] = [support === "a4", support === "epson", support === "direct"];
+  const plateau = usePlateau();
+  // Le verso qui suit son recto est la même impression : il n'est pas noté deux fois.
+  const [rectoDe, setRectoDe] = useState<string | null>(null);
   const [images, setImages] = useState<{ signature: string; sceau: string; nom?: string; fonction?: string } | null>(null);
   const [message, setMessage] = useState<{ cls: string; texte: string } | null>(null);
 
@@ -43,12 +51,28 @@ export function Impression({ membreId }: { membreId: string | null }) {
     else setMessage({ cls: "bad", texte: "Les images de la signature et du sceau ne sont pas enregistrées, ou pas sur cet appareil." });
   }
 
-  async function lancer() {
+  async function lancer(face: "recto" | "verso" = "recto") {
     const element = ref.current!.firstElementChild as HTMLElement;
     await Promise.allSettled([...element.querySelectorAll("img")].map((i) => i.decode?.()));
-    noterImpression(u, choisie!.c, choisie!.m.numero, !!images, validee);
-    imprimer(element, a4 ? "size:A4;margin:0" : "size:85.6mm 54mm;margin:0");
-    setMessage({ cls: "ok", texte: `Carte envoyée à l'impression ${images ? "avec signature et sceau" : "sans signature ni sceau"}.${validee ? "" : " L'impression est notée dans le journal."}` });
+    let enregistrer: (() => void) | null = null;
+    if (epson) {
+      setOccupe(true);
+      try {
+        enregistrer = await preparerFichiers(element, `carte-${choisie!.m.numero}`);
+      } catch {
+        return setMessage({ cls: "bad", texte: "Les fichiers n'ont pas pu être préparés. Rien n'est enregistré. Réessayez avec internet." });
+      } finally {
+        setOccupe(false);
+      }
+    }
+    const suite = direct && face === "verso" && rectoDe === choisie!.c.code;
+    if (!suite) noterImpression(u, choisie!.c, choisie!.m.numero, !!images, validee);
+    setRectoDe(direct && face === "recto" ? choisie!.c.code : null);
+    if (enregistrer) enregistrer();
+    else if (direct) plateau.imprimerFace(element, face);
+    else imprimer(element, a4 ? "size:A4;margin:0" : "size:85.6mm 54mm;margin:0");
+    if (direct) return setMessage({ cls: "ok", texte: face === "recto" ? `Recto envoyé à l'impression. ${APRES_RECTO}` : "Verso envoyé à l'impression. Laissez sécher 24 heures avant d'empiler les cartes." });
+    setMessage({ cls: "ok", texte: `${epson ? "Recto et verso téléchargés" : "Carte envoyée à l'impression"} ${images ? "avec signature et sceau" : "sans signature ni sceau"}.${validee ? "" : " L'impression est notée dans le journal."}${epson ? ` ${APRES_EPSON}` : ""}` });
   }
 
   const faces = choisie && <Carte membre={choisie.m} association={d.association} categorie={d.categorieDe(choisie.m)?.nom ?? ""} code={choisie.c.code} delivreeLe={choisie.c.delivreeLe} photo={photo ?? null} {...signataireDeLaCarte(validation)} {...images} />;
@@ -67,14 +91,16 @@ export function Impression({ membreId }: { membreId: string | null }) {
             <>
               <span className="etiquette">Support</span>
               <div className="row" style={{ gap: 8 }}>
-                <button type="button" className={`chip ${a4 ? "" : "on"}`} aria-pressed={!a4} onClick={() => setA4(false)}>Carte 85,6 × 54 mm</button>
-                <button type="button" className={`chip ${a4 ? "on" : ""}`} aria-pressed={a4} onClick={() => setA4(true)}>Feuille A4 à découper</button>
+                {(["pvc", "epson", "direct", "a4"] as const).map((k) => <button key={k} type="button" className={`chip ${support === k ? "on" : ""}`} aria-pressed={support === k} disabled={occupe} onClick={() => { setSupport(k); setMessage(null); }}>{SUPPORTS[k]}</button>)}
               </div>
+              {epson && <p className="note">{CONSIGNE_EPSON}</p>}
+              {direct && <ReglagePlateau p={plateau} />}
               {peutImprimerSignee(u, validation) && validee && <label className="ck"><input type="checkbox" checked={!!images} onChange={(e) => void apposer(e.target.checked)} />Apposer la signature et le sceau</label>}
               {!validee && <div className="al warn">Carte non validée : elle s'imprime sans signature ni sceau, pour être signée à la main.</div>}
               {validee && !peutImprimerSignee(u, validation) && <p className="note">{reserve(validation)}</p>}
               {absente && <div className="al warn">La photo de ce membre n'est pas sur cet appareil. Connectez-vous à internet pour imprimer.</div>}
-              <button type="button" className="btn" disabled={photo === undefined} onClick={() => void lancer()}>Imprimer</button>
+              {direct && <div className="row">{(["recto", "verso"] as const).map((face, i) => <button key={face} type="button" className={`btn ${i ? "s" : ""}`} disabled={photo === undefined || !directPossible()} onClick={() => void lancer(face)}>{i + 1}. Imprimer le {face}</button>)}</div>}
+              {!direct && <button type="button" className="btn" disabled={photo === undefined || occupe} onClick={() => void lancer()}>{occupe ? "Préparation des fichiers…" : epson ? "Télécharger le recto et le verso" : "Imprimer"}</button>}
             </>
           )}
           {message && <div className={`al ${message.cls}`} role={message.cls === "bad" ? "alert" : "status"}>{message.texte}</div>}

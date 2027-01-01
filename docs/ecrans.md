@@ -64,7 +64,7 @@ Les écrans des lots 1 et 2 suivent les orientations du Président depuis le 1er
 | N° | Écran | État |
 |---|---|---|
 | 23 | Cartes à valider et à imprimer | validé, construit |
-| 24 | Aperçu et impression d'une carte | validé, construit |
+| 24 | Aperçu et impression d'une carte | validé, construit ; choix « Epson Photo+ » et « Impression directe sur Epson L8050 » construits sans maquette, à valider |
 
 ### Pages publiques (code QR)
 
@@ -121,7 +121,7 @@ Les écrans des lots 1 et 2 suivent les orientations du Président depuis le 1er
 | 37 | Liste des agents | validé, construit |
 | 38 | Fiche d'un agent | validé, construit |
 | 39 | Paiements, primes et avances | validé, construit |
-| 40 | Formulaire et impression de la carte de service | validé, construit |
+| 40 | Formulaire et impression de la carte de service | validé, construit ; mêmes choix Epson que l'écran 24, à valider |
 | 41 | Vérification publique d'une carte de service | validé, construit |
 
 ### Messagerie et forum

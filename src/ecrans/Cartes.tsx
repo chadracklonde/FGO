@@ -169,7 +169,7 @@ function Detail({ l: { c, m, etat }, message, suivre }: { l: Ligne; message: str
           <p className="note">{reserve(validation)}</p>
         </>
       ))}
-      {soldee && <Lien a={`/impression?membre=${m.id}`}>Aperçu et impression, carte ou feuille A4</Lien>}
+      {soldee && <Lien a={`/impression?membre=${m.id}`}>Choisir le support : carte PVC, Epson ou feuille A4</Lien>}
       {soldee && !confirme && <button type="button" className={etat === "imprimee" ? "btn s" : "chip"} disabled={!pret} onClick={() => setConfirme(true)}>Déclarer perdue et remplacer</button>}
       {confirme && (
         <div className="al bad">

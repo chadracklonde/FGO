@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.11, 1er janvier 2027. Nom de la plateforme à choisir.
+Version 1.12, 1er janvier 2027. Nom de la plateforme à choisir.
 
 La version 1.2 est validée, avec les points qu'elle marquait « proposition ». Les ajouts suivants viennent des demandes et réponses données depuis.
 
@@ -81,7 +81,7 @@ Reprise de l'existant (proposition) : importer la liste actuelle des adhérents 
 - Chaque versement produit un reçu numéroté, à imprimer (dont sur une petite imprimante à tickets) ou à envoyer.
 - Le reçu reprend le carnet actuel : numéro, nom du membre (M., Mme, Mlle), somme, motif, lieu, date et signature. Une version étroite est prévue pour l'imprimante à tickets.
 - Chaque versement crée automatiquement une recette dans le module Finances.
-- Proposition : un reçu ne s'efface pas. Une erreur se corrige par une annulation motivée, qui annule aussi la recette et reste visible.
+- Un reçu ne s'efface pas. Une erreur se corrige par une annulation : le comptable la demande avec un motif, le Directeur exécutif l'approuve (le secrétaire général en son absence). Tant qu'elle n'est pas approuvée, le versement compte toujours. L'annulation annule aussi la recette et reste visible.
 
 ### 5.1 Reçu électronique ou manuel
 

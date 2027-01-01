@@ -198,13 +198,13 @@ expect(tarifDuMois(t, "2027-03").cotisationCents).toBe(700);
 - Produces:
   - `interface Versement { id: string; numero: string; membreId: string; type: "adhesion" | "cotisation"; montant: number; devise: Devise; taux: number; cents: number; date: string; recu: "electronique" | "manuel"; numeroCarnet: string | null; encaissePar: string; codePublic: string }`
   - `controler(saisie, aujourdhui: string): string[]` (motifs de refus)
-  - `encaisser(saisie): Versement`, `annuler(versementId: string, motif: string): void`
+  - `encaisser(saisie): Versement`, `demanderAnnulation(versementId: string, motif: string): void`, `approuverAnnulation(versementId: string): void`
   - `adhesionSoldee(apports: Apport[], duCents: number): boolean`
 
-- [ ] **Step 1: Tests** : une date du lendemain est refusée, une date de juillet 2026 est acceptée ; un motif d'annulation vide est refusé ; deux versements d'adhésion de 300 et 200 cents soldent 500. Règles : `encaisser` écrit ensemble `versements/{id}`, `ecritures/{id}`, `numeros/{numero}` et `recus_publics/{code}` ; un remplaçant expiré est refusé.
+- [ ] **Step 1: Tests** : une date du lendemain est refusée, une date de juillet 2026 est acceptée ; un motif d'annulation vide est refusé ; une demande non approuvée laisse le versement compté ; seuls `directeur` (ou `sg` en son absence) approuvent, jamais l'auteur de la demande ; deux versements d'adhésion de 300 et 200 cents soldent 500. Règles : `encaisser` écrit ensemble `versements/{id}`, `ecritures/{id}`, `numeros/{numero}` et `recus_publics/{code}` ; un remplaçant expiré est refusé.
 - [ ] **Step 1 bis: Tests** : adhésion à 500 cents, 300 déjà versés, un versement de 800 cents donne 200 à l'adhésion et 600 aux cotisations à partir du mois suivant ; une cotisation est refusée tant que l'adhésion du nouveau membre n'est pas soldée (les membres repris de l'ancienne liste ne sont pas bloqués). Le surplus est enregistré comme un second versement de type `cotisation` dans le même lot, avec le même numéro de reçu affiché.
 - [ ] **Step 2:** Les tests échouent.
-- [ ] **Step 3:** Implémenter. La recette porte l'identifiant du versement. L'annulation est un document `annulations/{versementId}`. Un lot refusé est conservé localement avec son motif et affiché dans « Saisies refusées ». L'écran montre le nombre de saisies en attente.
+- [ ] **Step 3:** Implémenter. La recette porte l'identifiant du versement. L'annulation est un document `annulations/{versementId}` (demande avec motif), complété par `approbations` ; elle ne prend effet qu'une fois approuvée. Un lot refusé est conservé localement avec son motif et affiché dans « Saisies refusées ». L'écran montre le nombre de saisies en attente.
 - [ ] **Step 4:** Tests réussis, puis essai dans le navigateur hors ligne : encaisser, recharger, reconnecter, et retrouver le versement dans l'émulateur.
 - [ ] **Step 5:** Commit « Enregistre les cotisations, même hors ligne ».
 

@@ -47,6 +47,14 @@ test("montants incohérents refusés", async () => {
   await accepte(lot("comptable", "A", { versement: { devise: "CDF", montant: 22400, cents: 800, toleranceCents: 17 } }));
 });
 
+test("la recette suit le versement : compte, année, reçu, et aucun champ en plus", async () => {
+  await refuse(lot("comptable", "A", { ecriture: { compte: "banque_usd" } }));
+  await refuse(lot("comptable", "A", { ecriture: { annee: 2020 } }));
+  await refuse(lot("comptable", "A", { ecriture: { recuId: "autre" } }));
+  await refuse(lot("comptable", "A", { ecriture: { annulee: true } }));
+  await accepte(lot("comptable", "A", { versement: { caisse: "mobile", devise: "CDF", montant: 22400, cents: 800, toleranceCents: 17 } }));
+});
+
 test("le surplus d'une adhésion part dans le même reçu", async () => {
   const adh = { versement: { type: "adhesion", montant: 200, cents: 200 }, surplus: { montant: 600, cents: 600 } };
   await refuse(lot("comptable", "A", { ...adh, surplus: { montant: 600, cents: 600, type: "adhesion" } }));

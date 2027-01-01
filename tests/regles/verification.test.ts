@@ -25,6 +25,16 @@ function ajouterPhoto(uid: string, o = {}) {
   return b.commit();
 }
 
+test("un reçu manuel s'enregistre avec son carnet, au même numéro : il ne peut pas échapper à la vérification", async () => {
+  const db = en(env, "comptable");
+  const manuel = { versement: { recu: "manuel", numeroCarnet: "12" } };
+  await refuse(lotDeVersement(db, "comptable", manuel).commit());
+  const b = lotDeVersement(db, "comptable", manuel);
+  b.set(doc(db, "carnets/v1"), { numeroCarnet: "13", par: "comptable", photo: false, le: serverTimestamp() });
+  await refuse(b.commit());
+  await encaisserAuCarnet(false);
+});
+
 test("la personne qui a encaissé ne vérifie pas, le directeur oui", async () => {
   await encaisserAuCarnet(true);
   for (const uid of ["comptable", "comptable2", "admin", "ca", "secretaire", "sg"]) await refuse(verifier(uid));

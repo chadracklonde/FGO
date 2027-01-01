@@ -169,7 +169,9 @@ service cloud.firestore {
       function recetteLiee(v) {
         let e = getAfter(chemin('ecritures', id)).data;
         return e.versementId == id && e.rubrique == v.type && e.montant == v.montant && e.devise == v.devise
-          && e.cents == v.cents && e.taux == v.taux && e.date == v.date;
+          && e.cents == v.cents && e.taux == v.taux && e.date == v.date
+          // La recette va dans la caisse, l'année et le reçu du versement.
+          && e.recuId == v.recuId && e.compte == v.caisse + '_' + v.devise.lower() && e.annee == int(v.date.split('-')[0]);
       }
       allow read: if actif();
       allow create: if encaisse(request.resource.data.date)
@@ -180,7 +182,9 @@ service cloud.firestore {
         && request.resource.data.type in ['adhesion', 'cotisation']
         && request.resource.data.caisse in ['caisse', 'banque', 'mobile']
         && (request.resource.data.recu == 'electronique' && request.resource.data.numeroCarnet == null
-          || request.resource.data.recu == 'manuel' && request.resource.data.numeroCarnet is string && request.resource.data.numeroCarnet.size() > 0)
+          // Un reçu manuel part avec son carnet : sans lui, il échapperait à la vérification de la souche.
+          || request.resource.data.recu == 'manuel' && request.resource.data.numeroCarnet is string && request.resource.data.numeroCarnet.size() > 0
+            && getAfter(chemin('carnets', request.resource.data.recuId)).data.numeroCarnet == request.resource.data.numeroCarnet)
         && datePassee(request.resource.data.date)
         && montantsCoherents(request.resource.data)
         && (id == request.resource.data.recuId
@@ -196,6 +200,8 @@ service cloud.firestore {
       allow read: if aRole(['superadmin', 'ca_ecriture', 'ca_lecture', 'comptable', 'directeur', 'secretaire_general'])
         || actif() && resource.data.saisiPar == request.auth.uid;
       allow create: if actif()
+        && request.resource.data.keys().hasOnly(['type', 'rubrique', 'versementId', 'recuId', 'date', 'annee', 'montant', 'devise', 'taux', 'cents',
+          'compte', 'libelle', 'saisiPar'])
         && request.resource.data.type == 'recette'
         && request.resource.data.versementId == id
         && request.resource.data.saisiPar == request.auth.uid

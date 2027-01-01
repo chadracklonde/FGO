@@ -6,20 +6,23 @@ import type { Utilisateur } from "../domaine/roles";
 import { ecrireEnLigne, exigerConnexion, nouvelId } from "./envoi";
 import { db } from "./firebase";
 
+/** Parts de collections que les règles ouvrent au chargé des projets et à la chargée genre. */
+export const PARTS = { projets: ["projetId", ">", ""], aides: ["aide", "==", true], rapports: ["cible", "==", "rapports"] } as const;
+
 /**
  * Suit une collection. `tri` : champ d'instant, du plus récent au plus ancien. Sans nom, rien n'est lu.
- * `champ` et `valeur` : ne lit que ces documents, quand le rôle n'a pas droit à toute la collection.
+ * `part` : ne lit que ces documents, quand le rôle n'a pas droit à toute la collection.
  */
-export function useListe<T>(nom: string | null, tri?: string, nombre?: number, champ?: string, valeur?: string | boolean): { liste: T[] | undefined; erreur: boolean } {
+export function useListe<T>(nom: string | null, tri?: string, nombre?: number, part?: keyof typeof PARTS): { liste: T[] | undefined; erreur: boolean } {
   const [etat, setEtat] = useState<{ liste: T[] | undefined; erreur: boolean }>({ liste: undefined, erreur: false });
   useEffect(
     () =>
       nom === null ? undefined : onSnapshot(
-        query(collection(db, nom), ...(champ ? [where(champ, "==", valeur)] : []), ...(tri ? [orderBy(tri, "desc")] : []), ...(nombre ? [limit(nombre)] : [])),
+        query(collection(db, nom), ...(part ? [where(...PARTS[part])] : []), ...(tri ? [orderBy(tri, "desc")] : []), ...(nombre ? [limit(nombre)] : [])),
         (s) => setEtat({ liste: s.docs.map((d) => ({ ...Object.fromEntries(Object.entries(d.data({ serverTimestamps: "estimate" })).map(([k, v]) => [k, v instanceof Timestamp ? v.toMillis() : v])), id: d.id }) as T), erreur: false }),
         () => setEtat((e) => ({ ...e, erreur: true })),
       ),
-    [nom, tri, nombre, champ, valeur],
+    [nom, tri, nombre, part],
   );
   return etat;
 }

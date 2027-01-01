@@ -25,6 +25,7 @@ export interface Ecriture {
   depenseId?: string;
   paieId?: string;
   avanceId?: string;
+  projetId?: string;
 }
 
 /** Argent qui change de compte : ni recette ni dépense. */

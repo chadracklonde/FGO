@@ -2,6 +2,7 @@ import { collection, doc, serverTimestamp } from "firebase/firestore";
 import type { ActionPermise, Delegation, Qualite, SaisieDelegation } from "../domaine/circuit";
 import type { CibleDeControle } from "../domaine/controle";
 import type { Utilisateur } from "../domaine/roles";
+import { parPaquets } from "../domaine/suppression";
 import { assistanceDe, auNom } from "./assistance";
 import { ecrireEnLigne, envoyerLot } from "./envoi";
 import { db } from "./firebase";
@@ -53,9 +54,14 @@ export function accorderDelegation(u: Utilisateur, s: SaisieDelegation, pourNom:
 export const retirerDelegation = (uid: string, d: Pick<Delegation, "id">): Promise<void> =>
   ecrireEnLigne({ uid, action: "délégation retirée", objet: `delegations/${d.id}` }, (lot) => lot.update(doc(db, "delegations", d.id), { retireeLe: serverTimestamp() }));
 
+/** Les règles limitent le nombre de documents lus par lot. */
+const CIBLES_PAR_LOT = 10;
+
 /** Marque du Trésorier général sur une ou plusieurs opérations. Elle ne bloque rien. */
 export function marquerControle(u: Utilisateur, cibles: { cible: CibleDeControle; objet: string }[], verifie: boolean, observation: string): void {
-  const [premiere] = cibles;
-  void envoyerLot({ uid: u.uid, action: verifie ? "opération vérifiée" : "observation du trésorier", objet: `${premiere!.cible}/${premiere!.objet}`, resume: verifie ? "Vérification" : "Observation" }, (lot, lien) =>
-    cibles.forEach((c) => lot.set(doc(collection(db, "controles")), { ...c, verifie, observation: observation.trim(), par: u.uid, parNom: auNom(u).nom, le: serverTimestamp(), ...lien })));
+  for (const paquet of parPaquets(cibles, CIBLES_PAR_LOT)) {
+    const [premiere] = paquet;
+    void envoyerLot({ uid: u.uid, action: verifie ? "opération vérifiée" : "observation du trésorier", objet: `${premiere!.cible}/${premiere!.objet}`, resume: verifie ? "Vérification" : "Observation" }, (lot, lien) =>
+      paquet.forEach((c) => lot.set(doc(collection(db, "controles")), { ...c, verifie, observation: observation.trim(), par: u.uid, parNom: auNom(u).nom, le: serverTimestamp(), ...lien })));
+  }
 }

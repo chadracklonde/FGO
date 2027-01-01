@@ -80,6 +80,7 @@ const GROUPES: { nom: string; onglets: [chemin: string, texte: string, ouvert?: 
     nom: "Conseil",
     onglets: [
       ["/conseil", "PV et actes", peutVoirActes],
+      ["/conseil/decisions", "Décisions à valider", peutVoirActes],
       ["/conseil/delegation", "Délégation", peutVoirConseil],
     ],
   },

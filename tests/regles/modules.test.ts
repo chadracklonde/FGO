@@ -9,6 +9,7 @@ import type { Courrier } from "../../src/domaine/courrier";
 import type { Activite, DemandeDeFinancement, Indicateur, Projet } from "../../src/domaine/projets";
 import type { Rapport } from "../../src/domaine/rapports";
 import type { Accompagnement, Aide, Beneficiaire, DossierSensible, StatistiquesSociales } from "../../src/domaine/social";
+import { PARTS } from "../../src/donnees/administration";
 import { enregistrerActe, enregistrerPv, joindreCopie, validerActe } from "../../src/donnees/conseil";
 import { archiver, archiverCourrier, inscrireCourrier, marquerTraite } from "../../src/donnees/courrier";
 import { saisirDepense } from "../../src/donnees/depenses";
@@ -98,13 +99,13 @@ test("le chargé des projets suit les dépenses de ses projets, sans voir les au
   });
   const db = en(env, "projets");
   for (const nom of ["depenses", "ecritures"]) {
-    await accepte(getDocs(query(collection(db, nom), where("projetId", "==", "p0"))));
+    expect((await accepte(getDocs(query(collection(db, nom), where(...PARTS.projets))))).size).toBe(1);
     await refuse(getDocs(collection(db, nom)));
     await refuse(getDoc(doc(db, nom, "sans")));
   }
   await accepte(getDocs(collection(db, "decisions_depenses")));
   const g = en(env, "genre");
-  await accepte(getDocs(query(collection(g, "depenses"), where("aide", "==", true))));
+  await accepte(getDocs(query(collection(g, "depenses"), where(...PARTS.aides))));
   await refuse(getDocs(collection(g, "depenses")));
 });
 
@@ -119,7 +120,7 @@ test("rapports : chacun le sien ; le Directeur accuse réception, le trésorier 
   recevoirRapport(comme(env, "directeur"), un!, "directeur"); await ok();
   await refuse(updateDoc(doc(en(env, "genre"), "rapports", un!.id), { texte: "autre" }));
   for (const uid of ["projets", "genre"]) {
-    await accepte(getDocs(query(collection(en(env, uid), "controles"), where("cible", "==", "rapports"))));
+    await accepte(getDocs(query(collection(en(env, uid), "controles"), where(...PARTS.rapports))));
     await refuse(getDocs(collection(en(env, uid), "controles")));
   }
 });

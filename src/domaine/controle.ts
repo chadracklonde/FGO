@@ -42,3 +42,24 @@ export function fractionnements<T extends Fraction>(depenses: T[], seuils: Seuil
     return suites;
   });
 }
+
+export type EtatDuControle = "a_verifier" | "verifie" | "observation";
+export const ETATS_DU_CONTROLE: Record<EtatDuControle, string> = { a_verifier: "À vérifier", verifie: "Vérifiée", observation: "Observation" };
+interface Cible {
+  cible: CibleDeControle;
+  objet: string;
+}
+
+/** Plusieurs opérations se marquent ensemble : une seule non marquée, et le groupe reste à vérifier. */
+export function etatDuControle(controles: Controle[], cibles: Cible[]): { etat: EtatDuControle; marque?: Controle } {
+  const marques = cibles.map((c) => marqueDe(controles, c.cible, c.objet));
+  const observee = marques.find((m) => m && !m.verifie);
+  if (observee) return { etat: "observation", marque: observee };
+  return marques.every(Boolean) ? { etat: "verifie", marque: marques[0] } : { etat: "a_verifier" };
+}
+
+/** Les reçus d'une journée, dans un même compte, se contrôlent en une fois. */
+export function recettesParJour<E extends { id: string; date: string; compte: string; recuId?: string }>(recettes: E[]): { cle: string; liste: E[]; recus: number }[] {
+  const groupes = Map.groupBy(recettes, (e) => (e.recuId ? `${e.date}_${e.compte}` : e.id));
+  return [...groupes].map(([cle, liste]) => ({ cle, liste, recus: new Set(liste.flatMap((e) => e.recuId ?? [])).size }));
+}

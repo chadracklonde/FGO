@@ -1,0 +1,55 @@
+export type Role = "superadmin" | "ca_ecriture" | "ca_lecture" | "secretaire" | "comptable" | "directeur" | "secretaire_general";
+
+export interface Utilisateur {
+  uid: string;
+  nom: string;
+  email: string;
+  role: Role;
+  actif: boolean;
+  /** Dernier jour (inclus) où la personne remplace le comptable. */
+  remplacantJusquau: string | null;
+}
+
+export const LIBELLES: Record<Role, string> = {
+  superadmin: "Super admin",
+  ca_ecriture: "Conseil d'administration, modification",
+  ca_lecture: "Conseil d'administration, lecture",
+  secretaire: "Secrétaire",
+  comptable: "Comptable",
+  directeur: "Directeur exécutif",
+  secretaire_general: "Secrétaire général",
+};
+
+const parmi = (u: Utilisateur, ...roles: Role[]) => u.actif && roles.includes(u.role);
+
+export const peutEncaisser = (u: Utilisateur, date: string): boolean =>
+  parmi(u, "superadmin", "ca_ecriture", "comptable") || (u.actif && u.remplacantJusquau !== null && date <= u.remplacantJusquau);
+
+export const peutEditerFiches = (u: Utilisateur): boolean => parmi(u, "superadmin", "ca_ecriture", "secretaire");
+
+/** Le secrétaire général agit en l'absence du Directeur exécutif. */
+const dirige = (u: Utilisateur) => parmi(u, "directeur", "secretaire_general");
+
+export const peutVerifier = (u: Utilisateur, encaissePar: string): boolean => dirige(u) && u.uid !== encaissePar;
+
+export const peutApprouverAnnulation = (u: Utilisateur, demandeePar: string): boolean => dirige(u) && u.uid !== demandeePar;
+
+export const peutValiderCarte = (u: Utilisateur): boolean => dirige(u);
+
+export const peutPreparerCarte = (u: Utilisateur, date: string): boolean =>
+  peutEncaisser(u, date) || peutEditerFiches(u) || peutValiderCarte(u);
+
+const MODULES: Record<Role, string[]> = {
+  superadmin: ["Finances", "Cartes et QR", "Tableau de bord", "Paramètres", "Utilisateurs", "Journal", "Sauvegarde", "Agents", "Bénéficiaires", "Projets", "Dons", "Inventaire", "Communication", "États annuels"],
+  ca_ecriture: ["Finances", "Tableau de bord", "Paramètres (lecture)"],
+  ca_lecture: ["Finances", "Tableau de bord"],
+  secretaire: ["Tableau de bord (membres)", "Bénéficiaires", "Communication"],
+  comptable: ["Finances", "Tableau de bord", "Agents", "Dons", "États annuels"],
+  directeur: ["Finances", "Cartes et QR", "Tableau de bord", "Agents", "Bénéficiaires", "États annuels"],
+  secretaire_general: ["Finances", "Agents", "Bénéficiaires"],
+};
+
+/** Modules déjà utilisables dans cette version. */
+export const MODULES_DISPONIBLES = ["Membres", "Cotisations et reçus"];
+
+export const modulesDuRole = (u: Utilisateur): string[] => [...MODULES_DISPONIBLES, ...MODULES[u.role]];

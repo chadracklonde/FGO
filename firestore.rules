@@ -331,7 +331,9 @@ service cloud.firestore {
       allow create: if saisitFinances()
         && operationValable(request.resource.data)
         && (autreRecette(request.resource.data)
-          || !annuleeEnFinances(id) && paieLaDepense(id, request.resource.data));
+          || !annuleeEnFinances(id) && ('paieId' in request.resource.data
+            ? paieLaListe(id, request.resource.data)
+            : paieLaDepense(id, request.resource.data)));
     }
 
     // Copie publique d'un reçu : numéro, date, montant, annulé ou non.
@@ -643,7 +645,8 @@ service cloud.firestore {
         && texteCourt(request.resource.data.beneficiaire, 0)
         && datePassee(request.resource.data.date)
         && equivalentCoherent(request.resource.data)
-        && !(request.resource.data.rubrique in ['remuneration', 'avance'])
+        && request.resource.data.rubrique != 'remuneration'
+        && (request.resource.data.rubrique != 'avance' || avanceLiee(id, request.resource.data))
         && rubriqueDe(request.resource.data.rubrique, 'depense')
         && numeroNouveau('depense', request.resource.data.numero, id)
         // Sur bon signé, la photo du bon et le paiement partent avec la dépense.
@@ -660,7 +663,8 @@ service cloud.firestore {
         && texteCourt(request.resource.data.motif, request.resource.data.approuve ? 0 : 1)
         && request.resource.data.par == request.auth.uid
         && request.resource.data.le == request.time
-        && get(chemin('depenses', id)).data.saisiPar != request.auth.uid;
+        && get(chemin('depenses', id)).data.saisiPar != request.auth.uid
+        && (get(chemin('depenses', id)).data.rubrique != 'avance' || !estMonAgent(get(chemin('avances', id)).data.agentId));
     }
 
     // Une pièce se reprend tant que rien n'est décidé. Ensuite, seule une pièce manquante s'ajoute.
@@ -825,6 +829,88 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['agentId'])
         && exists(chemin('agents', request.resource.data.agentId));
       allow delete: if administre();
+    }
+
+    // --- Avances et listes de paie
+
+    function estMonAgent(agentId) {
+      return exists(chemin('agents_comptes', request.auth.uid)) && get(chemin('agents_comptes', request.auth.uid)).data.agentId == agentId;
+    }
+    function avanceLiee(id, d) {
+      let a = getAfter(chemin('avances', id)).data;
+      return !exists(chemin('avances', id)) && a.montant == d.montant && a.devise == d.devise && a.date == d.date
+        // Le conseil lit la dépense : elle ne nomme personne.
+        && d.libelle == 'Avance au personnel' && d.beneficiaire == '';
+    }
+    match /avances/{id} {
+      allow read: if voitAgents();
+      allow create: if gereAgents()
+        && request.resource.data.keys().hasOnly(['agentId', 'montant', 'devise', 'date', 'motif', 'mensualite', 'creePar', 'creeLe'])
+        && exists(chemin('agents', request.resource.data.agentId))
+        && texteCourt(request.resource.data.motif, 0)
+        && request.resource.data.mensualite is int && request.resource.data.mensualite > 0 && request.resource.data.mensualite <= request.resource.data.montant
+        && request.resource.data.creePar == request.auth.uid
+        && request.resource.data.creeLe == request.time
+        && !exists(chemin('depenses', id))
+        && getAfter(chemin('depenses', id)).data.rubrique == 'avance';
+    }
+
+    // Les règles ne savent pas additionner les lignes : l'application recontrôle les totaux chez la personne qui approuve.
+    match /paies/{id} {
+      allow read: if voitAgents();
+      allow create: if gereAgents()
+        && request.resource.data.keys().hasOnly(['mois', 'rang', 'lignes', 'totaux', 'prepareePar', 'prepareeParNom', 'creeLe'])
+        && moisValide(request.resource.data.mois)
+        && request.resource.data.rang is int && request.resource.data.rang >= 1
+        && id == request.resource.data.mois + '_' + string(request.resource.data.rang)
+        && (request.resource.data.rang == 1 || exists(chemin('paies', request.resource.data.mois + '_' + string(request.resource.data.rang - 1))))
+        && request.resource.data.lignes is map && request.resource.data.lignes.size() > 0
+        && request.resource.data.totaux.keys().hasOnly(['USD', 'CDF'])
+        && request.resource.data.totaux.USD is int && request.resource.data.totaux.USD >= 0
+        && request.resource.data.totaux.CDF is int && request.resource.data.totaux.CDF >= 0
+        && request.resource.data.prepareePar == request.auth.uid
+        && request.resource.data.creeLe == request.time;
+    }
+    match /approbations_paies/{id} {
+      allow read: if voitAgents();
+      allow create: if approuveDepenses()
+        && request.resource.data.keys().hasOnly(['paieId', 'par', 'parNom', 'le'])
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.le == request.time
+        && id == request.resource.data.paieId + '_' + request.auth.uid
+        && get(chemin('paies', request.resource.data.paieId)).data.prepareePar != request.auth.uid
+        && !exists(chemin('refus_paies', request.resource.data.paieId));
+    }
+    match /refus_paies/{id} {
+      allow read: if voitAgents();
+      allow create: if approuveDepenses()
+        && request.resource.data.keys().hasOnly(['par', 'parNom', 'motif', 'le'])
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.le == request.time
+        && texteCourt(request.resource.data.motif, 1)
+        && get(chemin('paies', id)).data.prepareePar != request.auth.uid
+        && !exists(chemin('ecritures', 'paie_' + id + '_usd')) && !exists(chemin('ecritures', 'paie_' + id + '_cdf'));
+    }
+
+    function aApprouveLaListe(paieId, uid) {
+      return exists(chemin('approbations_paies', paieId + '_' + uid));
+    }
+    // Une approbation suffit si son auteur n'est pas sur la liste ; sinon il en faut deux, qui se couvrent.
+    function listeApprouvee(paieId, lignes, par) {
+      return aApprouveLaListe(paieId, par[0])
+        && (par.size() == 2
+          ? par[0] != par[1] && aApprouveLaListe(paieId, par[1])
+          : par.size() == 1 && (!exists(chemin('agents_comptes', par[0])) || !(get(chemin('agents_comptes', par[0])).data.agentId in lignes)));
+    }
+    function paieLaListe(id, e) {
+      let p = get(chemin('paies', e.paieId)).data;
+      return e.keys().hasOnly(['type', 'rubrique', 'paieId', 'approbateurs', 'date', 'annee', 'montant', 'devise', 'taux', 'cents', 'compte', 'libelle', 'saisiPar', 'creeLe'])
+        && e.type == 'depense' && e.rubrique == 'remuneration'
+        && id == 'paie_' + e.paieId + '_' + e.devise.lower()
+        && e.montant == p.totaux[e.devise]
+        && e.libelle.matches('^Rémunérations, [a-zéû]+ [0-9]{4}$')
+        && !exists(chemin('refus_paies', e.paieId))
+        && e.approbateurs is list && listeApprouvee(e.paieId, p.lignes, e.approbateurs);
     }
   }
 }

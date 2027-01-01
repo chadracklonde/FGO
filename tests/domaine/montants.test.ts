@@ -28,6 +28,13 @@ test("la tolérance ne vaut que pour les francs", () => {
   expect(toleranceCents(500, "USD", 2800)).toBe(0);
 });
 
+test("le petit reste toléré reste dans la limite que le serveur accepte (5 000 CDF)", () => {
+  expect(toleranceCents(5000, "CDF", 2800)).toBe(178);
+  expect(toleranceCents(20000, "CDF", 2800)).toBe(178);
+  expect(toleranceCents(-500, "CDF", 2800)).toBe(0);
+  expect(toleranceCents(Number.NaN, "CDF", 2800)).toBe(0);
+});
+
 test("lit une somme saisie en unités", () => {
   expect(lireMontant("8", "USD")).toBe(800);
   expect(lireMontant("4,35", "USD")).toBe(435);

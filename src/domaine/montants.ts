@@ -13,9 +13,13 @@ export function ecartDeTaux(nouveau: number, dernier: number | null): boolean {
   return Math.abs(nouveau - dernier) * 10 > dernier;
 }
 
+/** Plus grand petit reste réglable, en francs. Les règles d'accès refusent un versement qui tolère davantage. */
+export const SEUIL_RESTE_MAX_CDF = 5000;
+
 /** Petit reste, en cents, qui compte comme payé quand la somme est versée en francs. */
 export function toleranceCents(seuilCdf: number, devise: Devise, taux: number): number {
-  return devise === "CDF" && taux > 0 ? Math.floor((seuilCdf * 100) / taux) : 0;
+  if (devise !== "CDF" || !(taux > 0) || !(seuilCdf > 0)) return 0;
+  return Math.floor((Math.min(seuilCdf, SEUIL_RESTE_MAX_CDF) * 100) / taux);
 }
 
 /** Lit une somme tapée en dollars ou en francs ; rend des cents ou des francs, ou null. */

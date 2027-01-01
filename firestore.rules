@@ -330,7 +330,8 @@ service cloud.firestore {
       // Opérations du module Finances. Elles ne se modifient ni ne se suppriment.
       allow create: if saisitFinances()
         && operationValable(request.resource.data)
-        && paieLaDepense(id, request.resource.data);
+        && (autreRecette(request.resource.data)
+          || !annuleeEnFinances(id) && paieLaDepense(id, request.resource.data));
     }
 
     // Copie publique d'un reçu : numéro, date, montant, annulé ou non.
@@ -677,6 +678,78 @@ service cloud.firestore {
         && e.type == 'depense' && e.depenseId == id
         && e.rubrique == d.rubrique && e.libelle == d.libelle && e.montant == d.montant && e.devise == d.devise
         && (d.bon && !exists(chemin('depenses', id)) || !d.bon && get(chemin('decisions_depenses', id)).data.approuve == true);
+    }
+
+    // --- Autres recettes, mouvements entre comptes et annulations
+
+    function autreRecette(e) {
+      return e.type == 'recette'
+        && e.keys().hasOnly(['type', 'rubrique', 'avanceId', 'date', 'annee', 'montant', 'devise', 'taux', 'cents', 'compte', 'libelle', 'saisiPar', 'creeLe'])
+        && texteCourt(e.libelle, 1)
+        && !(e.rubrique in ['adhesion', 'cotisation'])
+        && rubriqueDe(e.rubrique, 'recette')
+        && (!('avanceId' in e) || e.rubrique == 'remboursement_avance' && exists(chemin('avances', e.avanceId)));
+    }
+    function annuleeEnFinances(id) {
+      return exists(chemin('decisions_finances', id)) && get(chemin('decisions_finances', id)).data.approuve == true;
+    }
+
+    match /mouvements/{id} {
+      function sommesCoherentes(m) {
+        let de = m.de.split('_')[1];
+        let vers = m.vers.split('_')[1];
+        return de == vers
+          ? m.type == 'virement' && m.montantDe == m.montantVers
+          : m.type == 'change' && (de == 'usd'
+            ? math.abs(m.montantDe - m.montantVers * 100.0 / m.taux) <= 1
+            : math.abs(m.montantVers - m.montantDe * 100.0 / m.taux) <= 1);
+      }
+      allow read: if voitFinances();
+      allow create: if saisitFinances()
+        && request.resource.data.keys().hasOnly(['type', 'de', 'vers', 'montantDe', 'montantVers', 'taux', 'date', 'annee', 'libelle', 'saisiPar', 'creeLe'])
+        && request.resource.data.saisiPar == request.auth.uid
+        && request.resource.data.creeLe == request.time
+        && datePassee(request.resource.data.date) && request.resource.data.annee == anneeDe(request.resource.data.date)
+        && compteValide(request.resource.data.de) && compteValide(request.resource.data.vers)
+        && request.resource.data.de != request.resource.data.vers
+        && request.resource.data.montantDe is int && request.resource.data.montantDe > 0
+        && request.resource.data.montantVers is int && request.resource.data.montantVers > 0
+        && request.resource.data.taux is number && request.resource.data.taux > 0
+        && texteCourt(request.resource.data.libelle, 0)
+        && sommesCoherentes(request.resource.data);
+    }
+
+    // Même principe que pour un reçu : une demande porte un rang et se refait après un refus.
+    match /demandes_finances/{id} {
+      function cibleAnnulable() {
+        let cible = request.resource.data.cible;
+        return cible == 'mouvements' && exists(chemin('mouvements', id))
+          || cible == 'depenses' && exists(chemin('depenses', id))
+          // Une cotisation s'annule par son reçu, un paiement par sa dépense.
+          || cible == 'ecritures' && !get(chemin('ecritures', id)).data.keys().hasAny(['versementId', 'depenseId']);
+      }
+      allow read: if voitFinances();
+      allow create, update: if saisitFinances()
+        && request.resource.data.keys().hasOnly(['cible', 'motif', 'demandeePar', 'demandeeParNom', 'le', 'rang'])
+        && texteCourt(request.resource.data.motif, 1)
+        && request.resource.data.demandeePar == request.auth.uid
+        && request.resource.data.le == request.time
+        && cibleAnnulable()
+        && (resource == null
+          ? request.resource.data.rang == 1
+          : request.resource.data.rang == resource.data.rang + 1
+            && request.resource.data.cible == resource.data.cible
+            && get(chemin('decisions_finances', id)).data.rang == resource.data.rang
+            && get(chemin('decisions_finances', id)).data.approuve == false);
+    }
+    match /decisions_finances/{id} {
+      allow read: if voitFinances();
+      allow create, update: if request.resource.data.keys().hasOnly(['approuve', 'rang', 'par', 'le', 'absenceDirecteur'])
+        && dirige(request.resource.data)
+        && request.resource.data.approuve is bool
+        && get(chemin('demandes_finances', id)).data.rang == request.resource.data.rang
+        && get(chemin('demandes_finances', id)).data.demandeePar != request.auth.uid
+        && (resource == null || resource.data.approuve == false && resource.data.rang < request.resource.data.rang);
     }
   }
 }

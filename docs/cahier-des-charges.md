@@ -1,6 +1,6 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.21, 1er janvier 2027. Nom de la plateforme à choisir.
+Version 1.22, 1er janvier 2027. Nom de la plateforme à choisir.
 
 La version 1.2 est validée, avec les points qu'elle marquait « proposition ». Les ajouts suivants viennent des demandes et réponses données depuis.
 
@@ -12,7 +12,7 @@ L'application est en français.
 
 L'adresse de l'application est `https://app.fgeorgesokanda.org`. Les codes QR imprimés sur les cartes et les reçus pointent vers elle.
 
-Un nouveau membre paie l'adhésion au tarif de sa catégorie. Un autre montant n'est accepté que pour un membre déjà enregistré avant la mise en service. Le secrétaire peut enregistrer ces anciens membres. Le super admin règle la date de mise en service dans les paramètres : un ancien membre a une date d'adhésion antérieure à cette date, et aucun ancien membre ne peut être enregistré tant qu'elle n'est pas réglée.
+Un nouveau membre paie l'adhésion au tarif de sa catégorie. Un autre montant n'est accepté que pour un membre déjà enregistré avant la mise en service. Le secrétaire peut enregistrer ces anciens membres. Après la création de la fiche, seuls le super admin et le conseil en modification peuvent changer la date et le montant de l'adhésion. Le super admin règle la date de mise en service dans les paramètres : un ancien membre a une date d'adhésion antérieure à cette date, et aucun ancien membre ne peut être enregistré tant qu'elle n'est pas réglée.
 
 Le pied de page de chaque écran porte la mention « Made with love in DRC by Chadrack Londe », le nom renvoyant vers [chadracklonde.vercel.app](https://chadracklonde.vercel.app).
 

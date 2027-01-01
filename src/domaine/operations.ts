@@ -81,7 +81,9 @@ export function datesDAnnulation(
   const dates = new Map<string, number>();
   for (const e of ecritures) if (e.recuId && recus.has(e.recuId)) dates.set(e.id, recus.get(e.recuId)!);
   // Une dépense et son paiement ont le même identifiant.
-  for (const d of decisions) if (d.approuve) dates.set(d.id, d.le);
+  // Une cotisation ne s'annule que par son reçu, même si une autre opération porte son identifiant.
+  const cotisations = new Set(ecritures.filter((e) => e.recuId).map((e) => e.id));
+  for (const d of decisions) if (d.approuve && !cotisations.has(d.id)) dates.set(d.id, d.le);
   return dates;
 }
 

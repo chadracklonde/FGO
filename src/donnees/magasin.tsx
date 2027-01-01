@@ -85,7 +85,7 @@ export function useMagasin(): Magasin {
 }
 
 /** Les instants Firestore deviennent des millisecondes. */
-const lireDoc = (d: DocumentData) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v?.toMillis ? v.toMillis() : v]));
+export const lireDoc = (d: DocumentData) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v?.toMillis ? v.toMillis() : v]));
 
 function useEnLigne(): boolean {
   return useSyncExternalStore(

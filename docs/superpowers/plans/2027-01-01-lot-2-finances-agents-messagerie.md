@@ -79,12 +79,12 @@ Deux points des règles d'accès sont à connaître. Elles ne savent pas additio
   - `peutVoirFinances(u)`, `peutSaisirFinances(u)`, `peutApprouverDepense(u, saisiPar)`, `peutCloturer(u)`, `peutVoirAgents(u)`, `peutGererAgents(u)`, `peutApprouverPaie(u, prepareePar)`, `partieDuTableau(u): "tout" | "membres" | null`
   - `type TypeDeNumero = "recu" | "membre" | "depense" | "agent" | "service"`
 
-- [ ] **Step 1: Tests** : un compte absent de la base vaut 0 et reste actif ; `deviseDuCompte("mobile_cdf")` vaut `"CDF"` ; `adhesion`, `cotisation`, `remuneration` et `avance` ne se saisissent pas à la main ; le comptable n'approuve pas sa propre dépense ; le conseil ne voit pas les agents ; un appareil du lot 1 (`{serie, recu, membre}`) donne `A-000001` comme premier numéro de dépense sans perdre ses compteurs.
-- [ ] **Step 2: Tests de règles** : seul le super admin écrit `comptes` et `rubriques` ; un identifiant de compte inconnu est refusé ; une rubrique ne change pas de sens ; `numeros` accepte les trois nouveaux types et refuse les autres.
-- [ ] **Step 3:** Les tests échouent.
-- [ ] **Step 4:** Implémenter.
-- [ ] **Step 5:** `npm test` et `npm run test:regles` réussissent.
-- [ ] **Step 6:** Commit « Ajoute les comptes de trésorerie, les rubriques et les droits du deuxième lot ».
+- [x] **Step 1: Tests** : un compte absent de la base vaut 0 et reste actif ; `deviseDuCompte("mobile_cdf")` vaut `"CDF"` ; `adhesion`, `cotisation`, `remuneration` et `avance` ne se saisissent pas à la main ; le comptable n'approuve pas sa propre dépense ; le conseil ne voit pas les agents ; un appareil du lot 1 (`{serie, recu, membre}`) donne `A-000001` comme premier numéro de dépense sans perdre ses compteurs.
+- [x] **Step 2: Tests de règles** : seul le super admin écrit `comptes` et `rubriques` ; un identifiant de compte inconnu est refusé ; une rubrique ne change pas de sens ; `numeros` accepte les trois nouveaux types et refuse les autres.
+- [x] **Step 3:** Les tests échouent.
+- [x] **Step 4:** Implémenter.
+- [x] **Step 5:** `npm test` et `npm run test:regles` réussissent.
+- [x] **Step 6:** Commit « Ajoute les comptes de trésorerie, les rubriques et les droits du deuxième lot ».
 
 ### Task 2: Livre des opérations, soldes et clôture
 
@@ -104,15 +104,15 @@ Deux points des règles d'accès sont à connaître. Elles ne savent pas additio
   - `totaux(lignes)`, `parRubrique(lignes)`, `obstaclesALaCloture(d): string[]`
   - `cloturer(u, annee, soldes, taux): Promise<void>`
 
-- [ ] **Step 1: Tests**
+- [x] **Step 1: Tests**
   - Recette de 2027 reçue après la clôture de 2027 : `annee` 2028, `tardive`, solde de 2027 inchangé.
   - Recette de 2027 annulée avant la clôture : absente. Annulée après : présente en 2027, ligne inverse en 2028, datée du jour de l'annulation.
   - Solde d'ouverture de 10 000 cents au 2027-01-10 : une recette du 2027-01-09 va dans `avantOuverture`, celle du 2027-01-10 compte.
   - Change de 10 000 cents contre 280 000 francs : ni recette ni dépense, deux lignes.
   - Obstacles : année non terminée, année précédente ouverte avec des écritures, dépense payée sans décision, dépense à régulariser, saisies en attente sur l'appareil.
-- [ ] **Step 2: Tests de règles** : `exercices/{annee}` se crée une fois, par le super admin, pour une année terminée ; il ne se modifie ni ne se supprime.
-- [ ] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
-- [ ] **Step 4:** Commit « Calcule les soldes des caisses et la clôture annuelle ».
+- [x] **Step 2: Tests de règles** : `exercices/{annee}` se crée une fois, par le super admin, pour une année terminée ; il ne se modifie ni ne se supprime.
+- [x] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
+- [x] **Step 4:** Commit « Calcule les soldes des caisses et la clôture annuelle ».
 
 Une opération n'est jamais refusée parce que son année est close. Son année de rattachement se déduit de l'heure de réception par le serveur (`creeLe`, et celle du versement pour les recettes du lot 1). Les recettes du lot 1 ne changent donc pas.
 
@@ -132,10 +132,10 @@ Une opération n'est jamais refusée parce que son année est close. Son année 
 
 Collections : `depenses/{id}`, `decisions_depenses/{id}`, `pieces/{id}_facture` et `pieces/{id}_bon`. Le paiement est `ecritures/{id}`, de type `depense`, au même identifiant.
 
-- [ ] **Step 1: Tests** : les sept états ; une dépense sur bon sans photo du bon est refusée ; un rejet sans motif est refusé ; un compte en francs ne paie pas une dépense en dollars.
-- [ ] **Step 2: Tests de règles** : l'auteur n'approuve pas ; le super admin et le conseil n'approuvent pas ; payer avant l'approbation est refusé, sauf sur bon dans le même envoi ; un montant différent du montant approuvé est refusé ; un second paiement est refusé ; une décision ne change pas ; le secrétaire ne lit rien.
-- [ ] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
-- [ ] **Step 4:** Commit « Ajoute les dépenses, leur approbation et leur paiement ».
+- [x] **Step 1: Tests** : les sept états ; une dépense sur bon sans photo du bon est refusée ; un rejet sans motif est refusé ; un compte en francs ne paie pas une dépense en dollars.
+- [x] **Step 2: Tests de règles** : l'auteur n'approuve pas ; le super admin et le conseil n'approuvent pas ; payer avant l'approbation est refusé, sauf sur bon dans le même envoi ; un montant différent du montant approuvé est refusé ; un second paiement est refusé ; une décision ne change pas ; le secrétaire ne lit rien.
+- [x] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
+- [x] **Step 4:** Commit « Ajoute les dépenses, leur approbation et leur paiement ».
 
 ### Task 4: Autres recettes, change, virements et annulations
 
@@ -151,10 +151,10 @@ Collections : `depenses/{id}`, `decisions_depenses/{id}`, `pieces/{id}_facture` 
   - `etatDemande(demande, decision): "demande" | "refus" | "annule" | null`, `datesDAnnulation(ecritures, approbations, decisions): Map<string, number>`
   - `enregistrerRecette(u, s)`, `enregistrerMouvement(u, s)`, `demanderAnnulationFinance(u, cible, id, motif, rang)`, `deciderAnnulationFinance(u, demande, approuve)`
 
-- [ ] **Step 1: Tests** : un virement garde la devise et le montant ; un change en demande deux ; une recette réservée (`cotisation`) est refusée ; un refus laisse l'opération valable et la demande peut être refaite au rang suivant.
-- [ ] **Step 2: Tests de règles** : le lot complet d'un versement du lot 1 passe toujours ; une recette liée à un versement ne s'annule que par son reçu ; l'auteur ne décide pas de sa demande ; une dépense annulée ne se paie plus.
-- [ ] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
-- [ ] **Step 4:** Commit « Ajoute les autres recettes, le change et les annulations des finances ».
+- [x] **Step 1: Tests** : un virement garde la devise et le montant ; un change en demande deux ; une recette réservée (`cotisation`) est refusée ; un refus laisse l'opération valable et la demande peut être refaite au rang suivant.
+- [x] **Step 2: Tests de règles** : le lot complet d'un versement du lot 1 passe toujours ; une recette liée à un versement ne s'annule que par son reçu ; l'auteur ne décide pas de sa demande ; une dépense annulée ne se paie plus.
+- [x] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
+- [x] **Step 4:** Commit « Ajoute les autres recettes, le change et les annulations des finances ».
 
 ### Task 5: Budget, états annuels et export
 
@@ -170,10 +170,10 @@ Collections : `depenses/{id}`, `decisions_depenses/{id}`, `pieces/{id}_facture` 
   - `type Correspondance = Record<string, string>` (rubrique vers poste officiel), lue dans `parametres/etats`
   - `enTableurCsv(entetes: string[], lignes: (string | number)[][]): string`
 
-- [ ] **Step 1: Tests** : ouverture + entrées − sorties + mouvements = clôture, pour chaque compte ; ouverture + résultat + écart de change = clôture en équivalent ; une rubrique sans poste est listée ; une cellule `=1+1` est neutralisée ; une dépense sans budget apparaît avec un prévu de 0.
-- [ ] **Step 2: Tests de règles** : le budget s'écrit par qui saisit les finances, montants entiers positifs, année non close.
-- [ ] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
-- [ ] **Step 4:** Commit « Ajoute le budget, les états annuels et l'export ».
+- [x] **Step 1: Tests** : ouverture + entrées − sorties + mouvements = clôture, pour chaque compte ; ouverture + résultat + écart de change = clôture en équivalent ; une rubrique sans poste est listée ; une cellule `=1+1` est neutralisée ; une dépense sans budget apparaît avec un prévu de 0.
+- [x] **Step 2: Tests de règles** : le budget s'écrit par qui saisit les finances, montants entiers positifs, année non close.
+- [x] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
+- [x] **Step 4:** Commit « Ajoute le budget, les états annuels et l'export ».
 
 Les libellés et modèles officiels ne sont pas inventés : ils arrivent avec la correspondance fournie par le comptable.
 
@@ -193,10 +193,10 @@ Les libellés et modèles officiels ne sont pas inventés : ils arrivent avec la
 
 Collections : `agents`, `remunerations/{agentId}`, `photos_agents`, `contrats`, `conges`, `agents_comptes/{uid}`.
 
-- [ ] **Step 1: Tests** : des conditions à effet en mars ne changent pas février ; un agent parti le 15 mars est payé en mars et absent en avril.
-- [ ] **Step 2: Tests de règles** : le conseil et le secrétaire ne lisent aucune de ces collections ; le Directeur exécutif lit et n'écrit pas ; le matricule ne change pas ; seul le super admin lie un compte.
-- [ ] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
-- [ ] **Step 4:** Commit « Ajoute les fiches des agents et leurs conditions ».
+- [x] **Step 1: Tests** : des conditions à effet en mars ne changent pas février ; un agent parti le 15 mars est payé en mars et absent en avril.
+- [x] **Step 2: Tests de règles** : le conseil et le secrétaire ne lisent aucune de ces collections ; le Directeur exécutif lit et n'écrit pas ; le matricule ne change pas ; seul le super admin lie un compte.
+- [x] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
+- [x] **Step 4:** Commit « Ajoute les fiches des agents et leurs conditions ».
 
 ### Task 7: Avances et liste de paie
 
@@ -216,10 +216,10 @@ Collections : `agents`, `remunerations/{agentId}`, `photos_agents`, `contrats`, 
 
 Le paiement écrit `ecritures/paie_{id}_usd` et `_cdf`, au total du mois, sans nom. Une avance est une dépense de rubrique `avance`, libellée « Avance au personnel », avec son détail dans `avances/{id}`.
 
-- [ ] **Step 1: Tests** : net = salaire + primes − avances − retenues, devise par devise ; un net négatif est refusé ; une avance de 100 $ retenue à 40 $ par mois donne 40, 40 puis 20 ; un agent déjà payé ce mois est écarté d'une liste complémentaire ; un approbateur absent de la liste suffit ; un approbateur présent en demande un second.
-- [ ] **Step 2: Tests de règles** : la personne qui prépare n'approuve pas ; le Directeur exécutif présent sur la liste ne débloque pas seul le paiement, et le débloque avec le secrétaire général ; une liste refusée ne se paie pas ; le total payé est celui de la liste ; personne n'approuve sa propre avance ; le conseil lit la dépense et pas la liste.
-- [ ] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
-- [ ] **Step 4:** Commit « Ajoute les avances et la liste de paie ».
+- [x] **Step 1: Tests** : net = salaire + primes − avances − retenues, devise par devise ; un net négatif est refusé ; une avance de 100 $ retenue à 40 $ par mois donne 40, 40 puis 20 ; un agent déjà payé ce mois est écarté d'une liste complémentaire ; un approbateur absent de la liste suffit ; un approbateur présent en demande un second.
+- [x] **Step 2: Tests de règles** : la personne qui prépare n'approuve pas ; le Directeur exécutif présent sur la liste ne débloque pas seul le paiement, et le débloque avec le secrétaire général ; une liste refusée ne se paie pas ; le total payé est celui de la liste ; personne n'approuve sa propre avance ; le conseil lit la dépense et pas la liste.
+- [x] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
+- [x] **Step 4:** Commit « Ajoute les avances et la liste de paie ».
 
 ### Task 8: Cartes de service
 
@@ -236,10 +236,10 @@ Le paiement écrit `ecritures/paie_{id}_usd` et `_cdf`, au total du mois, sans n
 
 Collections : `cartes_service/{code}` (réservée, avec la copie figée), `services_publics/{code}`, `validations_service/{code}`, `impressions_service`.
 
-- [ ] **Step 1: Tests** : la copie n'a ni adresse, ni date de naissance, ni rémunération ; délivrée le 2027-02-28 pour 12 mois, elle expire le 2028-02-28 ; la fin d'engagement borne la validité ; une carte expirée le dit.
-- [ ] **Step 2: Tests de règles** : sans validation, la copie ne devient pas « valable » ; son contenu ne change pas après sa création ; une carte perdue ou annulée ne revient pas ; une carte suspendue peut revenir ; lecture publique par code, jamais en liste.
-- [ ] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
-- [ ] **Step 4:** Commit « Ajoute les cartes de service et leur copie publique ».
+- [x] **Step 1: Tests** : la copie n'a ni adresse, ni date de naissance, ni rémunération ; délivrée le 2027-02-28 pour 12 mois, elle expire le 2028-02-28 ; la fin d'engagement borne la validité ; une carte expirée le dit.
+- [x] **Step 2: Tests de règles** : sans validation, la copie ne devient pas « valable » ; son contenu ne change pas après sa création ; une carte perdue ou annulée ne revient pas ; une carte suspendue peut revenir ; lecture publique par code, jamais en liste.
+- [x] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
+- [x] **Step 4:** Commit « Ajoute les cartes de service et leur copie publique ».
 
 ### Task 9: Messagerie et forum
 
@@ -252,14 +252,14 @@ Collections : `cartes_service/{code}` (réservée, avec la copie figée), `servi
 - Produces:
   - `interface Personne { uid; nom; role; email; actif }`, `ecartsDAnnuaire(comptes, annuaire): Personne[]`
   - `interface Conversation { id; type: "duo" | "groupe"; titre; membres: string[]; creePar; dernierLe: number; dernierPar: string }`, `idDuo(a, b)`, `nonLu(x, lectures, uid)`, `controlerMessage(texte)`, `controlerGroupe(titre, membres)`, `AVERTISSEMENT`
-  - `ouvrirDuo`, `creerGroupe`, `modifierGroupe`, `envoyerMessage`, `creerSujet`, `repondre`, `marquerLu`, `actualiserAnnuaire`
+  - `ouvrirDuo` (n'écrit rien : la conversation naît avec son premier message), `creerGroupe`, `modifierGroupe` (par la personne qui l'a créé), `envoyerMessage`, `creerSujet`, `repondre`, `marquerLu`, `actualiserAnnuaire`
 
 Collections : `annuaire/{uid}`, `conversations/{id}/messages`, `sujets/{id}/reponses`, `lectures/{uid}`.
 
-- [ ] **Step 1: Tests** : `idDuo` ne dépend pas de l'ordre ; mon propre message n'est pas « non lu » ; un texte vide ou de plus de 4 000 caractères est refusé.
-- [ ] **Step 2: Tests de règles** : une personne hors de la conversation ne lit ni n'écrit, même super admin ; un message ne se modifie ni ne se supprime ; deux appareils ouvrent le même duo hors ligne sans refus ; l'auteur d'un message est bien la personne connectée.
-- [ ] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
-- [ ] **Step 4:** Commit « Ajoute la messagerie et le forum ».
+- [x] **Step 1: Tests** : `idDuo` ne dépend pas de l'ordre ; mon propre message n'est pas « non lu » ; un texte vide ou de plus de 4 000 caractères est refusé.
+- [x] **Step 2: Tests de règles** : une personne hors de la conversation ne lit ni n'écrit, même super admin ; un message ne se modifie ni ne se supprime ; deux appareils ouvrent le même duo hors ligne sans refus ; l'auteur d'un message est bien la personne connectée.
+- [x] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
+- [x] **Step 4:** Commit « Ajoute la messagerie et le forum ».
 
 ### Task 10: Relais d'e-mails
 
@@ -268,13 +268,13 @@ Collections : `annuaire/{uid}`, `conversations/{id}/messages`, `sujets/{id}/repo
 - Test: `tests/relais/relais.test.ts`, `tests/donnees/signaux.test.ts`
 
 **Interfaces:**
-- Produces: `type TypeDeSignal = "depense" | "annulation" | "annulation_finance" | "carte" | "carte_service" | "paie" | "message" | "sujet" | "lu"`, `signaler(uid, type, id): void`, `envoyerSignaux(u): Promise<void>` (file gardée sur l'appareil, sans effet tant que `parametres/relais` n'a pas d'adresse).
+- Produces: `type TypeDeSignal = "depense" | "annulation" | "annulation_finance" | "carte" | "carte_service" | "paie" | "message" | "sujet" | "lu"`, `signaler(uid, type, id): void`, `envoyerSignaux(uid): Promise<void>` (file gardée sur l'appareil ; rien ne part tant que `parametres/relais` n'a pas d'adresse).
 
 Le relais reçoit le jeton de connexion de l'auteur et lit Firestore avec ce jeton : les règles d'accès décident donc de ce qu'il peut voir, et il n'a besoin d'aucune clé. Il vérifie que l'objet existe, prend les adresses dans `annuaire`, écarte l'auteur et n'envoie qu'une fois par objet et par demande. Les messages non lus sont notés par destinataire et résumés une fois par jour. L'identifiant du projet se règle dans les propriétés du script.
 
-- [ ] **Step 1: Tests** : jeton refusé par Firestore, aucun envoi ; second signal identique, aucun envoi ; le texte ne contient ni montant ni contenu ; le résumé du jour part une fois et se vide ; « lu » retire la conversation du résumé ; hors ligne, le signal attend.
-- [ ] **Step 2:** Les tests échouent, puis implémenter, puis ils réussissent.
-- [ ] **Step 3:** Commit « Prépare le relais d'e-mails, non déployé ».
+- [x] **Step 1: Tests** : jeton refusé par Firestore, aucun envoi ; second signal identique, aucun envoi ; le texte ne contient ni montant ni contenu ; le résumé du jour part une fois et se vide ; « lu » retire la conversation du résumé ; hors ligne, le signal attend.
+- [x] **Step 2:** Les tests échouent, puis implémenter, puis ils réussissent.
+- [x] **Step 3:** Commit « Prépare le relais d'e-mails, non déployé ».
 - [ ] **Step 4:** Avec l'accord de l'utilisateur et le compte désigné (H20) : déployer le script et essayer un envoi.
 
 ### Task 11: Tableau de bord et lecture des données
@@ -291,10 +291,10 @@ Le relais reçoit le jeton de connexion de l'auteur et lit Firestore avec ce jet
   - `useFinances(actif)`, `useAgents(actif)`, `useMessagerie(uid, actif)` : écoutes ouvertes par les écrans qui en ont besoin, pas au démarrage
   - `COLLECTIONS_DU_LOT_2` : à ajouter à la sauvegarde avec le premier écran qui écrit dans ces collections
 
-- [ ] **Step 1: Tests** : un membre suspendu n'est pas dans le total actif ; un arriéré de 2026 est distinct du dû de 2027 ; la courbe donne 12 mois, zéros compris ; le total des rémunérations vient de la seule rubrique `remuneration`.
-- [ ] **Step 2: Test de règles** : le super admin lit chaque collection de `COLLECTIONS_DU_LOT_2` ; chaque écoute de `suivi.ts` est permise aux rôles qui voient l'écran.
-- [ ] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
-- [ ] **Step 4:** Commit « Calcule le tableau de bord ».
+- [x] **Step 1: Tests** : un membre suspendu n'est pas dans le total actif ; un arriéré de 2026 est distinct du dû de 2027 ; la courbe donne 12 mois, zéros compris ; le total des rémunérations vient de la seule rubrique `remuneration`.
+- [x] **Step 2: Test de règles** : le super admin lit chaque collection de `COLLECTIONS_DU_LOT_2` ; chaque écoute de `suivi.ts` est permise aux rôles qui voient l'écran.
+- [x] **Step 3:** Les tests échouent, puis implémenter, puis ils réussissent.
+- [x] **Step 4:** Commit « Calcule le tableau de bord ».
 
 Quota : 50 000 lectures gratuites par jour. Ouvrir les finances relit toutes les écritures après 30 minutes d'absence. À 3 000 écritures, quinze ouvertures prennent près du quotidien : quand une année est close, l'écoute des lignes anciennes est à remplacer par les soldes de clôture.
 

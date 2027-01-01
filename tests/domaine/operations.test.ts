@@ -40,6 +40,7 @@ test("les annulations des reçus et des finances se lisent ensemble", () => {
   const ecritures = [{ id: "v1", recuId: "v1" }, { id: "v1_cotisation", recuId: "v1" }, { id: "e1" }, { id: "e2" }] as Ecriture[];
   const dates = datesDAnnulation(ecritures, [{ recuId: "v1", le: 10 }], [{ id: "e1", approuve: true, le: 20 }, { id: "e2", approuve: false, le: 30 }, { id: "c1", approuve: true, le: 40 }]);
   expect([...dates]).toEqual([["v1", 10], ["v1_cotisation", 10], ["e1", 20], ["c1", 40]]);
+  expect(datesDAnnulation(ecritures, [], [{ id: "v1", approuve: true, le: 5 }]).size).toBe(0);
 });
 
 test("une recette du lot 1 prend l'instant de son versement", () => {

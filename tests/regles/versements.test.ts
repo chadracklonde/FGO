@@ -86,11 +86,11 @@ test("le reçu public se lit par son code et ne se liste pas", async () => {
 });
 
 const demander = (uid: string, o = {}) =>
-  setDoc(doc(en(env, uid), "annulations/v1"), { motif: "Erreur de taux", demandeePar: uid, le: serverTimestamp(), ...o });
+  setDoc(doc(en(env, uid), "annulations/v1"), { motif: "Erreur de taux", demandeePar: uid, demandeeParNom: "Démo", le: serverTimestamp(), rang: 1, ...o });
 function approuver(uid: string, o = {}, annule = true) {
   const db = en(env, uid);
   const b = writeBatch(db);
-  b.set(doc(db, "approbations/v1"), { par: uid, le: serverTimestamp(), absenceDirecteur: false, ...o });
+  b.set(doc(db, "approbations/v1"), { par: uid, le: serverTimestamp(), absenceDirecteur: false, rang: 1, ...o });
   if (annule) b.update(doc(db, "recus_publics", "a".repeat(32)), { annule: true });
   return b.commit();
 }
@@ -117,6 +117,34 @@ test("le secrétaire général approuve en déclarant l'absence du directeur", a
 
 test("l'auteur d'une demande ne l'approuve jamais", async () => {
   await accepte(lot("comptable", "A"));
-  await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore() as never, "annulations/v1"), { motif: "Erreur", demandeePar: "directeur" }); });
+  await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore() as never, "annulations/v1"), { motif: "Erreur", demandeePar: "directeur", rang: 1 }); });
   await refuse(approuver("directeur"));
+});
+
+const refuser = (uid: string, o = {}) =>
+  setDoc(doc(en(env, uid), "refus_annulations/v1"), { par: uid, le: serverTimestamp(), absenceDirecteur: false, rang: 1, ...o });
+
+test("une demande refusée laisse le reçu valable, et peut être refaite", async () => {
+  await accepte(lot("comptable", "A"));
+  await refuse(refuser("directeur"));
+  await accepte(demander("comptable"));
+  await refuse(demander("comptable", { rang: 2 }));
+  for (const uid of ["comptable", "admin", "ca", "secretaire", "sg"]) await refuse(refuser(uid));
+  await refuse(refuser("directeur", { rang: 2 }));
+  await accepte(refuser("directeur"));
+  await refuse(approuver("directeur"));
+  await refuse(demander("comptable"));
+  await accepte(demander("comptable", { rang: 2, motif: "Mauvais membre" }));
+  await refuse(approuver("directeur"));
+  await accepte(refuser("sg", { rang: 2, absenceDirecteur: true }));
+  await accepte(demander("comptable", { rang: 3 }));
+  await accepte(approuver("directeur", { rang: 3 }));
+  await refuse(refuser("directeur", { rang: 3 }));
+  await refuse(demander("comptable", { rang: 4 }));
+});
+
+test("l'auteur d'une demande ne la refuse pas", async () => {
+  await accepte(lot("comptable", "A"));
+  await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore() as never, "annulations/v1"), { motif: "Erreur", demandeePar: "directeur", rang: 1 }); });
+  await refuse(refuser("directeur"));
 });

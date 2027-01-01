@@ -65,23 +65,31 @@ export function encaisser(u: Utilisateur, membreId: string, s: SaisieVersement &
 }
 
 /** Demande l'annulation d'un reçu. Il compte toujours tant qu'elle n'est pas approuvée. */
-export function demanderAnnulation(u: Utilisateur, v: Versement, motif: string): void {
+export function demanderAnnulation(u: Utilisateur, v: Versement, motif: string, rang: number): void {
   const refus = controlerAnnulation(motif);
   if (refus.length) throw new Error(refus[0]);
   void envoyerLot(
     { uid: u.uid, action: "annulation demandée", objet: `versements/${v.recuId}`, resume: `Annulation du reçu ${v.numero}`, donnees: { motif } },
-    (lot) => lot.set(doc(db, "annulations", v.recuId), { motif: motif.trim(), demandeePar: u.uid, le: serverTimestamp() }),
+    (lot) => lot.set(doc(db, "annulations", v.recuId), { motif: motif.trim(), demandeePar: u.uid, demandeeParNom: u.nom, le: serverTimestamp(), rang }),
   );
 }
 
 /** Le secrétaire général approuve en déclarant l'absence du Directeur exécutif. */
-export function approuverAnnulation(u: Utilisateur, v: Versement, carte: MajCarte | null): void {
+export function approuverAnnulation(u: Utilisateur, v: Versement, rang: number, carte: MajCarte | null): void {
   void envoyerLot(
     { uid: u.uid, action: "annulation approuvée", objet: `versements/${v.recuId}`, resume: `Approbation de l'annulation ${v.numero}` },
     (lot) => {
-      lot.set(doc(db, "approbations", v.recuId), { par: u.uid, le: serverTimestamp(), absenceDirecteur: u.role === "secretaire_general" });
+      lot.set(doc(db, "approbations", v.recuId), { par: u.uid, le: serverTimestamp(), absenceDirecteur: u.role === "secretaire_general", rang });
       lot.update(doc(db, "recus_publics", v.codePublic), { annule: true });
       actualiserCarte(lot, carte);
     },
+  );
+}
+
+/** Le reçu reste valable. La demande peut être refaite. */
+export function refuserAnnulation(u: Utilisateur, v: Versement, rang: number): void {
+  void envoyerLot(
+    { uid: u.uid, action: "annulation refusée", objet: `versements/${v.recuId}`, resume: `Refus de l'annulation ${v.numero}` },
+    (lot) => lot.set(doc(db, "refus_annulations", v.recuId), { par: u.uid, le: serverTimestamp(), absenceDirecteur: u.role === "secretaire_general", rang }),
   );
 }

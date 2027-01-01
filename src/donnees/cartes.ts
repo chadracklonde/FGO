@@ -1,4 +1,4 @@
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc, type WriteBatch } from "firebase/firestore";
 import type { CarteMembre, CartePublique } from "../domaine/carte";
 import type { Membre } from "../domaine/membre";
 import { aujourdhui } from "../domaine/mois";
@@ -6,17 +6,17 @@ import type { Utilisateur } from "../domaine/roles";
 import { codeAleatoire, envoyerLot, exigerConnexion } from "./envoi";
 import { db } from "./firebase";
 
+function poserCarte(lot: WriteBatch, u: Utilisateur, membreId: string, copie: CartePublique): CarteMembre {
+  const { code, ...donnees }: CarteMembre = { code: codeAleatoire(), membreId, active: true, delivreeLe: aujourdhui() };
+  lot.set(doc(db, "cartes_membres", code), { ...donnees, creePar: u.uid, le: serverTimestamp() });
+  lot.set(doc(db, "cartes", code), copie);
+  return { code, ...donnees };
+}
+
 /** Crée la carte et sa copie publique. Elle attend la validation du Directeur exécutif. */
 export function preparerCarte(u: Utilisateur, m: Membre, copie: CartePublique): CarteMembre {
-  const carte: CarteMembre = { code: codeAleatoire(), membreId: m.id, active: true, delivreeLe: aujourdhui() };
-  const { code, ...donnees } = carte;
-  void envoyerLot(
-    { uid: u.uid, action: "carte préparée", objet: `membres/${m.id}`, resume: `Carte ${m.numero}` },
-    (lot) => {
-      lot.set(doc(db, "cartes_membres", code), { ...donnees, creePar: u.uid, le: serverTimestamp() });
-      lot.set(doc(db, "cartes", code), copie);
-    },
-  );
+  let carte!: CarteMembre;
+  void envoyerLot({ uid: u.uid, action: "carte préparée", objet: `membres/${m.id}`, resume: `Carte ${m.numero}` }, (lot) => { carte = poserCarte(lot, u, m.id, copie); });
   return carte;
 }
 
@@ -27,14 +27,23 @@ export function validerCarte(u: Utilisateur, c: CarteMembre, numero: string): vo
   );
 }
 
-/** Carte perdue ou retirée : son code QR n'est plus valable. Une nouvelle carte peut ensuite être préparée. */
-export function desactiverCarte(u: Utilisateur, c: CarteMembre, numero: string): void {
+/** Carte perdue : son code QR n'est plus valable, et une nouvelle carte est à valider. */
+export function remplacerCarte(u: Utilisateur, perdue: CarteMembre, m: Membre, copie: CartePublique): void {
   void envoyerLot(
-    { uid: u.uid, action: "carte désactivée", objet: `membres/${c.membreId}`, resume: `Désactivation de la carte ${numero}` },
+    { uid: u.uid, action: "carte perdue, remplacée", objet: `membres/${m.id}`, resume: `Remplacement de la carte ${m.numero}` },
     (lot) => {
-      lot.update(doc(db, "cartes_membres", c.code), { active: false });
-      lot.update(doc(db, "cartes", c.code), { active: false });
+      lot.update(doc(db, "cartes_membres", perdue.code), { active: false });
+      lot.update(doc(db, "cartes", perdue.code), { active: false });
+      poserCarte(lot, u, m.id, copie);
     },
+  );
+}
+
+/** Chaque impression va au journal. Seule celle d'une carte validée la fait passer à « imprimée ». */
+export function noterImpression(u: Utilisateur, c: CarteMembre, numero: string, signee: boolean, validee: boolean): void {
+  void envoyerLot(
+    { uid: u.uid, action: signee ? "carte imprimée avec signature et sceau" : validee ? "carte imprimée sans signature" : "carte imprimée sans validation", objet: `membres/${c.membreId}`, resume: `Impression de la carte ${numero}` },
+    (lot) => { if (validee) lot.set(doc(db, "impressions_cartes", c.code), { par: u.uid, le: serverTimestamp(), signee }); },
   );
 }
 

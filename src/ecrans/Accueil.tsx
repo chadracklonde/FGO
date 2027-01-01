@@ -9,6 +9,7 @@ import { useMagasin } from "../donnees/magasin";
 function useTaches(): { nom: string; n: number }[] {
   const d = useMagasin();
   const u = d.utilisateur;
+  const refusees = new Map(d.refus_annulations.map((r) => [r.recuId, r.rang]));
   const taches: { nom: string; n: number }[] = [];
   const verifies = new Set(d.verifications.map((v) => v.recuId));
   const ecarts = new Set(d.ecarts.map((e) => e.recuId));
@@ -25,7 +26,7 @@ function useTaches(): { nom: string; n: number }[] {
     const valides = new Set(d.validations_cartes.map((v) => v.code));
     taches.push({ nom: "Reçus à vérifier", n: carnets.filter((c) => c.photo && c.par !== u.uid && !verifies.has(c.recuId) && !ecarts.has(c.recuId)).length });
     taches.push({ nom: "Cartes à valider", n: d.cartes_membres.filter((c) => c.active && !valides.has(c.code)).length });
-    taches.push({ nom: "Annulations à approuver", n: d.annulations.filter((a) => !d.annules.has(a.recuId) && peutApprouverAnnulation(u, a.demandeePar)).length });
+    taches.push({ nom: "Annulations à approuver", n: d.annulations.filter((a) => !d.annules.has(a.recuId) && refusees.get(a.recuId) !== a.rang && peutApprouverAnnulation(u, a.demandeePar)).length });
   }
   if (peutEditerFiches(u)) {
     taches.push({ nom: "Fiches incomplètes", n: d.membres.filter((m) => m.type === "personne" && m.statut === "actif" && (!m.dateNaissance || !m.prenom || !m.declarationLe)).length });

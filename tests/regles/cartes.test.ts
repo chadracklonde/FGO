@@ -97,3 +97,28 @@ test("le plus gros encaissement passe en une opération : deux parts, carnet, ph
   b.set(doc(db, "journal/j1"), { auteur: "comptable", action: "versement", objet: "versements/v1", date: serverTimestamp() });
   await accepte(b.commit());
 });
+
+test("l'impression d'une carte validée : avec signature pour le directeur et le super admin, sans pour le secrétaire général", async () => {
+  await accepte(preparer("comptable"));
+  const noter = (uid: string, signee: boolean, o = {}) => setDoc(doc(en(env, uid), "impressions_cartes", code), { par: uid, le: serverTimestamp(), signee, ...o });
+  await refuse(noter("directeur", true));
+  await accepte(setDoc(doc(en(env, "directeur"), "validations_cartes", code), { par: "directeur", le: serverTimestamp(), absenceDirecteur: false }));
+  for (const uid of ["comptable", "secretaire", "ca", "lecteur"]) await refuse(noter(uid, false));
+  await refuse(noter("sg", true));
+  await refuse(noter("directeur", true, { par: "admin" }));
+  await accepte(noter("sg", false));
+  await accepte(noter("directeur", true));
+  await accepte(noter("admin", true));
+});
+
+test("une carte perdue est remplacée en une opération", async () => {
+  await accepte(preparer("comptable"));
+  const nouveau = "e".repeat(32);
+  const db = en(env, "directeur");
+  const b = writeBatch(db);
+  b.update(doc(db, "cartes_membres", code), { active: false });
+  b.update(doc(db, "cartes", code), { active: false });
+  b.set(doc(db, "cartes_membres", nouveau), { membreId: "m1", active: true, delivreeLe: "2027-01-01", creePar: "directeur", le: serverTimestamp() });
+  b.set(doc(db, "cartes", nouveau), { numero: "A-000001", nom: "ESSAI", active: true });
+  await accepte(b.commit());
+});

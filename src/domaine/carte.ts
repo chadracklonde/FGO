@@ -66,5 +66,10 @@ export function partVivante(c: CartePublique): Pick<CartePublique, "historique" 
   };
 }
 
+export type EtatDeCarte = "avalider" | "aimprimer" | "imprimee";
+
+export const etatDeCarte = (code: string, d: { validations_cartes: { code: string }[]; impressions_cartes: { code: string }[] }): EtatDeCarte =>
+  !d.validations_cartes.some((v) => v.code === code) ? "avalider" : d.impressions_cartes.some((i) => i.code === code) ? "imprimee" : "aimprimer";
+
 export const carteAProposer = (membreId: string, adhesionSoldee: boolean, cartes: Pick<CarteMembre, "membreId" | "active">[]): boolean =>
   adhesionSoldee && !cartes.some((c) => c.membreId === membreId && c.active);

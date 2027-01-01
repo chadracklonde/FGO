@@ -39,9 +39,18 @@ export const peutVoirSouches = (u: Utilisateur): boolean => voitToutesLesSouches
 
 export const peutVerifier = (u: Utilisateur, encaissePar: string): boolean => dirige(u) && u.uid !== encaissePar;
 
+/** Un remplaçant ne demande que pour ses propres encaissements. */
+export const peutDemanderAnnulation = (u: Utilisateur, encaissePar: string): boolean =>
+  parmi(u, "superadmin", "ca_ecriture", "comptable") || (u.actif && u.remplacantJusquau !== null && u.uid === encaissePar);
+
 export const peutApprouverAnnulation = (u: Utilisateur, demandeePar: string): boolean => dirige(u) && u.uid !== demandeePar;
 
 export const peutValiderCarte = (u: Utilisateur): boolean => dirige(u);
+
+export const peutVoirCartes = (u: Utilisateur): boolean => dirige(u) || parmi(u, "superadmin");
+
+/** Les images de la signature et du sceau ne sortent que pour ces deux rôles. */
+export const peutImprimerSignee = (u: Utilisateur): boolean => parmi(u, "superadmin", "directeur");
 
 export const peutPreparerCarte = (u: Utilisateur, date: string): boolean =>
   peutEncaisser(u, date) || peutEditerFiches(u) || peutValiderCarte(u);

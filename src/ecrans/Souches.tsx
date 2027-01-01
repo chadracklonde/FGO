@@ -1,21 +1,20 @@
 import { useEffect, useState } from "react";
 import { Coquille } from "../composants/Coquille";
+import { Lien } from "../composants/Route";
+import { signataire } from "../domaine/annulations";
 import { nomComplet } from "../domaine/membre";
-import { aujourdhui, formatDate } from "../domaine/mois";
+import { formatDate } from "../domaine/mois";
 import { lireMontant } from "../domaine/montants";
 import { peutVerifier, peutVoirSouches, voitToutesLesSouches } from "../domaine/roles";
 import { lireSouches, montantCorrespond, sommeDuRecu, type EtatSouche, type Souche } from "../domaine/souches";
 import { reduireSouche } from "../donnees/images";
-import { useMagasin, type Controle } from "../donnees/magasin";
+import { useMagasin } from "../donnees/magasin";
 import { ajouterSouche, lireSouche, signalerEcart, verifierRecu, type Carnet } from "../donnees/souches";
 
 const FILTRES: [EtatSouche, string][] = [["a_verifier", "À vérifier"], ["souche_manquante", "Souche manquante"], ["ecart", "Écarts"], ["verifie", "Vérifiées"]];
-const ETATS: Record<EtatSouche, [texte: string, cls: string]> = {
+export const ETATS: Record<EtatSouche, [texte: string, cls: string]> = {
   a_verifier: ["à vérifier", "warn"], souche_manquante: ["souche manquante", "bad"], ecart: ["écart signalé", "bad"], verifie: ["vérifié", "ok"],
 };
-
-const signataire = (c: Controle | undefined) =>
-  c ? `par le ${c.absenceDirecteur ? "secrétaire général" : "Directeur exécutif"}, ${formatDate(aujourdhui(new Date(c.le)))}` : "";
 
 export function Souches() {
   const d = useMagasin();
@@ -99,6 +98,7 @@ function Detail({ s, membre, suivre }: { s: Souche; membre: string; suivre: (eta
       )}
       {s.etat === "verifie" && <div className="al ok">Vérifié {signataire(d.verifications.find((v) => v.recuId === s.recuId))}.</div>}
       {s.etat === "ecart" && <div className="al bad">Écart signalé au comptable {signataire(d.ecarts.find((v) => v.recuId === s.recuId))}. La correction passe par une annulation.</div>}
+      {s.etat === "ecart" && <div className="row"><Lien a={`/versements?q=${encodeURIComponent(s.numero)}`} className="btn s">Ouvrir le versement</Lien></div>}
     </div>
   );
 }

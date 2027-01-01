@@ -81,7 +81,16 @@ test("un remplaçant ne voit que ses souches, un secrétaire sans remplacement n
   expect(screen.queryByRole("link", { name: "Souches" })).toBeNull();
   cleanup();
   afficher(<Accueil />, "directeur");
+  expect(screen.getAllByRole("link", { name: "Souches" }).length).toBe(1);
+  cleanup();
+  ouvrir("directeur");
   expect(screen.getAllByRole("link", { name: "Souches" }).length).toBe(2);
+});
+
+test("un écart renvoie au versement, où l'annulation se demande", async () => {
+  ouvrir("comptable", { ecarts: [{ recuId: "10", le: 0, absenceDirecteur: false }] });
+  await cliquer("Écarts (1)");
+  expect(screen.getByRole("link", { name: "Ouvrir le versement" }).getAttribute("href")).toBe("/versements?q=A-10");
 });
 
 test("l'accueil signale l'écart au comptable et ne le laisse pas à vérifier", () => {

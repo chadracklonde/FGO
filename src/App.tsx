@@ -14,12 +14,14 @@ import { Encaisser } from "./ecrans/Encaisser";
 import { Fiche } from "./ecrans/Fiche";
 import { Membres } from "./ecrans/Membres";
 import { Souches } from "./ecrans/Souches";
+import { Versements } from "./ecrans/Versements";
 
 function Ecran() {
   const { chemin, parametres } = useRoute();
   if (chemin === "/membres") return <Membres />;
   if (chemin === "/fiche") return <Fiche key={parametres.get("membre")} membreId={parametres.get("membre")} />;
   if (chemin === "/cotisations") return <Cotisations />;
+  if (chemin === "/versements") return <Versements key={parametres.get("q")} recherche={parametres.get("q") ?? ""} />;
   if (chemin === "/adhesion") return <Adhesion />;
   if (chemin === "/encaisser") return <Encaisser key={parametres.get("membre")} membreId={parametres.get("membre")} />;
   if (chemin === "/souches") return <Souches />;

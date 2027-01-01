@@ -165,3 +165,11 @@ a.nom:hover{text-decoration:underline}
 .liste-imprimee th,.liste-imprimee td{border:1px solid #888;padding:3px 4px;text-align:left}
 .liste-imprimee tr{break-inside:avoid}
 .liste-imprimee p{margin:4px 0;font-size:9pt}
+.btn.rouge{background:#8f1f14;border-color:#8f1f14}
+.onglets{display:flex;gap:8px;flex-wrap:wrap}
+.onglets a{font-size:14px;min-height:38px;padding:8px 12px;border-radius:8px;border:1px solid #93aaa6;background:#fff;color:#083a4c;text-decoration:none}
+.onglets a.on{background:#083a4c;border-color:#083a4c;color:#fff;font-weight:700}
+a.chip{display:inline-flex;align-items:center;text-decoration:none}
+a.nom.leger{font-weight:400}
+.detail{font-size:13.5px}
+@media(min-width:900px){.onglets{display:none}}

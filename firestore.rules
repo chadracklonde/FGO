@@ -254,10 +254,11 @@ service cloud.firestore {
         && getAfter(chemin('approbations', recuId(resource.data.numero))).data.par == request.auth.uid;
     }
 
-    match /annulations/{recuId} {
-      allow read: if actif();
-      allow create: if actif()
-        && request.resource.data.keys().hasOnly(['motif', 'demandeePar', 'le'])
+    // Une demande porte un rang. Après un refus, elle peut être refaite avec le rang suivant.
+    function demandeAnnulation(recuId) {
+      return actif()
+        && request.resource.data.keys().hasOnly(['motif', 'demandeePar', 'demandeeParNom', 'le', 'rang'])
+        && request.resource.data.demandeeParNom is string
         && request.resource.data.demandeePar == request.auth.uid
         && request.resource.data.le == request.time
         && request.resource.data.motif is string && request.resource.data.motif.size() > 0
@@ -266,12 +267,37 @@ service cloud.firestore {
         && (aRole(['superadmin', 'ca_ecriture', 'comptable'])
           || moi().remplacantJusquau != null && get(chemin('versements', recuId)).data.encaissePar == request.auth.uid);
     }
+    function dejaRefusee(recuId, rang) {
+      return exists(chemin('refus_annulations', recuId)) && get(chemin('refus_annulations', recuId)).data.rang == rang;
+    }
+    match /annulations/{recuId} {
+      allow read: if actif();
+      allow create: if demandeAnnulation(recuId) && request.resource.data.rang == 1;
+      allow update: if demandeAnnulation(recuId)
+        && request.resource.data.rang == resource.data.rang + 1
+        && dejaRefusee(recuId, resource.data.rang);
+    }
+
+    // La décision vise la demande en cours, et une autre personne que son auteur la prend.
+    function demandeEnCours(recuId, rang) {
+      return get(chemin('annulations', recuId)).data.rang == rang
+        && get(chemin('annulations', recuId)).data.demandeePar != request.auth.uid;
+    }
+    match /refus_annulations/{recuId} {
+      allow read: if actif();
+      allow create, update: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'rang'])
+        && dirige(request.resource.data)
+        && demandeEnCours(recuId, request.resource.data.rang)
+        && (resource == null || resource.data.rang < request.resource.data.rang)
+        && !existsAfter(chemin('approbations', recuId));
+    }
 
     match /approbations/{recuId} {
       allow read: if actif();
-      allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur'])
+      allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur', 'rang'])
         && dirige(request.resource.data)
-        && get(chemin('annulations', recuId)).data.demandeePar != request.auth.uid
+        && demandeEnCours(recuId, request.resource.data.rang)
+        && !dejaRefusee(recuId, request.resource.data.rang)
         && getAfter(chemin('recus_publics', get(chemin('versements', recuId)).data.codePublic)).data.annule == true;
     }
 
@@ -372,6 +398,18 @@ service cloud.firestore {
       allow read: if actif();
       allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur'])
         && dirige(request.resource.data)
+        && get(chemin('cartes_membres', code)).data.active == true;
+    }
+
+    // Dernière impression d'une carte validée. Chaque impression va aussi au journal.
+    match /impressions_cartes/{code} {
+      allow read: if actif();
+      allow create, update: if request.resource.data.keys().hasOnly(['par', 'le', 'signee'])
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.le == request.time
+        && request.resource.data.signee is bool
+        && (aRole(['superadmin', 'directeur']) || aRole(['secretaire_general']) && request.resource.data.signee == false)
+        && exists(chemin('validations_cartes', code))
         && get(chemin('cartes_membres', code)).data.active == true;
     }
 

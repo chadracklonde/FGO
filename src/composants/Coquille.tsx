@@ -8,6 +8,9 @@ import { Logo } from "./Logo";
 import { Mention } from "./Mention";
 import { aller, Lien } from "./Route";
 
+/** Sur téléphone, ces écrans partagent une entrée du bas et se choisissent par des onglets. */
+const FAMILLE = ["/cotisations", "/versements", "/souches", "/cartes"];
+
 function useMenu() {
   const { utilisateur: u } = useMagasin();
   return [
@@ -16,7 +19,8 @@ function useMenu() {
     { a: "/adhesion", court: "Adhésion", long: "Nouvelle adhésion", visible: peutEditerFiches(u), trace: <path d="M12 5v14M5 12h14" /> },
     { a: "/encaisser", court: "Encaisser", long: "Encaisser", visible: peutEncaisser(u, aujourdhui()), trace: <><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="3" /></> },
     { a: "/cotisations", court: "Retards", long: "Cotisations et retards", visible: true, trace: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></> },
-    { a: "/souches", court: "Souches", long: "Souches", visible: peutVoirSouches(u), trace: <path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" /> },
+    { a: "/versements", court: "Versements", long: "Versements", visible: true, trace: null },
+    { a: "/souches", court: "Souches", long: "Souches", visible: peutVoirSouches(u), trace: null },
   ].filter((x) => x.visible);
 }
 
@@ -30,6 +34,7 @@ export function PastilleSynchro() {
 export function Coquille({ titre, chemin, synchro = true, children }: { titre: string; chemin: string; synchro?: boolean; children: ReactNode }) {
   const menu = useMenu();
   const { saisies } = useMagasin();
+  const famille = FAMILLE.includes(chemin);
 
   async function quitter() {
     const n = saisies.filter((s) => s.etat === "attente").length;
@@ -58,15 +63,18 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" /></svg>
             </button>
           </header>
-          <main className="contenu">{children}</main>
+          <main className="contenu">
+            {famille && <nav className="onglets" aria-label="Cotisations et cartes">{menu.filter((x) => FAMILLE.includes(x.a)).map((x) => <Lien key={x.a} a={x.a} courant={x.a === chemin} className={x.a === chemin ? "on" : ""}>{x.court}</Lien>)}</nav>}
+            {children}
+          </main>
         </div>
       </div>
       <Mention />
       <nav className="bnav" aria-label="Menu principal">
-        {menu.map((x) => (
-          <Lien key={x.a} a={x.a} courant={x.a === chemin} className={x.a === chemin ? "cur" : ""}>
+        {menu.filter((x) => x.trace).map((x) => (
+          <Lien key={x.a} a={x.a} courant={x.a === chemin} className={x.a === chemin || (famille && x.a === FAMILLE[0]) ? "cur" : ""}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">{x.trace}</svg>
-            {x.court}
+            {x.a === FAMILLE[0] ? "Cotisations" : x.court}
           </Lien>
         ))}
       </nav>

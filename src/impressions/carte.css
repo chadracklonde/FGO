@@ -26,3 +26,5 @@
 .carte-faces.apercu-carte{zoom:.38}
 @media(max-width:379px){.carte-faces.apercu-carte{zoom:.33}}
 @media print{.carte-faces.apercu-carte{display:none!important}}
+@media screen and (max-width:379px){.carte-detail .carte-faces{zoom:.33}}
+@media screen and (min-width:900px){.carte-detail .carte-faces{zoom:.52}}

@@ -2,9 +2,9 @@ import { useEffect, useState, type HTMLInputTypeAttribute, type ReactNode } from
 import { Coquille } from "../composants/Coquille";
 import { GrilleDesMois } from "../composants/GrilleDesMois";
 import { Lien } from "../composants/Route";
-import { carteAProposer } from "../domaine/carte";
+import { carteAProposer, etatDeCarte } from "../domaine/carte";
 import { champsModifiables, controlerModification, detailDuReste, lignesDeVersements, modificationsDeLaFiche, type ChampModifiable, type SaisieModification } from "../domaine/fiche";
-import { nomComplet, STATUTS, type Membre } from "../domaine/membre";
+import { nomComplet, numeroDeFiche, STATUTS, type Membre } from "../domaine/membre";
 import { ajouterMois, aujourdhui, finDuMois, formatDate, moisDe, nomLong } from "../domaine/mois";
 import { formatUsd } from "../domaine/montants";
 import { resteDu } from "../domaine/repartition";
@@ -120,7 +120,7 @@ function Detail({ m }: { m: Membre }) {
               <h2>Adhésion et carte</h2>
               <div className="dl"><span>Adhésion</span><span className="num">{soldee ? `${formatUsd(e.adhesion.duCents)}, soldée${e.adhesion.dateSolde ? ` le ${formatDate(e.adhesion.dateSolde)}` : ""}` : `${formatUsd(e.adhesion.verseCents)} sur ${formatUsd(e.adhesion.duCents)}, reste ${formatUsd(e.adhesion.resteCents)}`}</span></div>
               {depart ? champ("declarationLe", "Déclaration signée le", "date") : <div className="dl"><span>Déclaration signée</span><span className="num">{m.declarationLe ? formatDate(m.declarationLe) : "Non"}</span></div>}
-              <div className="dl"><span>Carte de membre</span><span className="num">{carte ? `Préparée le ${formatDate(carte.delivreeLe)}, ${d.validations_cartes.some((v) => v.code === carte.code) ? "validée" : "à valider"}` : soldee ? "Non préparée" : "Après le solde de l'adhésion"}</span></div>
+              <div className="dl"><span>Carte de membre</span><span className="num">{carte ? `Préparée le ${formatDate(carte.delivreeLe)}, ${{ avalider: "à valider", aimprimer: "validée", imprimee: "imprimée" }[etatDeCarte(carte.code, d)]}` : soldee ? "Non préparée" : "Après le solde de l'adhésion"}</span></div>
               {m.statut === "actif" && peutPreparerCarte(u, jour) && carteAProposer(m.id, soldee, carte ? [carte] : []) && <Preparer m={m} />}
             </div>
           </div>
@@ -154,7 +154,7 @@ function Versements({ m }: { m: Membre }) {
   const lignes = lignesDeVersements(m, d.versements, d.annules, d.carnets, (id) => d.motifDe(m, id));
   return (
     <div className="card">
-      <h2>Versements</h2>
+      <div className="row" style={{ justifyContent: "space-between" }}><h2>Versements</h2><Lien a={`/versements?q=${encodeURIComponent(numeroDeFiche(m))}`} className="chip">Historique et annulation</Lien></div>
       {lignes.length === 0 && <p>Aucun versement.</p>}
       {lignes.map((l) => (
         <div className="versement" key={l.cle}>

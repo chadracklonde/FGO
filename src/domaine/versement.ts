@@ -112,17 +112,16 @@ export interface Annulation {
   recuId: string;
   motif: string;
   demandeePar: string;
-}
-
-export interface Approbation {
-  recuId: string;
-  par: string;
+  demandeeParNom: string;
+  le: number;
+  /** 1 pour la première demande ; augmente quand elle est refaite après un refus. */
+  rang: number;
 }
 
 export const controlerAnnulation = (motif: string): string[] => (motif.trim() ? [] : ["Indiquez le motif de l'annulation."]);
 
 /** Reçus annulés : une demande ne compte qu'une fois approuvée. */
-export function recusAnnules(demandes: Annulation[], approbations: Approbation[]): Set<string> {
+export function recusAnnules(demandes: Pick<Annulation, "recuId">[], approbations: { recuId: string; par?: string }[]): Set<string> {
   const approuves = new Set(approbations.map((a) => a.recuId));
   return new Set(demandes.filter((d) => approuves.has(d.recuId)).map((d) => d.recuId));
 }

@@ -1,6 +1,7 @@
 import { collection, doc, onSnapshot, type DocumentData } from "firebase/firestore";
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ASSOCIATION_DE_DEPART, type Association } from "../domaine/association";
+import type { Decision } from "../domaine/annulations";
 import { copiePublique, type CarteMembre, type CartePublique } from "../domaine/carte";
 import { etatDuMembre, type EtatDuMembre } from "../domaine/cotisant";
 import type { Membre } from "../domaine/membre";
@@ -9,7 +10,7 @@ import { motifDuRecu } from "../domaine/recu";
 import { categorieDuMois } from "../domaine/repartition";
 import { peutEditerFiches, peutEncaisser, type Utilisateur } from "../domaine/roles";
 import type { Categorie } from "../domaine/types";
-import { recusAnnules, type Annulation, type Approbation, type Versement } from "../domaine/versement";
+import { recusAnnules, type Annulation, type Versement } from "../domaine/versement";
 import { enregistrerAppareil, lireAppareil } from "./appareil";
 import { verifierEnvois } from "./envoi";
 import { db } from "./firebase";
@@ -24,18 +25,17 @@ const SUIVIES = {
   categories: "id",
   annulations: "recuId",
   approbations: "recuId",
+  refus_annulations: "recuId",
   carnets: "recuId",
   verifications: "recuId",
   ecarts: "recuId",
   cartes_membres: "code",
   validations_cartes: "code",
+  impressions_cartes: "code",
 } as const;
 
-/** Décision du Directeur exécutif, ou du secrétaire général en son absence. */
-export interface Controle {
+export interface Controle extends Decision {
   recuId: string;
-  le: number;
-  absenceDirecteur: boolean;
 }
 
 interface Collections {
@@ -43,12 +43,14 @@ interface Collections {
   versements: Versement[];
   categories: Categorie[];
   annulations: Annulation[];
-  approbations: Approbation[];
+  approbations: (Controle & { rang: number })[];
+  refus_annulations: (Controle & { rang: number })[];
   carnets: Carnet[];
   verifications: Controle[];
   ecarts: Controle[];
   cartes_membres: CarteMembre[];
-  validations_cartes: { code: string }[];
+  validations_cartes: ({ code: string } & Partial<Decision>)[];
+  impressions_cartes: { code: string; le: number; signee: boolean }[];
 }
 
 export interface Magasin extends Collections {
@@ -63,10 +65,11 @@ export interface Magasin extends Collections {
   derniereSynchro: string | null;
   serie: string | null;
   annules: Set<string>;
-  etat: (m: Membre, enPlus?: Versement[]) => EtatDuMembre;
+  /** `enMoins` : reçus à ignorer, pour prévoir une annulation. */
+  etat: (m: Membre, enPlus?: Versement[], enMoins?: string[]) => EtatDuMembre;
   motifDe: (m: Membre, recuId: string) => string;
   categorieDe: (m: Membre) => Categorie | undefined;
-  copieDe: (m: Membre, photo: string | null, enPlus?: Versement[]) => CartePublique;
+  copieDe: (m: Membre, photo: string | null, enPlus?: Versement[], enMoins?: string[]) => CartePublique;
   carteActive: (m: Membre) => CarteMembre | undefined;
 }
 
@@ -161,7 +164,8 @@ export function FournisseurDeDonnees({ utilisateur: u, children }: { utilisateur
     const parMembre = Map.groupBy(donnees.versements, (v) => v.membreId);
     const moisCourant = moisDe(aujourdhui());
     const versementsDe = (m: Membre, enPlus: Versement[]) => [...(parMembre.get(m.id) ?? []), ...enPlus];
-    const etat = (m: Membre, enPlus: Versement[] = []) => etatDuMembre(m, versementsDe(m, enPlus), annules, tarifs, moisCourant);
+    const sans = (enMoins: string[]) => (enMoins.length ? new Set([...annules, ...enMoins]) : annules);
+    const etat = (m: Membre, enPlus: Versement[] = [], enMoins: string[] = []) => etatDuMembre(m, versementsDe(m, enPlus), sans(enMoins), tarifs, moisCourant);
     const categorieDe = (m: Membre) => donnees.categories.find((c) => c.id === categorieDuMois(m.categories, moisCourant));
     return {
       ...donnees,
@@ -178,8 +182,9 @@ export function FournisseurDeDonnees({ utilisateur: u, children }: { utilisateur
       motifDe: (m, recuId) => motifDuRecu(m, versementsDe(m, []), annules, tarifs, moisCourant, recuId, categorieDe(m)?.nom ?? ""),
       categorieDe,
       carteActive: (m) => donnees.cartes_membres.find((c) => c.membreId === m.id && c.active),
-      copieDe: (m, photo, enPlus = []) => {
-        const e = etat(m, enPlus);
+      copieDe: (m, photo, enPlus = [], enMoins = []) => {
+        const e = etat(m, enPlus, enMoins);
+        const ecartes = sans(enMoins);
         return copiePublique({
           membre: m,
           association,
@@ -187,7 +192,7 @@ export function FournisseurDeDonnees({ utilisateur: u, children }: { utilisateur
           dateAdhesion: m.dateAdhesion ?? e.adhesion.dateSolde,
           historique: [
             ...m.reprises.filter((r) => r.type === "cotisation"),
-            ...versementsDe(m, enPlus).filter((v) => v.type === "cotisation" && !annules.has(v.recuId)),
+            ...versementsDe(m, enPlus).filter((v) => v.type === "cotisation" && !ecartes.has(v.recuId)),
           ]
             .map(({ date, cents }) => ({ date, cents }))
             .sort((a, b) => b.date.localeCompare(a.date)),

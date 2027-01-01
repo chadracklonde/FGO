@@ -1,7 +1,6 @@
 import { deleteField, doc, getDoc } from "firebase/firestore";
 import { champsARetirer } from "../domaine/carte";
 import { adhesionALInscription, changerStatut, nomComplet, numeroDeFiche, premierMoisApresAdhesion, type Membre, type SaisieFiche } from "../domaine/membre";
-import type { LigneImportee } from "../domaine/import";
 import { aujourdhui, moisDe } from "../domaine/mois";
 import { tarifDuMois } from "../domaine/tarifs";
 import type { Categorie } from "../domaine/types";
@@ -85,49 +84,37 @@ export function modifierMembre(uid: string, m: Membre, champs: Partial<Omit<Memb
   );
 }
 
-/**
- * Reprend l'ancienne liste : des fiches à compléter, sans versement ni recette.
- * Une adhésion qui n'est pas antérieure à la mise en service est rendue.
- * La catégorie est celle dont l'adhésion correspond au montant ; sinon la ligne est rendue.
- */
-export function importerMembres(uid: string, lignes: LigneImportee[], categories: Categorie[], miseEnService: string): { crees: Membre[]; sansCategorie: LigneImportee[]; tropRecentes: LigneImportee[] } {
+export interface LigneAImporter {
+  nom: string;
+  montantCents: number;
+  dateAdhesion: string;
+  categorieId: string;
+}
+
+/** Reprend l'ancienne liste : des fiches à compléter, avec l'adhésion déjà payée, sans versement ni recette. */
+export function importerMembres(uid: string, lignes: LigneAImporter[], miseEnService: string): Membre[] {
   exigerConnexion();
   if (!miseEnService) throw new Error("La date de mise en service n'est pas réglée.");
-  const crees: Membre[] = [];
-  const sansCategorie: LigneImportee[] = [];
-  const tropRecentes: LigneImportee[] = [];
-  for (const l of lignes) {
-    if (l.dateAdhesion >= miseEnService) {
-      tropRecentes.push(l);
-      continue;
-    }
-    const mois = moisDe(l.dateAdhesion);
-    const c = categories.find((x) => x.active && tarifDuMois(x.tarifs, mois).adhesionCents === l.montantCents);
-    if (!c) {
-      sansCategorie.push(l);
-      continue;
-    }
-    crees.push(
-      enregistrer(
-        uid,
-        {
-          annee: Number(l.dateAdhesion.slice(0, 4)),
-          type: "personne", nom: l.nom, postnom: "", prenom: "", lieuNaissance: "", dateNaissance: null, sexe: "", etatCivil: "", profession: "", etudes: "",
-          adresse: "", telephone: "", email: "", province: "", nationalite: "", qualite: "", statut: "actif", situations: [],
-          categories: [{ categorieId: c.id, depuis: mois }],
-          adhesionCents: l.montantCents,
-          dateAdhesion: l.dateAdhesion,
-          premierMoisDu: premierMoisApresAdhesion(l.dateAdhesion),
-          sansCotisation: [],
-          declarationLe: null,
-          ancien: true,
-          reprises: [{ type: "adhesion", cents: l.montantCents, date: l.dateAdhesion }],
-        },
-        null,
-      ),
-    );
-  }
-  return { crees, sansCategorie, tropRecentes };
+  if (lignes.some((l) => l.dateAdhesion >= miseEnService)) throw new Error("Une adhésion n'est pas antérieure à la mise en service.");
+  return lignes.map((l) =>
+    enregistrer(
+      uid,
+      {
+        annee: Number(l.dateAdhesion.slice(0, 4)),
+        type: "personne", nom: l.nom, postnom: "", prenom: "", lieuNaissance: "", dateNaissance: null, sexe: "", etatCivil: "", profession: "", etudes: "",
+        adresse: "", telephone: "", email: "", province: "", nationalite: "", qualite: "", statut: "actif", situations: [],
+        categories: [{ categorieId: l.categorieId, depuis: moisDe(l.dateAdhesion) }],
+        adhesionCents: l.montantCents,
+        dateAdhesion: l.dateAdhesion,
+        premierMoisDu: premierMoisApresAdhesion(l.dateAdhesion),
+        sansCotisation: [],
+        declarationLe: null,
+        ancien: true,
+        reprises: l.montantCents > 0 ? [{ type: "adhesion", cents: l.montantCents, date: l.dateAdhesion }] : [],
+      },
+      null,
+    ),
+  );
 }
 
 /** Lève une erreur si la photo n'est ni sur l'appareil ni accessible. */

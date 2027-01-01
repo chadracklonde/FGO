@@ -64,7 +64,7 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
   const famille = FAMILLE.includes(chemin);
   const groupe = GROUPES.find((g) => g.onglets.some(([a]) => a === chemin));
   const onglets = ongletsDe(chemin, utilisateur);
-  const actif = (a: string) => a === chemin || onglets.some(([o]) => o === a);
+  const actif = (a: string) => a === chemin || (a === "/membres" && ["/import", "/fiche"].includes(chemin)) || onglets.some(([o]) => o === a);
 
   async function quitter() {
     const n = saisies.filter((s) => s.etat === "attente").length;
@@ -100,7 +100,7 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
       <Mention />
       <nav className="bnav" aria-label="Menu principal">
         {menu.filter((x) => x.trace).map((x) => (
-          <Lien key={x.a} a={x.a} courant={x.a === chemin} className={x.a === chemin || (famille && x.a === FAMILLE[0]) ? "cur" : ""}>
+          <Lien key={x.a} a={x.a} courant={x.a === chemin} className={actif(x.a) || (famille && x.a === FAMILLE[0]) ? "cur" : ""}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">{x.trace}</svg>
             {x.a === FAMILLE[0] ? "Cotisations" : x.court}
           </Lien>

@@ -58,7 +58,7 @@ export function Membres() {
       </div>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <strong className="num" role="status">{lignes.length} {lignes.length > 1 ? "membres affichés" : "membre affiché"} sur {tous.length}</strong>
-        {peutEditerFiches(d.utilisateur) && <Lien a="/adhesion" className="btn">Nouvelle adhésion</Lien>}
+        {peutEditerFiches(d.utilisateur) && <span className="row"><Lien a="/import" className="btn s">Importer une liste</Lien><Lien a="/adhesion" className="btn">Nouvelle adhésion</Lien></span>}
       </div>
       {!d.charge && <div className="card">Chargement des membres…</div>}
       {d.charge && tous.length === 0 && <div className="card">Aucun membre n'est encore enregistré.</div>}

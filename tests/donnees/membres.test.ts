@@ -22,7 +22,7 @@ vi.mock("../../src/donnees/envoi", () => ({
 
 import { FICHE_VIDE, type SaisieFiche } from "../../src/domaine/membre";
 import { CATEGORIES_DE_DEPART } from "../../src/domaine/tarifs";
-import { creerMembre, modifierMembre } from "../../src/donnees/membres";
+import { creerMembre, importerMembres, modifierMembre } from "../../src/donnees/membres";
 
 const membre = (o: Partial<Membre> = {}): Membre => ({ ...(ficheTest() as unknown as Membre), id: "m1", ...o });
 const carte = () => Object.assign({}, ...ecritures.filter((e) => e.chemin === "cartes/code1").map((e) => e.champs));
@@ -72,4 +72,18 @@ test("un membre d'avant la mise en service garde le montant qu'il a payé, noté
   creerMembre("u1", saisie({ ancien: true, adhesionPayee: "3", dateAdhesion: "2024-05-02" }), physique, null);
   expect(ecritures.map((e) => e.chemin)).toEqual(["membres/id"]);
   expect(ecritures[0]!.champs).toMatchObject({ adhesionCents: 300, ancien: true, annee: 2024, dateAdhesion: "2024-05-02", reprises: [{ type: "adhesion", cents: 300, date: "2024-05-02" }] });
+});
+
+test("l'import crée des fiches d'anciens membres, sans versement ni recette", () => {
+  const ligne = { nom: "ESSAI Lina", montantCents: 300, dateAdhesion: "2025-05-12", categorieId: "physique" };
+  expect(importerMembres("u1", [ligne], "2026-12-01")).toHaveLength(1);
+  expect(ecritures.map((e) => e.chemin)).toEqual(["membres/id"]);
+  expect(ecritures[0]!.champs).toMatchObject({ nom: "ESSAI Lina", ancien: true, adhesionCents: 300, premierMoisDu: "2025-06", annee: 2025, reprises: [{ type: "adhesion", cents: 300, date: "2025-05-12" }] });
+});
+
+test("l'import refuse tout si une ligne est postérieure à la mise en service, ou si elle n'est pas réglée", () => {
+  const ligne = (dateAdhesion: string) => ({ nom: "ESSAI", montantCents: 100, dateAdhesion, categorieId: "simple" });
+  expect(() => importerMembres("u1", [ligne("2025-05-12"), ligne("2026-12-01")], "2026-12-01")).toThrow("mise en service");
+  expect(() => importerMembres("u1", [ligne("2025-05-12")], "")).toThrow("mise en service");
+  expect(ecritures).toEqual([]);
 });

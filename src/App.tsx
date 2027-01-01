@@ -14,6 +14,7 @@ import { Compte } from "./ecrans/Compte";
 import { Cotisations } from "./ecrans/Cotisations";
 import { Encaisser } from "./ecrans/Encaisser";
 import { Fiche } from "./ecrans/Fiche";
+import { Import } from "./ecrans/Import";
 import { Membres } from "./ecrans/Membres";
 import { MotDePasseOublie } from "./ecrans/MotDePasseOublie";
 import { Refusees } from "./ecrans/Refusees";
@@ -39,6 +40,7 @@ function Ecran() {
   if (chemin === "/adhesion") return <Adhesion />;
   if (chemin === "/encaisser") return <Encaisser key={parametres.get("membre")} membreId={parametres.get("membre")} />;
   if (chemin === "/souches") return <Souches />;
+  if (chemin === "/import") return <Import />;
   if (chemin === "/refusees") return <Refusees />;
   if (chemin === "/compte") return <Compte />;
   if (chemin === "/parametres") return <Identite />;

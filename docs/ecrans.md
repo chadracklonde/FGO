@@ -169,25 +169,25 @@ Sur les écrans 60 et 62, le Directeur exécutif valide ou renvoie chaque activi
 
 | N° | Écran | État |
 |---|---|---|
-| 50 | Registre des dons | à maquetter |
-| 51 | Saisie d'un don | à maquetter |
-| 52 | Fiche d'un donateur | à maquetter |
+| 50 | Registre des dons | maquetté, à valider |
+| 51 | Saisie d'un don | maquetté, à valider |
+| 52 | Fiche d'un donateur | maquetté, à valider |
 
 ### Inventaire
 
 | N° | Écran | État |
 |---|---|---|
-| 53 | Liste des biens | à maquetter |
-| 54 | Fiche d'un bien et sortie | à maquetter |
+| 53 | Liste des biens | maquetté, à valider |
+| 54 | Fiche d'un bien et sortie | maquetté, à valider |
 
 ### Communication
 
 | N° | Écran | État |
 |---|---|---|
-| 55 | Préparation d'un message | à maquetter |
+| 55 | Préparation d'un message | maquetté, à valider |
 
 ### Documents imprimés du lot 3
 
 | N° | Écran | État |
 |---|---|---|
-| 56 | Reçu de don | à maquetter |
+| 56 | Reçu de don | maquetté, à valider |

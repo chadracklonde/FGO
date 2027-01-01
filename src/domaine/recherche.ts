@@ -1,7 +1,7 @@
 import type { StatutCotisation } from "./cotisant";
 import { nomComplet, numeroDeFiche, type Membre } from "./membre";
 
-const simplifier = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export const simplifier = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export interface Filtres {
   texte: string;

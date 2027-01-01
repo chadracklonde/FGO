@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { aujourdhui } from "../domaine/mois";
-import { peutEditerFiches, peutEncaisser, peutImprimerSignee, peutVoirCartes, peutVoirParametres, peutVoirSouches, type Utilisateur } from "../domaine/roles";
+import { peutEditerFiches, peutEncaisser, peutImprimerSignee, peutRegler, peutVoirCartes, peutVoirParametres, peutVoirSouches, type Utilisateur } from "../domaine/roles";
 import { seDeconnecter } from "../donnees/compte";
 import { useMagasin } from "../donnees/magasin";
 import { Logo } from "./Logo";
@@ -20,6 +20,10 @@ const GROUPES: { nom: string; onglets: [chemin: string, texte: string, ouvert?: 
       ["/parametres/devises", "Devises", peutVoirParametres],
       ["/parametres/signature", "Signature", peutImprimerSignee],
       ["/parametres/page-publique", "Page publique", peutVoirParametres],
+      ["/parametres/utilisateurs", "Utilisateurs", peutRegler],
+      ["/parametres/appareils", "Appareils", peutRegler],
+      ["/parametres/journal", "Journal", peutRegler],
+      ["/parametres/sauvegarde", "Sauvegarde", peutRegler],
     ],
   },
   { nom: "Mon compte", onglets: [["/refusees", "Saisies refusées"], ["/compte", "Mon compte"]] },

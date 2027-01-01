@@ -17,11 +17,15 @@ import { Fiche } from "./ecrans/Fiche";
 import { Membres } from "./ecrans/Membres";
 import { MotDePasseOublie } from "./ecrans/MotDePasseOublie";
 import { Refusees } from "./ecrans/Refusees";
+import { Appareils } from "./ecrans/parametres/Appareils";
 import { Categories } from "./ecrans/parametres/Categories";
 import { Devises } from "./ecrans/parametres/Devises";
 import { Identite } from "./ecrans/parametres/Identite";
+import { Journal } from "./ecrans/parametres/Journal";
 import { PagePublique } from "./ecrans/parametres/PagePublique";
+import { Sauvegarde } from "./ecrans/parametres/Sauvegarde";
 import { Signature } from "./ecrans/parametres/Signature";
+import { Utilisateurs } from "./ecrans/parametres/Utilisateurs";
 import { Souches } from "./ecrans/Souches";
 import { Versements } from "./ecrans/Versements";
 
@@ -42,6 +46,10 @@ function Ecran() {
   if (chemin === "/parametres/devises") return <Devises />;
   if (chemin === "/parametres/signature") return <Signature />;
   if (chemin === "/parametres/page-publique") return <PagePublique />;
+  if (chemin === "/parametres/utilisateurs") return <Utilisateurs />;
+  if (chemin === "/parametres/appareils") return <Appareils />;
+  if (chemin === "/parametres/journal") return <Journal />;
+  if (chemin === "/parametres/sauvegarde") return <Sauvegarde />;
   return <Accueil />;
 }
 
@@ -69,8 +77,8 @@ export function App() {
       uid,
       (u) => {
         setSansCache(false);
-        if (u?.actif) return setUtilisateur(u);
-        setMotif(u ? "Ce compte est désactivé. Voyez le super admin." : "Ce compte n'a pas encore de rôle. Voyez le super admin.");
+        if (u?.actif && u.role) return setUtilisateur(u);
+        setMotif(u && !u.actif ? "Ce compte est désactivé. Voyez le super admin." : "Ce compte n'a pas encore de rôle. Voyez le super admin.");
         void signOut(auth);
       },
       () => setSansCache(true),

@@ -13,8 +13,8 @@ export async function partager(title: string, text: string): Promise<"partage" |
   }
 }
 
-export function telecharger(nom: string, contenu: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([contenu], { type }));
+export function telecharger(nom: string, contenu: string | string[], type: string): void {
+  const url = URL.createObjectURL(new Blob([contenu].flat(), { type }));
   const a = document.createElement("a");
   a.href = url;
   a.download = nom;

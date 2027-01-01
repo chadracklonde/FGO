@@ -8,10 +8,10 @@ import type { Membre } from "../domaine/membre";
 import { aujourdhui, moisDe } from "../domaine/mois";
 import { motifDuRecu } from "../domaine/recu";
 import { categorieDuMois } from "../domaine/repartition";
-import { peutEditerFiches, peutEncaisser, type Utilisateur } from "../domaine/roles";
+import type { Utilisateur } from "../domaine/roles";
 import type { Categorie } from "../domaine/types";
 import { recusAnnules, type Annulation, type Versement } from "../domaine/versement";
-import { enregistrerAppareil, lireAppareil } from "./appareil";
+import { enregistrerAppareil, lireAppareil, surveillerAppareil, viderAppareil } from "./appareil";
 import { verifierEnvois } from "./envoi";
 import { db } from "./firebase";
 import { initialiserParametres } from "./parametres";
@@ -108,7 +108,6 @@ export function FournisseurDeDonnees({ utilisateur: u, children }: { utilisateur
   const [serie, setSerie] = useState(() => lireAppareil(u.uid)?.serie ?? null);
   const [derniereSynchro, setDerniereSynchro] = useState(() => localStorage.getItem(cleSynchro));
   const enLigne = useEnLigne();
-  const numerote = peutEncaisser(u, aujourdhui()) || peutEditerFiches(u);
 
   useEffect(() => suivreSaisies(() => setSaisies(lireSaisies(u.uid))), [u.uid]);
 
@@ -141,9 +140,11 @@ export function FournisseurDeDonnees({ utilisateur: u, children }: { utilisateur
   useEffect(() => {
     if (!enLigne) return;
     void verifierEnvois(u.uid).catch(() => {});
-    if (numerote && !serie) void enregistrerAppareil(u.uid).then((a) => setSerie(a.serie), () => {});
+    if (!serie) void enregistrerAppareil(u.uid).then((a) => setSerie(a.serie), () => {});
     if (u.role === "superadmin") void initialiserParametres().catch(() => {});
-  }, [enLigne, u.uid, u.role, numerote, serie]);
+  }, [enLigne, u.uid, u.role, serie]);
+
+  useEffect(() => (serie ? surveillerAppareil(serie, () => void viderAppareil(u.uid)) : undefined), [serie, u.uid]);
 
   const attendus = Object.keys(SUIVIES).length + 1;
   const charge = Object.keys(recus).length === attendus;

@@ -1,0 +1,58 @@
+import { collection, doc, documentId, getDocsFromServer, limit, onSnapshot, orderBy, query, serverTimestamp, startAfter, Timestamp, type QuerySnapshot } from "firebase/firestore";
+import { useEffect, useState } from "react";
+import { COLLECTIONS_SAUVEGARDEES } from "../domaine/administration";
+import { aujourdhui } from "../domaine/mois";
+import type { Utilisateur } from "../domaine/roles";
+import { ecrireEnLigne, exigerConnexion, nouvelId } from "./envoi";
+import { db } from "./firebase";
+
+/** Suit une collection réservée au super admin. `tri` : champ d'instant, du plus récent au plus ancien. */
+export function useListe<T>(nom: string, tri?: string, nombre?: number): { liste: T[] | undefined; erreur: boolean } {
+  const [etat, setEtat] = useState<{ liste: T[] | undefined; erreur: boolean }>({ liste: undefined, erreur: false });
+  useEffect(
+    () =>
+      onSnapshot(
+        query(collection(db, nom), ...(tri ? [orderBy(tri, "desc")] : []), ...(nombre ? [limit(nombre)] : [])),
+        (s) => setEtat({ liste: s.docs.map((d) => ({ ...Object.fromEntries(Object.entries(d.data({ serverTimestamps: "estimate" })).map(([k, v]) => [k, v instanceof Timestamp ? v.toMillis() : v])), id: d.id }) as T), erreur: false }),
+        () => setEtat((e) => ({ ...e, erreur: true })),
+      ),
+    [nom, tri, nombre],
+  );
+  return etat;
+}
+
+/** La série d'un appareil retiré n'est plus acceptée par le serveur, ni jamais réattribuée. */
+export const retirerAppareil = (uid: string, serie: string): Promise<void> =>
+  ecrireEnLigne({ uid, action: "appareil retiré", objet: `appareils/${serie}`, detail: `Série ${serie}` }, (lot) => lot.update(doc(db, "appareils", serie), { retire: true }));
+
+const PAR_PAGE = 200;
+
+/** Lit toutes les données sur le serveur. Une seule lecture qui échoue annule la sauvegarde : pas de fichier incomplet. */
+export async function sauvegarder(u: Utilisateur, avancer: (texte: string) => void): Promise<{ nom: string; contenu: string[] }> {
+  exigerConnexion();
+  const jour = aujourdhui();
+  const contenu = [`{"format":"sauvegarde-fgo","version":1,"faiteLe":${JSON.stringify(new Date().toISOString())},"donnees":{`];
+  let documents = 0;
+  for (const [i, nom] of COLLECTIONS_SAUVEGARDEES.entries()) {
+    contenu.push(`${i ? "," : ""}\n${JSON.stringify(nom)}:{`);
+    let dernier: string | null = null;
+    let premier = true;
+    for (;;) {
+      avancer(`Lecture des données : ${documents} éléments`);
+      const s: QuerySnapshot = await getDocsFromServer(query(collection(db, nom), orderBy(documentId()), ...(dernier ? [startAfter(dernier)] : []), limit(PAR_PAGE)));
+      for (const d of s.docs) {
+        contenu.push(`${premier ? "" : ","}\n${JSON.stringify(d.id)}:${JSON.stringify(d.data(), (_, v) => (v && typeof v === "object" && "seconds" in v && "nanoseconds" in v ? new Date(v.seconds * 1000 + v.nanoseconds / 1e6).toISOString() : v))}`);
+        premier = false;
+      }
+      documents += s.size;
+      if (s.size < PAR_PAGE) break;
+      dernier = s.docs.at(-1)!.id;
+    }
+    contenu.push("}");
+  }
+  contenu.push("}}\n");
+  const id = nouvelId();
+  await ecrireEnLigne({ uid: u.uid, action: "sauvegarde téléchargée", objet: `sauvegardes/${id}`, detail: `${documents} éléments` }, (lot) =>
+    lot.set(doc(db, "sauvegardes", id), { par: u.uid, parNom: u.nom, le: serverTimestamp(), documents }));
+  return { nom: `sauvegarde-fgo-${jour}.json`, contenu };
+}

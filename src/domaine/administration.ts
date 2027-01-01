@@ -1,0 +1,91 @@
+import { ajouterMois, formatDate } from "./mois";
+import { LIBELLES, type Role } from "./roles";
+
+/** Compte tel que le super admin le voit : il peut ne pas encore avoir de rôle. */
+export interface Compte {
+  id: string;
+  nom: string;
+  email: string;
+  role: Role | null;
+  actif: boolean;
+  remplacantJusquau: string | null;
+}
+
+export interface AppareilEnregistre {
+  id: string;
+  uid: string;
+  creeLe: number;
+  nom?: string;
+  /** Dernière fois que l'appareil a joint le serveur, à une heure près. */
+  vu?: number;
+  retire?: boolean;
+}
+
+export interface LigneDeJournal {
+  id: string;
+  auteur: string;
+  action: string;
+  objet: string;
+  date: number;
+  avant?: Record<string, unknown>;
+  detail?: string;
+}
+
+export interface SauvegardeFaite {
+  id: string;
+  par: string;
+  parNom: string;
+  le: number;
+  documents: number;
+}
+
+/** Les signatures, les copies publiques et les réservations de numéros n'y sont pas : elles se refont. */
+export const COLLECTIONS_SAUVEGARDEES = [
+  "parametres", "categories", "membres", "photos", "versements", "ecritures", "carnets", "justificatifs", "annulations", "approbations", "refus_annulations",
+  "verifications", "ecarts", "cartes_membres", "validations_cartes", "impressions_cartes", "utilisateurs", "appareils", "journal",
+] as const;
+
+export const TYPES_DACTION = ["Versements", "Fiches", "Cartes", "Paramètres"] as const;
+export type TypeDAction = (typeof TYPES_DACTION)[number];
+
+export function typeDAction(l: Pick<LigneDeJournal, "action" | "objet">): TypeDAction {
+  if (l.action.startsWith("carte")) return "Cartes";
+  const collection = l.objet.split("/")[0];
+  return collection === "versements" ? "Versements" : collection === "membres" ? "Fiches" : "Paramètres";
+}
+
+const CHAMPS: Record<string, string> = {
+  nom: "nom", postnom: "postnom", prenom: "prénom", sexe: "sexe", lieuNaissance: "lieu de naissance", dateNaissance: "date de naissance", etatCivil: "état civil", profession: "profession",
+  etudes: "études", province: "province", nationalite: "nationalité", qualite: "qualité", adresse: "adresse", telephone: "téléphone", email: "e-mail", declarationLe: "date de déclaration",
+  statut: "statut", categories: "catégories", situations: "situations", sansCotisation: "mois sans cotisation", sousTitre: "sigle", lieu: "ville", miseEnService: "mise en service",
+  signataires: "signataires", seuilResteCdf: "petit reste toléré", publique: "page publique", active: "catégorie active", tarifs: "tarifs", actif: "compte actif", role: "rôle", remplacantJusquau: "remplaçant jusqu'au",
+};
+
+function valeur(champ: string, v: unknown): string {
+  if (v === null || v === "") return "vide";
+  if (typeof v === "boolean") return v ? "oui" : "non";
+  if (champ === "role") return LIBELLES[v as Role] ?? String(v);
+  return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDate(v) : String(v);
+}
+
+export const decrireAvant = (avant: Record<string, unknown> | undefined): string =>
+  Object.entries(avant ?? {})
+    .map(([k, v]) => (CHAMPS[k] ?? k) + (typeof v === "object" && v !== null ? "" : `, ancienne valeur : ${valeur(k, v)}`))
+    .join(" ; ");
+
+export function dernierNumero(numeros: string[], serie: string): string | null {
+  const rang = (n: string) => Number(n.split("-")[1]);
+  return numeros.filter((n) => n.split("-")[0] === serie).reduce<string | null>((max, n) => (!max || rang(n) > rang(max) ? n : max), null);
+}
+
+export function nomDAppareil(agent: string): string {
+  if (/iPhone/.test(agent)) return "iPhone";
+  if (/iPad/.test(agent)) return "iPad";
+  if (/Android/.test(agent)) return /Mobile/.test(agent) ? "Téléphone Android" : "Tablette Android";
+  if (/Windows/.test(agent)) return "Ordinateur Windows";
+  if (/Macintosh/.test(agent)) return "Ordinateur Mac";
+  return /Linux|CrOS/.test(agent) ? "Ordinateur Linux" : "Navigateur";
+}
+
+/** Une sauvegarde par mois au moins. */
+export const sauvegardeEnRetard = (derniere: string | null, jour: string): boolean => !derniere || ajouterMois(derniere.slice(0, 7), 1) + derniere.slice(7) < jour;

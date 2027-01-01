@@ -76,6 +76,9 @@ export const ECRANS_DES_MODULES: Record<string, string> = {
   "Cartes et QR": "/cartes",
   Paramètres: "/parametres",
   "Paramètres (lecture)": "/parametres",
+  Utilisateurs: "/parametres/utilisateurs",
+  Journal: "/parametres/journal",
+  Sauvegarde: "/parametres/sauvegarde",
 };
 
 export const modulesDuRole = (u: Utilisateur): string[] => ["Membres", "Cotisations et reçus", ...MODULES[u.role]];

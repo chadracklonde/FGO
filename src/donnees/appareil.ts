@@ -1,6 +1,9 @@
-import { doc, getDocFromServer, runTransaction, serverTimestamp, type WriteBatch } from "firebase/firestore";
+import { signOut } from "firebase/auth";
+import { clearIndexedDbPersistence, doc, getDocFromServer, onSnapshot, runTransaction, serverTimestamp, terminate, updateDoc, type WriteBatch } from "firebase/firestore";
+import { nomDAppareil } from "../domaine/administration";
 import { formatNumero, serieSuivante } from "../domaine/numeros";
-import { configuration, db } from "./firebase";
+import { auth, configuration, db } from "./firebase";
+import { lireSaisies, retirerSaisie } from "./rejets";
 
 interface Appareil {
   serie: string;
@@ -23,13 +26,40 @@ export async function enregistrerAppareil(uid: string): Promise<{ serie: string 
     const compteur = doc(db, "compteurs", "series");
     const actuel = await t.get(compteur);
     const suivante = serieSuivante(actuel.exists() ? (actuel.data().derniere as string) : null);
-    t.set(doc(db, "appareils", suivante), { uid, creeLe: serverTimestamp() });
+    t.set(doc(db, "appareils", suivante), { uid, creeLe: serverTimestamp(), nom: nomDAppareil(navigator.userAgent) });
     t.set(compteur, { derniere: suivante });
     return suivante;
   });
   const appareil: Appareil = lireAppareil(uid) ?? { serie, recu: 0, membre: 0 };
   localStorage.setItem(cle(uid), JSON.stringify(appareil));
   return appareil;
+}
+
+const UNE_HEURE = 3600_000;
+
+/** Signale la présence de l'appareil, une fois par heure au plus, et prévient s'il a été retiré par le super admin. */
+export function surveillerAppareil(serie: string, retire: () => void): () => void {
+  const appareil = doc(db, "appareils", serie);
+  let signale = 0;
+  return onSnapshot(appareil, (s) => {
+    if (!s.exists() || s.metadata.fromCache || s.metadata.hasPendingWrites) return;
+    if (s.data().retire) return retire();
+    const vu = Math.max(s.data().vu?.toMillis?.() ?? 0, signale);
+    if (Date.now() - vu < UNE_HEURE) return;
+    signale = Date.now();
+    void updateDoc(appareil, { vu: serverTimestamp(), nom: nomDAppareil(navigator.userAgent) }).catch(() => {});
+  }, () => {});
+}
+
+/** Efface de l'appareil retiré sa série et toutes les données, puis recharge l'application. */
+export async function viderAppareil(uid: string): Promise<void> {
+  localStorage.removeItem(cle(uid));
+  localStorage.removeItem("fgo:synchro:" + uid);
+  lireSaisies(uid).forEach((s) => retirerSaisie(s.id));
+  await signOut(auth).catch(() => {});
+  await terminate(db).catch(() => {});
+  await clearIndexedDbPersistence(db).catch(() => {});
+  location.assign("/");
 }
 
 /** Prend le prochain numéro de l'appareil et le réserve dans le lot, ce qui interdit les doublons. */

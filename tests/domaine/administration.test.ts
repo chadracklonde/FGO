@@ -1,0 +1,35 @@
+import { expect, test } from "vitest";
+import { decrireAvant, dernierNumero, nomDAppareil, sauvegardeEnRetard, typeDAction } from "../../src/domaine/administration";
+
+test("le type d'une action vient de son objet et de son nom", () => {
+  expect(typeDAction({ action: "annulation demandée", objet: "versements/r1" })).toBe("Versements");
+  expect(typeDAction({ action: "fiche modifiée", objet: "membres/m1" })).toBe("Fiches");
+  expect(typeDAction({ action: "carte validée", objet: "membres/m1" })).toBe("Cartes");
+  for (const objet of ["parametres/association", "categories/x", "utilisateurs/u", "appareils/A", "signatures/sceau", "sauvegardes/s"]) expect(typeDAction({ action: "x", objet })).toBe("Paramètres");
+});
+
+test("les anciennes valeurs se lisent en français, sans détailler les listes", () => {
+  expect(decrireAvant({ telephone: "+243 000", nom: "", categories: [{ a: 1 }] })).toBe("téléphone, ancienne valeur : +243 000 ; nom, ancienne valeur : vide ; catégories");
+  expect(decrireAvant({ dateNaissance: "2000-02-01", actif: true, role: "comptable" })).toBe("date de naissance, ancienne valeur : 01/02/2000 ; compte actif, ancienne valeur : oui ; rôle, ancienne valeur : Comptable");
+  expect(decrireAvant(undefined)).toBe("");
+});
+
+test("le dernier numéro d'une série ne confond pas A et AA", () => {
+  expect(dernierNumero(["A-000002", "AA-000009", "A-000010"], "A")).toBe("A-000010");
+  expect(dernierNumero(["A-999999", "A-1000000"], "A")).toBe("A-1000000");
+  expect(dernierNumero([], "A")).toBeNull();
+});
+
+test("l'appareil est nommé d'après son navigateur", () => {
+  expect(nomDAppareil("Mozilla/5.0 (Linux; Android 14; X) Chrome/130 Mobile Safari/537")).toBe("Téléphone Android");
+  expect(nomDAppareil("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")).toBe("iPhone");
+  expect(nomDAppareil("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")).toBe("Ordinateur Windows");
+  expect(nomDAppareil("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)")).toBe("Ordinateur Mac");
+  expect(nomDAppareil("autre")).toBe("Navigateur");
+});
+
+test("la sauvegarde est en retard après un mois", () => {
+  expect(sauvegardeEnRetard(null, "2027-01-01")).toBe(true);
+  expect(sauvegardeEnRetard("2026-12-02", "2027-01-01")).toBe(false);
+  expect(sauvegardeEnRetard("2026-11-30", "2027-01-01")).toBe(true);
+});

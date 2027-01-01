@@ -1,0 +1,87 @@
+import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
+import { doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
+import { afterAll, beforeAll, beforeEach, test } from "vitest";
+import { accepte, en, ficheTest, lotDeVersement, ouvrir, refuse, semer } from "./outils";
+
+const code = "c".repeat(32);
+const image = "data:image/webp;base64,AAAA";
+let env: RulesTestEnvironment;
+beforeAll(async () => { env = await ouvrir(); });
+afterAll(() => env.cleanup());
+beforeEach(() => semer(env, {
+  "membres/m1": ficheTest(),
+  "membres/mineur": ficheTest({ numero: "A-000002", dateNaissance: "2020-02-29" }),
+  "membres/sansdate": ficheTest({ numero: "A-000003", dateNaissance: null }),
+  "appareils/A": { uid: "comptable", creeLe: 1 },
+}));
+
+function preparer(uid: string, membreId = "m1", copie: object = {}, c = code) {
+  const db = en(env, uid);
+  const numero = { m1: "A-000001", mineur: "A-000002", sansdate: "A-000003" }[membreId];
+  const b = writeBatch(db);
+  b.set(doc(db, "cartes_membres", c), { membreId, active: true, delivreeLe: "2027-01-01", creePar: uid, le: serverTimestamp() });
+  b.set(doc(db, "cartes", c), { numero, nom: "ESSAI", active: true, ...copie });
+  return b.commit();
+}
+
+test("qui prépare une carte", async () => {
+  await refuse(preparer("lecteur"));
+  await accepte(preparer("comptable"));
+  await accepte(preparer("secretaire", "m1", {}, "d".repeat(32)));
+  await accepte(getDoc(doc(en(env, null), "cartes", code)));
+});
+
+test("la copie publique n'accepte que les informations autorisées", async () => {
+  await refuse(preparer("comptable", "m1", { situations: ["Orphelin"] }));
+  await refuse(preparer("comptable", "m1", { adresse: "x" }));
+  await refuse(preparer("comptable", "m1", { numero: "A-000009" }));
+  await refuse(preparer("comptable", "m1", {}, "court"));
+  await accepte(preparer("comptable", "m1", { photo: image, historique: [], resteCents: 0, resteAu: "2027-01-01", categorie: "x", dateAdhesion: "2026-07-03" }));
+});
+
+test("pour un mineur, le serveur refuse photo, historique et reste à payer", async () => {
+  for (const m of ["mineur", "sansdate"]) {
+    await refuse(preparer("comptable", m, { photo: image }));
+    await refuse(preparer("comptable", m, { historique: [] }));
+    await refuse(preparer("comptable", m, { resteCents: 0 }));
+  }
+  await accepte(preparer("comptable", "mineur"));
+});
+
+test("validation : directeur, ou secrétaire général en son absence", async () => {
+  await accepte(preparer("comptable"));
+  const valider = (uid: string, o = {}) => setDoc(doc(en(env, uid), "validations_cartes", code), { par: uid, le: serverTimestamp(), absenceDirecteur: false, ...o });
+  for (const uid of ["admin", "comptable", "secretaire", "sg"]) await refuse(valider(uid));
+  await accepte(valider("directeur"));
+});
+
+test("une carte désactivée ne redevient pas valable", async () => {
+  await accepte(preparer("secretaire"));
+  const db = en(env, "secretaire");
+  await refuse(updateDoc(doc(en(env, "comptable"), "cartes_membres", code), { active: false }));
+  await refuse(updateDoc(doc(db, "cartes_membres", code), { active: false }));
+  const b = writeBatch(db);
+  b.update(doc(db, "cartes_membres", code), { active: false });
+  b.update(doc(db, "cartes", code), { active: false });
+  await accepte(b.commit());
+  await refuse(updateDoc(doc(db, "cartes", code), { active: true }));
+  await refuse(updateDoc(doc(db, "cartes_membres", code), { active: true }));
+});
+
+test("la signature et le sceau : super admin et directeur seulement", async () => {
+  await accepte(setDoc(doc(en(env, "admin"), "signatures/signature"), { image }));
+  for (const uid of ["admin", "directeur"]) await accepte(getDoc(doc(en(env, uid), "signatures/signature")));
+  for (const uid of ["sg", "comptable", "secretaire", "ca", "lecteur", null]) await refuse(getDoc(doc(en(env, uid), "signatures/signature")));
+  await refuse(setDoc(doc(en(env, "secretaire"), "signatures/sceau"), { image }));
+});
+
+test("le plus gros encaissement passe en une opération : deux parts, carnet, photo, carte et journal", async () => {
+  await accepte(preparer("comptable"));
+  const db = en(env, "comptable");
+  const b = lotDeVersement(db, "comptable", { versement: { type: "adhesion", montant: 200, cents: 200, recu: "manuel", numeroCarnet: "12" }, surplus: { montant: 600, cents: 600 } });
+  b.set(doc(db, "carnets/v1"), { numeroCarnet: "12", par: "comptable", photo: true, le: serverTimestamp() });
+  b.set(doc(db, "justificatifs/v1"), { image });
+  b.update(doc(db, "cartes", code), { historique: [{ date: "2026-12-10", cents: 800 }], resteCents: 0, resteAu: "2026-12-10" });
+  b.set(doc(db, "journal/j1"), { auteur: "comptable", action: "versement", objet: "versements/v1", date: serverTimestamp() });
+  await accepte(b.commit());
+});

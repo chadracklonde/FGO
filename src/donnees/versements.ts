@@ -1,4 +1,5 @@
-import { doc, serverTimestamp } from "firebase/firestore";
+import { doc, serverTimestamp, type WriteBatch } from "firebase/firestore";
+import { partVivante, type CartePublique } from "../domaine/carte";
 import { toleranceCents } from "../domaine/montants";
 import type { Utilisateur } from "../domaine/roles";
 import { controlerAnnulation, partager, type SaisieVersement, type Versement } from "../domaine/versement";
@@ -13,11 +14,22 @@ export interface RecuEmis {
   versements: Versement[];
 }
 
+/** Carte du membre et sa copie publique recalculée. */
+export interface MajCarte {
+  code: string;
+  copie: CartePublique;
+}
+
+function actualiserCarte(lot: WriteBatch, carte: MajCarte | null) {
+  const champs = carte ? partVivante(carte.copie) : {};
+  if (carte && Object.keys(champs).length) lot.update(doc(db, "cartes", carte.code), champs);
+}
+
 /**
  * Écrit en une seule opération le versement (deux si l'adhésion laisse un surplus), la recette,
  * le numéro et la copie publique du reçu. N'attend pas le serveur. La saisie a déjà été contrôlée.
  */
-export function encaisser(u: Utilisateur, membreId: string, s: SaisieVersement & { montant: number }, resteAdhesionCents: number, seuilResteCdf: number, souche: string | null = null): RecuEmis {
+export function encaisser(u: Utilisateur, membreId: string, s: SaisieVersement & { montant: number }, resteAdhesionCents: number, seuilResteCdf: number, souche: string | null, carte: MajCarte | null): RecuEmis {
   const recuId = nouvelId();
   const codePublic = codeAleatoire();
   const parts = partager(s.nature, s.montant, s.devise, s.taux, resteAdhesionCents);
@@ -63,6 +75,7 @@ export function encaisser(u: Utilisateur, membreId: string, s: SaisieVersement &
     }
     lot.set(doc(db, "recus_publics", codePublic), { numero, date: s.date, montant: s.montant, devise: s.devise, annule: false });
     if (s.recu === "manuel") poserCarnet(lot, u.uid, recuId, s.numeroCarnet!, souche);
+    actualiserCarte(lot, carte);
     recu = { recuId, numero, versements };
   });
   return recu;
@@ -79,12 +92,13 @@ export function demanderAnnulation(u: Utilisateur, v: Versement, motif: string):
 }
 
 /** Le secrétaire général approuve en déclarant l'absence du Directeur exécutif. */
-export function approuverAnnulation(u: Utilisateur, v: Versement): void {
+export function approuverAnnulation(u: Utilisateur, v: Versement, carte: MajCarte | null): void {
   void envoyerLot(
     { uid: u.uid, action: "annulation approuvée", objet: `versements/${v.recuId}`, resume: `Approbation de l'annulation ${v.numero}` },
     (lot) => {
       lot.set(doc(db, "approbations", v.recuId), { par: u.uid, le: serverTimestamp(), absenceDirecteur: u.role === "secretaire_general" });
       lot.update(doc(db, "recus_publics", v.codePublic), { annule: true });
+      actualiserCarte(lot, carte);
     },
   );
 }

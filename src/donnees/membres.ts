@@ -49,7 +49,7 @@ export function creerMembre(uid: string, f: SaisieFiche, categorie: Categorie, p
 }
 
 /** Modifie seulement les champs changés ; le journal garde les anciennes valeurs. */
-export function modifierMembre(uid: string, m: Membre, champs: Partial<Omit<Membre, "id" | "numero" | "creePar">>): void {
+export function modifierMembre(uid: string, m: Membre, champs: Partial<Omit<Membre, "id" | "numero" | "creePar">>, codeCarte: string | null): void {
   const change = Object.entries(champs).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(m[k as keyof Membre]));
   if (!change.length) return;
   void envoyerLot(
@@ -61,7 +61,11 @@ export function modifierMembre(uid: string, m: Membre, champs: Partial<Omit<Memb
       donnees: Object.fromEntries(change),
       avant: Object.fromEntries(change.map(([k]) => [k, m[k as keyof Membre] ?? null])),
     },
-    (lot) => lot.update(doc(db, "membres", m.id), Object.fromEntries(change)),
+    (lot) => {
+      lot.update(doc(db, "membres", m.id), Object.fromEntries(change));
+      // La carte d'un membre suspendu ou sorti n'est plus valable ; elle le redevient à son retour.
+      if (codeCarte && champs.statut && champs.statut !== m.statut) lot.update(doc(db, "cartes", codeCarte), { active: champs.statut === "actif" });
+    },
   );
 }
 

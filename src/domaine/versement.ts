@@ -26,6 +26,8 @@ export interface Versement {
   encaissePar: string;
   encaisseParNom: string;
   codePublic: string;
+  /** Instant d'enregistrement, en millisecondes. */
+  creeLe?: number;
 }
 
 export interface SaisieVersement {
@@ -100,4 +102,11 @@ export const controlerAnnulation = (motif: string): string[] => (motif.trim() ? 
 export function recusAnnules(demandes: Annulation[], approbations: Approbation[]): Set<string> {
   const approuves = new Set(approbations.map((a) => a.recuId));
   return new Set(demandes.filter((d) => approuves.has(d.recuId)).map((d) => d.recuId));
+}
+
+/** Taux du dernier versement enregistré, proposé à la saisie suivante. */
+export function dernierTaux(versements: Versement[]): number | null {
+  let dernier: Versement | null = null;
+  for (const v of versements) if (!dernier || (v.creeLe ?? 0) >= (dernier.creeLe ?? 0)) dernier = v;
+  return dernier?.taux ?? null;
 }

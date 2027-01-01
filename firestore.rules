@@ -287,9 +287,62 @@ service cloud.firestore {
 
     // --- Cartes de membre
 
+    function prepareCartes() {
+      return aRole(['superadmin', 'ca_ecriture', 'secretaire', 'comptable', 'directeur', 'secretaire_general'])
+        || actif() && moi().remplacantJusquau != null;
+    }
+    // Sans date de naissance, la personne est protégée comme un mineur.
+    function protege(m) {
+      return m.type == 'personne' && (m.dateNaissance == null || mineur(m.dateNaissance.split('-')));
+    }
+    function mineur(d) {
+      return timestamp.date(int(d[0]) + 18, int(d[1]), d[1] == '02' && d[2] == '29' ? 28 : int(d[2])) > request.time + duration.value(2, 'h');
+    }
+    function membreDeLaCarte(code) {
+      return get(chemin('membres', getAfter(chemin('cartes_membres', code)).data.membreId)).data;
+    }
+
     // Copie publique : lisible par son code aléatoire, jamais en liste.
     match /cartes/{code} {
       allow get: if true;
+      allow create, update: if prepareCartes()
+        && code.matches('^[0-9a-f]{32}$')
+        && request.resource.data.keys().hasOnly(['numero', 'nom', 'photo', 'dateAdhesion', 'categorie', 'historique', 'resteCents', 'resteAu', 'active'])
+        && request.resource.data.active is bool
+        && request.resource.data.numero == membreDeLaCarte(code).numero
+        && (!('photo' in request.resource.data) || imageLegere(request.resource.data.photo))
+        && (!request.resource.data.keys().hasAny(['photo', 'historique', 'resteCents', 'resteAu']) || !protege(membreDeLaCarte(code)))
+        && (!request.resource.data.active || getAfter(chemin('cartes_membres', code)).data.active == true);
+    }
+
+    match /cartes_membres/{code} {
+      allow read: if actif();
+      allow create: if prepareCartes()
+        && request.resource.data.keys().hasOnly(['membreId', 'active', 'delivreeLe', 'creePar', 'le'])
+        && request.resource.data.active == true
+        && request.resource.data.creePar == request.auth.uid
+        && request.resource.data.le == request.time
+        && existsAfter(chemin('cartes', code));
+      // Une carte se désactive, avec sa copie publique, et ne se réactive pas.
+      allow update: if aRole(['superadmin', 'ca_ecriture', 'secretaire', 'directeur', 'secretaire_general'])
+        && champsModifies().hasOnly(['active'])
+        && request.resource.data.active == false
+        && getAfter(chemin('cartes', code)).data.active == false;
+    }
+
+    match /validations_cartes/{code} {
+      allow read: if actif();
+      allow create: if request.resource.data.keys().hasOnly(['par', 'le', 'absenceDirecteur'])
+        && dirige(request.resource.data)
+        && get(chemin('cartes_membres', code)).data.active == true;
+    }
+
+    match /signatures/{id} {
+      allow get: if aRole(['superadmin', 'directeur']);
+      allow create, update: if aRole(['superadmin', 'directeur'])
+        && id in ['signature', 'sceau']
+        && request.resource.data.keys().hasOnly(['image'])
+        && imageLegere(request.resource.data.image);
     }
   }
 }

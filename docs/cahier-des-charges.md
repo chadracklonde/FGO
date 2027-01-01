@@ -1,38 +1,65 @@
 # Cahier des charges : hub de gestion d'association
 
-Version 1.25, 1er janvier 2027. Nom de la plateforme à choisir.
+Version 2.0, 1er janvier 2027. Nom de la plateforme à choisir.
 
-La version 1.2 est validée, avec les points qu'elle marquait « proposition ». Les ajouts suivants viennent des demandes et réponses données depuis.
+Cette version reprend tout le document sur la base des orientations du Président du conseil d'administration. En cas de contradiction avec ce qui était décidé ou construit, les orientations du Président l'emportent ; la section 13 donne la liste des points remplacés. Les décisions prises ensuite sur les comptes d'administration sont à la section 8.
 
 ## 1. Objet
 
-Une plateforme tout-en-un pour la Fondation Georges Okanda (FGO), asbl établie à Kindu (RDC). Elle assiste la fondation dans sa gestion courante. La première version couvre les modules de la section 2. D'autres modules pourront s'ajouter.
+Une plateforme tout-en-un pour la Fondation Georges Okanda (FGO), asbl établie à Kindu (RDC). Elle assiste la fondation dans sa gestion courante. Elle couvre les modules de la section 2. D'autres modules pourront s'ajouter.
+
+Le Président du conseil d'administration est le responsable de l'application : il en assure la supervision générale.
 
 L'application est en français.
 
 L'adresse de l'application est `https://app.fgeorgesokanda.org`. Les codes QR imprimés sur les cartes et les reçus pointent vers elle.
 
-Un nouveau membre paie l'adhésion au tarif de sa catégorie. Un autre montant n'est accepté que pour un membre déjà enregistré avant la mise en service. Le secrétaire peut enregistrer ces anciens membres. Après la création de la fiche, seuls le super admin et le conseil en modification peuvent changer la date et le montant de l'adhésion. Le super admin règle la date de mise en service dans les paramètres : un ancien membre a une date d'adhésion antérieure à cette date, et aucun ancien membre ne peut être enregistré tant qu'elle n'est pas réglée.
+Un nouveau membre paie l'adhésion au tarif de sa catégorie. Un autre montant n'est accepté que pour un membre déjà enregistré avant la mise en service. Le secrétaire administratif peut enregistrer ces anciens membres. Après la création de la fiche, seuls le Directeur exécutif et le super administrateur peuvent changer la date et le montant de l'adhésion. L'administration technique règle la date de mise en service dans les paramètres : un ancien membre a une date d'adhésion antérieure à cette date, et aucun ancien membre ne peut être enregistré tant qu'elle n'est pas réglée.
 
 Le pied de page de chaque écran porte la mention « Made with love in DRC by Chadrack Londe », le nom renvoyant vers [chadracklonde.vercel.app](https://chadracklonde.vercel.app).
 
-## 2. Modules
+## 2. Organisation et modules
+
+### 2.1 Organisation de la fondation
+
+Le conseil d'administration assure la gouvernance, l'orientation stratégique, la supervision et le contrôle.
+
+| Fonction | Responsabilité dans l'application |
+|---|---|
+| Président | Supervision générale, approbation des dépenses au-dessus du seuil, validation des décisions stratégiques |
+| Trésorier général | Contrôle financier : vérification des recettes, des dépenses, des pièces, des budgets et des rapports |
+| Secrétaire général | Administration du conseil, procès-verbaux et actes. Exerce des prérogatives du Président sur délégation expresse |
+| Membres du conseil | Consultation |
+
+La direction exécutive assure la gestion quotidienne, la mise en œuvre des programmes et l'exécution des décisions du conseil.
+
+| Fonction | Responsabilité dans l'application |
+|---|---|
+| Directeur exécutif | Coordination générale, validation des activités, approbation des dépenses dans la limite de son seuil |
+| Comptable | Recettes et dépenses, caisse, rapprochements, états financiers, paiement après autorisation |
+| Secrétaire administratif | Membres, adhésions, personnel, correspondances et archives |
+| Chargé des projets | Élaboration, planification, exécution et suivi des projets |
+| Chargée genre, famille, enfant et associations féminines | Protection, autonomisation des femmes, accompagnement des familles, protection de l'enfant |
+
+### 2.2 Modules
 
 1. Paramètres
 2. Membres et adhésions
 3. Cotisations et reçus
-4. Finances
+4. Finances, contrôle financier et budget
 5. Cartes de membre et QR code
 6. Utilisateurs et droits d'accès
 7. Tableau de bord
 8. Agents et rémunérations
-9. Bénéficiaires et aides
-10. Activités et projets
-11. Dons et donateurs
-12. Inventaire
-13. Communication
-14. États annuels
-15. Messagerie et forum internes
+9. Conseil d'administration : procès-verbaux, actes, décisions stratégiques et délégations
+10. Courrier et archives
+11. Projets
+12. Bénéficiaires et associations féminines
+13. Dons et donateurs
+14. Inventaire
+15. Communication
+16. États annuels
+17. Messagerie et forum internes
 
 ## 3. Paramètres
 
@@ -44,6 +71,7 @@ Les réglages sont saisis dans l'application, sans intervention d'un développeu
 - Identité de l'association : nom, logo, adresse, signataires (nom, fonction, mention « a.i. » pour un intérim).
 - Devises : dollar (USD) et franc congolais (CDF). Les montants des catégories sont en dollars (proposition).
 - Rubriques de recettes et de dépenses.
+- Seuil d'approbation du Directeur exécutif : 300 USD ou 700 000 CDF au départ. Le Président, ou le super administrateur, le modifie. Le journal garde l'ancienne valeur.
 - Informations visibles sur la page publique du QR code.
 
 ## 4. Membres et adhésions
@@ -84,7 +112,7 @@ Reprise de l'existant (proposition) : importer la liste actuelle des adhérents 
 - La fiche montre les mois payés, les mois partiels avec leur reste et les mois dus.
 - Le reçu indique le montant versé, les mois concernés et le reste à payer.
 - Exemple avec une cotisation de 5 $ : un versement de 8 $ solde janvier et laisse 2 $ à payer sur février.
-- Le comptable encaisse et saisit les cotisations. Le super admin peut autoriser temporairement un remplaçant, par exemple le secrétaire. Un remplaçant ne vérifie pas ses propres encaissements.
+- Le comptable encaisse et saisit les cotisations. L'administration technique peut autoriser temporairement le secrétaire administratif à le remplacer. Un remplaçant ne vérifie pas ses propres encaissements.
 - Chaque versement produit un reçu numéroté, à imprimer (dont sur une petite imprimante à tickets) ou à envoyer.
 - Le reçu reprend le carnet actuel : numéro, nom du membre (M., Mme, Mlle), somme, motif, lieu, date et signature. Une version étroite est prévue pour l'imprimante à tickets.
 - Chaque versement crée automatiquement une recette dans le module Finances.
@@ -121,26 +149,52 @@ La RDC est membre de l'OHADA. Le référentiel applicable est donc le SYCEBNL (s
 
 ### 6.2 Fonctions
 
-- Comptes de trésorerie : caisse, banque, monnaie mobile.
-- Saisie des recettes (cotisations automatiques, dons, autres) et des dépenses, avec la photo du justificatif.
-- Budget annuel facultatif par rubrique.
+- Comptes de trésorerie : caisse, banque, monnaie mobile, en dollars et en francs.
+- Saisie des recettes (cotisations automatiques, dons, autres) et des dépenses, avec la photo du justificatif. Seul le comptable saisit.
+- Rapprochements par le comptable, pour les six comptes : il compte la caisse, ou relève le solde de la banque et de la monnaie mobile, et l'application le compare au solde des écritures. Un écart est gardé avec son explication.
 - Rapports : journal, solde par compte, recettes et dépenses par rubrique sur une période, budget comparé au réalisé, membres en retard.
 - Export en PDF et en tableur.
-- Clôture annuelle : l'année close n'est plus modifiable et les soldes sont reportés.
-- La clôture reste bloquée tant qu'un point n'est pas réglé : souche manquante, à vérifier ou en écart, dépense payée sans décision ou à régulariser, appareil qui n'a pas joint le serveur depuis la fin de l'année, caisse non comptée ou dont le comptage diffère du solde. L'application donne la liste des points. Un appareil perdu se retire dans les paramètres.
+- Clôture annuelle par le comptable : l'année close n'est plus modifiable et les soldes sont reportés.
+- La clôture reste bloquée tant qu'un point n'est pas réglé : souche manquante, à vérifier ou en écart, dépense payée sans décision ou à régulariser, appareil qui n'a pas joint le serveur depuis la fin de l'année, compte non rapproché ou dont le rapprochement laisse un écart. L'application donne la liste des points. Un appareil perdu se retire dans les paramètres.
 
-#### Approbation des dépenses
+#### Circuit des dépenses
 
-- Une dépense est approuvée avant d'être payée, par le comptable, le Directeur exécutif ou le secrétaire général.
-- La personne qui a saisi la dépense ne l'approuve pas. Le comptable n'approuve donc pas ses propres dépenses. Seul le super admin fait exception, au nom d'une autre personne (voir la section 8).
-- Sans connexion, l'approbation est donnée sur un bon signé, photographié avec la dépense, puis confirmée dans l'application après synchronisation.
-- Une dépense déjà payée puis rejetée reste dans la caisse, marquée « rejetée, à régulariser ».
+Aucune dépense n'est payée avant son approbation par l'autorité compétente. Les règles de la base l'imposent, et pas seulement l'écran.
+
+| Étape | Qui | Ce qui est fait |
+|---|---|---|
+| 1. Demande | Comptable | enregistre la demande et joint le justificatif, obligatoire |
+| 2. Dans le seuil | Directeur exécutif | approuve ou rejette |
+| 2. Au-dessus du seuil | Directeur exécutif, puis Président | le Directeur donne son avis et transmet ; le Président approuve ou rejette |
+| 3. Paiement | Comptable | paie la dépense approuvée et enregistre l'opération |
+| 4. Contrôle | Trésorier général | vérifie la régularité et les pièces, avant ou après le paiement |
+
+- Le seuil se compare dans la devise de la dépense : 300 USD, ou 700 000 CDF. Une dépense égale au seuil reste au Directeur exécutif.
+- Le Directeur exécutif peut aussi transmettre au Président une dépense dans le seuil. La décision revient alors au Président.
+- En l'absence du Directeur exécutif, le secrétaire général le remplace et déclare cette absence.
+- Le secrétaire général ne prend la place du Président qu'avec une délégation en cours (voir la section 6 quater). Une même personne ne donne pas l'avis et l'approbation sur la même dépense.
+- Nul n'approuve une dépense qu'il a saisie, ni une avance qui lui est destinée.
+- Le comptable n'approuve aucune dépense.
+- La dépense payée d'avance sur un bon signé, puis confirmée, n'existe plus. Sans connexion, le comptable enregistre la demande ; elle est approuvée puis payée après la synchronisation.
+- La paie, les avances, les aides en argent et les demandes de financement des projets suivent le même circuit.
+
+#### Contrôle du Trésorier général
+
+- Il consulte les recettes, les dépenses, les pièces, les caisses, la paie, les budgets, les rapports et les états annuels. Il ne saisit, n'approuve et ne paie rien.
+- Il marque une opération, un budget, un rapport ou un rapprochement « vérifié », ou note une observation. Le Président voit ces marques.
+- Une observation ne bloque pas le paiement. Une marque ne s'efface pas : une nouvelle la remplace et l'historique reste.
+- L'application lui signale les dépenses qui semblent fractionnées : plusieurs dépenses sous le seuil, pour le même bénéficiaire, en sept jours, dont le total dépasse le seuil.
+
+#### Budget annuel
+
+- Le comptable prépare le budget par rubrique, le Directeur exécutif le transmet, le Trésorier général donne son avis, le Président l'approuve ou le renvoie avec un motif.
+- Un budget modifié reprend le circuit au début. La comparaison avec le réalisé utilise la dernière version approuvée.
 
 #### États annuels
 
 - À la clôture, l'application prépare les états prévus par le SYCEBNL, selon le système applicable à la fondation (système minimal de trésorerie pour une petite entité).
 - Elle reprend les écritures, les soldes des caisses, l'inventaire et le registre des donateurs.
-- Un comptable fournit les modèles officiels et la correspondance avec les rubriques, puis vérifie les états avant leur signature.
+- Le comptable les produit, selon les modèles officiels. Le Trésorier général les vérifie, puis ils sont signés sur papier.
 - Export en PDF et en tableur.
 
 ### 6.3 Deux devises et taux de change
@@ -169,11 +223,13 @@ Il résume la situation de la fondation et son évolution.
 | Cotisations | attendu et encaissé, membres à jour, partiels et en retard, arriérés des années passées |
 | Argent | recettes et dépenses du jour, du mois et de l'année, solde de chaque caisse en USD et en CDF |
 | Budget | prévu et réalisé, si un budget est saisi |
-| Contrôle | souches à vérifier ou manquantes, cartes à valider, dépenses à approuver |
+| Contrôle | souches à vérifier ou manquantes, cartes à valider, dépenses à approuver, observations du Trésorier général |
+| Projets et programmes | projets en cours, activités à valider, nombre de bénéficiaires et indicateurs, sans noms |
 | Évolution | courbes mensuelles des membres, des recettes et des dépenses |
 
-- Les membres du conseil d'administration le consultent, qu'ils aient un accès en lecture ou en modification. Le Directeur exécutif, le secrétaire général, le comptable et le super admin aussi.
-- Proposition : le secrétaire voit la partie Membres.
+- Le Président, le Trésorier général, les membres du conseil, le secrétaire général, le Directeur exécutif, le comptable et le super administrateur le consultent.
+- Le secrétaire administratif voit la partie Membres.
+- Le chargé des projets et la chargée genre voient leurs propres chiffres dans leur module.
 - Il affiche la date de la dernière synchronisation, car les saisies faites hors ligne sur un autre appareil n'y figurent pas encore.
 
 ## 6 bis. Agents et rémunérations (proposition)
@@ -193,14 +249,18 @@ Module qu'on active dans les paramètres.
 ### Paiements
 
 - Chaque mois, l'application prépare la liste à payer : salaire, primes, moins avances et retenues.
-- La liste est approuvée, puis payée. Nul n'approuve son propre paiement, le super admin non plus.
+- Le comptable prépare la liste. Elle suit le circuit des dépenses : approbation du Directeur exécutif dans le seuil, avis du Directeur puis approbation du Président au-dessus. Les parts en dollars et en francs comptent ensemble.
+- Nul n'approuve son propre paiement, le super administrateur non plus. Une liste où figure le Directeur exécutif va au Président.
 - Chaque paiement crée une dépense dans les Finances et un bulletin ou un reçu, signé par l'agent.
 - Une avance est suivie jusqu'à son remboursement complet.
 - Les impôts et cotisations sociales dus en RDC (IPR, CNSS, INPP) sont saisis en montants. Leur calcul est à définir avec un comptable.
 
 ### Accès
 
-Les fiches et les montants sont réservés au super admin, au comptable, au Directeur exécutif et au secrétaire général. Le conseil d'administration voit le total des rémunérations dans le tableau de bord. Le détail des paiements est conservé à part des écritures : la dépense ne porte que le total du mois.
+- Le secrétaire administratif tient les fiches, les contrats, les congés et prépare les cartes de service. Il ne voit ni les rémunérations, ni les avances, ni les paies.
+- Le comptable lit les fiches et tient les rémunérations, les avances et la paie.
+- Le Président, le Trésorier général, le Directeur exécutif et le secrétaire général lisent l'ensemble.
+- Les membres du conseil voient le total des rémunérations dans le tableau de bord. Le détail est conservé à part des écritures : la dépense ne porte que le total du mois.
 
 La liste à payer approuvée vaut approbation de la dépense.
 
@@ -219,20 +279,64 @@ La liste à payer approuvée vaut approbation de la dépense.
 - Pour une carte suspendue ou expirée, cette page montre la photo, le nom et l'état. Pour une carte perdue ou annulée, elle ne montre ni photo ni nom.
 - La carte est retirée à la fin de l'engagement : elle passe à « annulée ».
 
-## 6 ter. Mission de la fondation (proposition)
+## 6 ter. Projets, bénéficiaires et vie de la fondation
 
-### Bénéficiaires et aides
+### Projets
 
-- Fiche par bénéficiaire : identité, photo, situation (orphelin, veuf ou veuve, autre), tuteur pour un mineur, besoins, lien avec la fiche de membre.
-- Aides remises : date, nature (argent, vivres, frais scolaires, soins, autre), valeur, projet, signature ou photo de la décharge.
-- Une aide en argent ou achetée devient une dépense, soumise à la même approbation.
-- Ces fiches sont réservées au super admin, au secrétaire, au Directeur exécutif et au secrétaire général. Le conseil d'administration voit des totaux. Elles n'apparaissent sur aucune page publique.
+Le chargé des projets tient ce module.
 
-### Activités et projets
+- Il crée les projets : nom, objectif, dates, responsable, état (prévu, en cours, terminé).
+- Il élabore le budget prévisionnel, par ligne.
+- Il enregistre les activités réalisées. Le Directeur exécutif les valide ou les renvoie avec un motif.
+- Il suit les indicateurs et les résultats : valeur visée, valeurs mesurées avec leur date.
+- Il rédige les rapports techniques, les télécharge et les transmet au Directeur exécutif. Le Trésorier général et le Président les lisent et les téléchargent aussi.
+- Il consulte les dépenses imputées à ses projets, sans accès au reste des finances. Le comptable choisit le projet quand il saisit la dépense.
+- Il soumet les demandes de financement. Elles suivent le circuit des dépenses. Une demande approuvée autorise le budget ; chaque dépense est ensuite demandée, approuvée et payée selon ce circuit.
 
-- Nom, objectif, dates, responsable, état (prévu, en cours, terminé).
-- Budget du projet. Les dépenses, les dons et les aides peuvent y être rattachés.
-- Fiche de clôture : ce qui a été fait, nombre de bénéficiaires, photos réduites, dépenses face au budget.
+### Bénéficiaires et associations féminines
+
+La chargée genre, famille, enfant et associations féminines tient ce module. Le Directeur exécutif y a accès.
+
+- Bénéficiaires : identité, situation, besoins, association, notes de suivi.
+- Aides remises : date, nature (argent, vivres, frais scolaires, soins, autre), valeur, projet, photo de la décharge signée. Une aide en argent ou achetée devient une demande de dépense, approuvée avant la remise.
+- Associations féminines : nom, nombre de membres, activité, référente, activités d'accompagnement.
+- Protection de l'enfant et familles : dossiers sensibles (voir ci-dessous).
+- Formations et actions de sensibilisation : thème, date, lieu, nombre de femmes et d'hommes.
+- Rapports périodiques, et indicateurs de genre et de protection : femmes accompagnées, associations appuyées, enfants et familles suivis, part des femmes dans les formations.
+
+### Dossiers sensibles des enfants et des familles
+
+- Seuls la chargée genre et le Directeur exécutif les lisent. Ils sont fermés à tous les autres profils, y compris le Président et les deux profils d'administration.
+- Le Président voit des chiffres, sans noms.
+- Ils ne contiennent pas de photo. Chaque ouverture est inscrite au journal, avec le numéro du dossier seulement.
+- Ils ne figurent sur aucune page publique, dans aucun rapport, ni dans la sauvegarde d'un profil qui ne peut pas les lire. Il n'en existe donc pas de copie téléchargée.
+- La personne qui administre le projet Firebase garde un accès technique à toute la base. La fondation limite cet accès et le connaît.
+
+## 6 quater. Conseil d'administration, courrier et archives
+
+### Procès-verbaux et actes
+
+- Le secrétaire général tient les procès-verbaux : date, lieu, présences, ordre du jour, résolutions. Une fois adopté, un procès-verbal ne change plus.
+- Il tient le registre des actes et des décisions. Une décision stratégique attend la validation du Président, qui l'approuve ou la rejette avec un motif.
+- Le conseil, le Président et le Trésorier général lisent ces documents. Le Directeur exécutif lit les actes, pour les exécuter.
+
+### Délégation
+
+- Le Président délègue des prérogatives au secrétaire général par un acte enregistré : prérogatives (approbation des dépenses, des budgets, des décisions), dates de début et de fin, motif.
+- Aucun plafond n'est imposé. La délégation s'arrête à sa date de fin, ou quand le Président la retire.
+- Sans délégation en cours, le secrétaire général n'exerce aucune prérogative du Président. Une décision prise par délégation le dit.
+- Le remplacement du Directeur exécutif absent est une règle distincte et ne demande pas de délégation.
+
+### Courrier
+
+- Le secrétaire administratif enregistre le courrier reçu et envoyé : numéro, date, correspondant, objet, suite à donner, photo du document.
+
+### Archives
+
+- Le secrétaire administratif classe les documents : titre, catégorie, date, lieu de rangement de l'original, image.
+- Le Président, le Directeur exécutif et le secrétaire général consultent le courrier et les archives.
+
+## 6 quinquies. Dons, inventaire et échanges
 
 ### Dons et donateurs
 
@@ -250,7 +354,7 @@ La liste à payer approuvée vaut approbation de la dépense.
 - Annonces et rappels de cotisation préparés par l'application, à partir de modèles, pour un membre ou un groupe.
 - Envoi par WhatsApp ou SMS depuis le téléphone, confirmé par l'utilisateur. L'envoi automatique est payant et reste pour plus tard.
 
-### Messagerie et forum internes (à construire après le premier lot)
+### Messagerie et forum internes
 
 - Chat en texte pour l'équipe dirigeante : conversations à deux et en groupe, messages non lus.
 - Forum : sujets et réponses.
@@ -258,12 +362,12 @@ La liste à payer approuvée vaut approbation de la dépense.
 - L'application ne sonne pas quand elle est fermée. Les urgences passent par WhatsApp.
 - Les messages ne sont pas chiffrés de bout en bout : la personne qui administre Firebase peut les lire. Les utilisateurs en sont informés.
 - Un message envoyé ne se modifie pas.
-- Proposition : l'équipe dirigeante réunit le conseil d'administration, le Directeur exécutif, le secrétaire général, le secrétaire, le comptable et le super admin.
+- Tous les profils y ont accès. Chacun ne lit que ses propres conversations, le super administrateur et l'administrateur technique aussi.
 - Images et sonnerie : à réexaminer plus tard.
 
 ### Notifications par e-mail (avec la messagerie et le forum)
 
-- Envoi immédiat à qui doit agir : dépense à approuver, annulation de reçu à approuver, carte à valider.
+- Envoi immédiat à qui doit agir : dépense à approuver (Directeur exécutif, puis Président après l'avis), annulation de reçu à approuver, carte à valider.
 - Une fois par jour : un résumé des messages et des sujets non lus.
 - L'e-mail part quand l'appareil de l'auteur est connecté. Il ne reprend pas le contenu du message ni de montant.
 - Envoi par un relais Google Apps Script depuis un compte de la fondation, sans frais. Un compte Google ordinaire écrit à 100 destinataires par jour, un compte Google Workspace à 1 500 ([quotas](https://developers.google.com/apps-script/guides/services/quotas)). À essayer avant de s'y engager.
@@ -298,11 +402,11 @@ Propositions :
 
 - Sans validation, la carte s'imprime sans signature ni sceau, pour être signée à la main.
 - Le Directeur exécutif valide, ou le secrétaire général en son absence. La carte porte la signature, le nom et le titre de la personne qui a validé, sans mention « pour le Directeur exécutif ». Valider ne demande aucune étape en plus, et plusieurs cartes se valident d'un coup.
-- Le Directeur exécutif et le secrétaire général enregistrent chacun leur signature une fois, depuis leur compte. Personne n'enregistre celle d'une autre personne, le super admin non plus.
+- Le Directeur exécutif et le secrétaire général enregistrent chacun leur signature une fois, depuis leur compte. Personne n'enregistre celle d'une autre personne, le super administrateur non plus.
 - Sans signature enregistrée, la carte s'imprime avec une ligne à signer à la main.
-- Le sceau est unique. Le super admin et le Directeur exécutif le règlent ; le secrétaire général le lit pour imprimer.
-- Le super admin ne signe jamais et n'enregistre pas de signature. Quand il valide une carte, c'est au nom du Directeur exécutif ou du secrétaire général : la carte porte le nom, le titre et la signature que cette personne a enregistrée elle-même.
-- La carte s'imprime avec la signature depuis le compte de la personne dont elle porte le nom, ou depuis celui du super admin. Les autres personnes autorisées l'impriment sans signature.
+- Le sceau est unique. Le super administrateur et le Directeur exécutif le règlent ; le secrétaire général le lit pour imprimer.
+- Le super administrateur ne signe jamais et n'enregistre pas de signature. Quand il valide une carte, c'est au nom du Directeur exécutif ou du secrétaire général : la carte porte le nom, le titre et la signature que cette personne a enregistrée elle-même.
+- La carte s'imprime avec la signature depuis le compte de la personne dont elle porte le nom, ou depuis celui du super administrateur. Les autres personnes autorisées l'impriment sans signature.
 - La signature du Directeur exécutif enregistrée avant cette règle reste utilisée pour ses cartes, si elle est à son nom.
 - Les images ne sont jamais placées dans le dépôt GitHub.
 - Une image imprimée peut être recopiée. Le QR code permet de vérifier le document dans la base, une fois la saisie synchronisée.
@@ -310,31 +414,51 @@ Propositions :
 
 ## 8. Utilisateurs et droits d'accès
 
-| Rôle | Membres et cotisations | Finances | Paramètres et comptes |
-|---|---|---|---|
-| Super admin (assistance) | tous les droits, au nom d'une personne pour les actes qui portent un nom | tous les droits, au nom d'une personne pour les actes qui portent un nom | écriture |
-| Conseil d'administration, modification | écriture | écriture | lecture |
-| Conseil d'administration, lecture | lecture | lecture | aucun |
-| Secrétaire | fiches en écriture, cotisations en lecture | aucun | aucun |
-| Comptable, chargé des finances | fiches en lecture, cotisations en écriture | écriture | aucun |
-| Directeur exécutif | lecture, validation des cartes et des reçus | lecture, approbation des dépenses | sa signature et le sceau |
-| Secrétaire général | lecture, validation des cartes en l'absence du directeur | lecture, approbation des dépenses | sa signature |
-| Remplaçant du comptable (temporaire) | cotisations en écriture | recettes liées à ses encaissements | aucun |
+| N° | Profil | Accès |
+|---|---|---|
+| 1 | Président | lecture générale ; approuve les dépenses au-dessus du seuil, les budgets et les décisions stratégiques ; délègue ; règle le seuil ; voit la liste des comptes |
+| 2 | Trésorier général | lecture des finances, des pièces, de la paie, des budgets et des rapports ; marque « vérifié » ou observe |
+| 3 | Secrétaire général | procès-verbaux et actes ; remplace le Directeur exécutif absent pour les dépenses, les cartes et les reçus ; prérogatives du Président sur délégation |
+| 4 | Directeur exécutif | gestion générale ; approuve dans son seuil et donne son avis au-dessus ; valide les activités, les cartes et les reçus ; corrige une adhésion ; exempte de cotisation |
+| 5 | Comptable | cotisations, recettes, demandes de dépense, paiements autorisés, rapprochements, budget, paie, clôture, états financiers ; n'approuve rien |
+| 6 | Secrétaire administratif | membres, adhésions, fiches des agents, courrier, archives ; remplace le comptable pour les cotisations si une date le permet |
+| 7 | Chargé des projets | projets, budgets prévisionnels, activités, indicateurs, rapports techniques, demandes de financement |
+| 8 | Chargée genre, famille, enfant et associations féminines | bénéficiaires, associations, dossiers sensibles, formations, rapports et indicateurs |
+| 9 | Administrateur technique | comptes, paramètres, appareils, journal, sauvegarde |
+| 10 | Membre du conseil d'administration | lecture seule : membres, cotisations, finances, procès-verbaux et actes |
+| 11 | Super administrateur | compte de secours, voir 8.1 |
 
-La répartition du détail (lecture ou aucun accès) est une proposition. Seul le super admin crée les comptes et attribue les rôles.
+Le profil « conseil d'administration, modification » est supprimé. Un compte qui l'avait garde son accès, en lecture seule.
 
-Proposition : un journal garde la trace de qui a créé, modifié ou annulé quoi, et quand.
+Nul ne décide de sa propre saisie, ni d'une saisie faite en son nom.
 
-### 8.1 Le super admin, assistance technique
+Un journal garde la trace de qui a créé, modifié, annulé ou supprimé quoi, et quand. Personne ne peut modifier ni effacer une ligne du journal, le super administrateur non plus.
 
-- Le super admin aide les personnes qui n'arrivent pas à faire une action. Il a tous les droits.
-- Il indique au nom de qui il agit, parmi les comptes actifs, et le motif.
-- Ce choix est obligatoire pour encaisser, demander ou décider une annulation, vérifier un reçu ou signaler un écart, valider une carte, exempter de cotisation, saisir ou décider une dépense, préparer ou décider une paie. La personne choisie doit avoir elle-même le droit de faire l'action. Pour les autres actions, il est facultatif.
-- Les documents portent le nom de cette personne : reçus, cartes, fiches, bulletins et états. Le nom du super admin n'y figure jamais, ni sur les pages publiques.
-- La base et le journal gardent l'auteur réel. L'historique indique « fait par le super administrateur au nom de », la personne et le motif. Les personnes qui voient la fiche ou le reçu lisent cette mention.
-- Le super admin peut décider sur une saisie qu'il a faite lui-même, au nom d'une autre personne que celle de la saisie. Le journal le marque « sur sa propre saisie ». Pour tous les autres rôles, la règle ne change pas : nul ne décide de sa propre saisie, ni d'une saisie faite en son nom.
-- Il peut ajouter la photo d'une souche à la place de la personne qui a encaissé.
+### 8.1 Le super administrateur, compte de secours
+
+Il sert à aider une personne bloquée, à corriger une situation que l'application ne permet pas de corriger, et à effacer les essais avant le lancement.
+
+- Il a tous les droits, y compris supprimer : fiches, reçus, écritures, dépenses, projets et autres données.
+- Chaque suppression demande un motif. Elle est inscrite au journal dans la même opération ; sans cette ligne, la base la refuse.
+- Chaque action qu'il fait est au journal, avec son motif.
+- La remise à zéro des essais efface les données de gestion. L'application propose d'abord une sauvegarde, demande un motif et une confirmation tapée. Le journal, les comptes, les paramètres, les catégories et les rubriques restent.
+- Il agit au nom d'une personne, parmi les comptes actifs, avec un motif. Ce choix est obligatoire pour encaisser, demander ou décider une annulation, vérifier un reçu, valider une carte, exempter, saisir, transmettre ou décider une dépense, une paie ou un budget. La personne choisie doit avoir elle-même le droit de faire l'action.
+- Les documents portent le nom de cette personne. Il ne signe jamais, n'enregistre pas de signature, et son nom ne figure ni sur les documents ni sur les pages publiques.
+- L'historique indique « fait par le super administrateur au nom de », la personne et le motif. Les personnes qui voient la fiche ou le reçu lisent cette mention.
+- Il peut décider sur une saisie qu'il a faite lui-même, au nom d'une autre personne que celle de la saisie. Le journal le marque « sur sa propre saisie ».
+- Il ne lit pas les dossiers sensibles des enfants et des familles. La remise à zéro les efface sans les afficher.
 - Les conversations privées de la messagerie lui restent fermées, sauf les siennes.
+- Ce compte figure dans la liste des utilisateurs, que le Président peut voir.
+
+### 8.2 L'administrateur technique
+
+C'est le profil de la gestion courante du logiciel.
+
+- Il crée les comptes, attribue les rôles, règle les paramètres, retire un appareil, lit le journal et télécharge la sauvegarde.
+- Il ne saisit, n'approuve et ne signe rien.
+- Il ne peut ni créer ni attribuer le rôle de super administrateur, ni modifier un compte qui l'a.
+- Il ne peut pas changer le rôle de son propre compte.
+- La sauvegarde lui donne une copie des données, sans les dossiers sensibles ni les conversations privées. Il la garde en lieu sûr.
 
 ## 9. Technique
 
@@ -397,8 +521,8 @@ Ces deux services exigent la formule payante.
 - Numéros de reçu : attribués par l'appareil dans sa propre série, et contrôlés par les règles de sécurité.
 - Cartes, reçus et rapports en PDF : produits par le navigateur.
 - Page du QR code : lit une copie publique limitée aux informations autorisées, accessible seulement avec le code aléatoire de la carte.
-- Comptes : créés par le super admin dans l'application, avec une adresse au domaine de la fondation (nom@fgeorgesokanda.org), dont la boîte doit exister pour réinitialiser le mot de passe. Les rôles sont enregistrés dans la base et vérifiés par les règles de sécurité. Un compte sans rôle n'a accès à rien.
-- Sauvegarde : le super admin télécharge une copie des données, au moins une fois par mois.
+- Comptes : créés par l'administrateur technique ou le super administrateur dans l'application, avec une adresse au domaine de la fondation (nom@fgeorgesokanda.org), dont la boîte doit exister pour réinitialiser le mot de passe. Les rôles sont enregistrés dans la base et vérifiés par les règles de sécurité. Un compte sans rôle n'a accès à rien.
+- Sauvegarde : l'administrateur technique ou le super administrateur télécharge une copie des données, au moins une fois par mois, sans les dossiers sensibles.
 
 Si l'association dispose plus tard d'un budget, les photos pourront passer dans Cloud Storage et la numérotation sur un serveur.
 
@@ -422,11 +546,21 @@ Si l'association dispose plus tard d'un budget, les photos pourront passer dans 
 | recus_publics | Copie publique des reçus, lue par le QR code | code aléatoire, numéro, date, montant, annulé |
 | utilisateurs | Comptes et droits | nom, rôle, actif |
 | appareils | Séries de numéros | lettre de la série, utilisateur, dernier numéro de membre, dernier numéro de reçu |
-| beneficiaires, aides | Personnes aidées et aides remises | identité, situation, tuteur, nature, valeur, projet, décharge |
-| projets | Activités et projets | nom, dates, responsable, budget, état |
+| depenses, avis_depenses, decisions_depenses | Demandes de dépense et leur circuit | demande, avis du Directeur, décision, autorité |
+| controles | Contrôle du Trésorier général | objet vérifié, observation, auteur, date |
+| delegations | Délégations du Président | prérogatives, début, fin, motif, retrait |
+| proces_verbaux, actes, validations_actes | Conseil d'administration | date, présences, résolutions ; acte et sa validation |
+| courriers, archives | Courrier et documents classés | numéro, date, correspondant, objet ; titre, catégorie, rangement |
+| projets, activites, indicateurs, mesures, rapports | Projets | nom, dates, budget prévisionnel ; activités et leur validation ; résultats |
+| demandes_financement | Financement des projets | projet, montant, objet, avis et décision |
+| beneficiaires, aides | Personnes aidées et aides remises | identité, situation, nature, valeur, projet, décharge |
+| associations_feminines, accompagnements, formations | Programmes | membres, activité, participants |
+| dossiers_sensibles | Enfants et familles, accès restreint | numéro, motif, responsable, suivi |
+| statistiques_sociales | Chiffres sans noms | totaux par période |
 | dons | Dons et donateurs | donateur, date, montant ou bien, devise, projet |
 | inventaire | Biens | numéro, bien, acquisition, valeur, détenteur, état |
-| journal | Trace des actions | auteur, action, objet, date |
+| suppressions | Preuve d'une suppression par le super administrateur | objet, motif, ligne du journal |
+| journal | Trace des actions, que personne ne modifie ni n'efface | auteur, action, objet, date, motif |
 
 Règles :
 
@@ -438,12 +572,7 @@ Règles :
 
 ## 10. Hors de la première version (proposition)
 
-Après la mise en service, même un an plus tard :
-
-- réunions : convocations, présences, procès-verbaux, suivi des décisions ;
-- courrier et documents : statuts, lettres reçues et envoyées, attestations.
-
-Aussi hors de la première version (proposition) : espace personnel du membre, paiement en ligne, envoi automatique de messages.
+Après la mise en service : convocations aux réunions, attestations, espace personnel du membre, paiement en ligne, envoi automatique de messages.
 
 ## 11. Éléments reçus et attendus
 
@@ -465,3 +594,27 @@ Elles précisent les sections précédentes et l'emportent en cas d'écart.
 6. En l'absence du Directeur exécutif, le secrétaire général vérifie les reçus et valide les cartes.
 7. Les appareils sont personnels.
 8. Chaque utilisateur a une adresse au domaine fgeorgesokanda.org.
+
+## 13. Points remplacés par les orientations du Président
+
+| Ce qui était prévu ou construit | Ce qui s'applique |
+|---|---|
+| Le comptable, le Directeur exécutif ou le secrétaire général approuvait une dépense | Le Directeur exécutif approuve dans son seuil ; le comptable n'approuve plus |
+| Aucun seuil ni second niveau | Au-dessus de 300 USD ou 700 000 CDF, avis du Directeur puis approbation du Président |
+| Une dépense pouvait être payée sur un bon signé, puis confirmée | Aucun paiement avant l'approbation |
+| Le justificatif pouvait manquer | La demande part avec son justificatif |
+| La paie était approuvée par une ou deux personnes, sans seuil | Même circuit que les dépenses |
+| Le budget était enregistré par le comptable ou le conseil, sans circuit | Préparé, transmis, avis du Trésorier général, approuvé par le Président |
+| Le conseil d'administration avait un accès en modification | Lecture seule ; la gestion revient à la direction exécutive |
+| Le conseil en modification corrigeait une adhésion, encaissait et saisissait | Le Directeur exécutif corrige l'adhésion, le comptable encaisse et saisit |
+| Président et Trésorier général n'avaient pas de profil | Deux profils distincts |
+| Le secrétaire général n'administrait que les absences du Directeur | Il tient les procès-verbaux et les actes, et agit pour le Président sur délégation |
+| Les fiches d'agents étaient fermées au secrétaire | Le secrétaire administratif les tient, sans les rémunérations |
+| Les fiches des bénéficiaires étaient ouvertes au super admin, au secrétaire et au secrétaire général | La chargée genre les tient, avec le Directeur exécutif ; dossiers sensibles restreints |
+| Les projets n'avaient pas de responsable attitré | Le chargé des projets les tient, le Directeur valide les activités |
+| Procès-verbaux, courrier et documents étaient hors de la première version | Ils en font partie |
+| Les états annuels étaient vérifiés par le comptable | Le comptable les produit, le Trésorier général les vérifie |
+| La clôture et les soldes d'ouverture revenaient au super admin | Ils reviennent au comptable |
+| Un seul profil d'administration, qui assistait et réglait tout | Un administrateur technique pour la gestion courante, et un compte de secours |
+
+Un point s'écarte du texte du Président : il décrit le super administrateur comme un profil de gestion technique. La fondation a retenu deux profils. L'administrateur technique correspond à cette description ; le super administrateur reste un compte de secours, avec tous les droits, sous trace obligatoire.

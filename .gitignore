@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.firebase/
+.firebaserc
+*.log
+coverage/
+test-results/
+.superpowers/
+# Jamais dans le dépôt : signatures, sceau, clés de service
+public/signature*
+public/sceau*
+*service-account*.json

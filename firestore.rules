@@ -34,6 +34,65 @@ service cloud.firestore {
           || request.resource.data.role == 'superadmin' && request.resource.data.actif);
     }
 
+    // --- Paramètres, séries de numéros et journal
+
+    match /parametres/{id} {
+      allow read: if actif();
+      allow create, update: if administre();
+    }
+
+    match /categories/{id} {
+      allow read: if actif();
+      allow create, update: if administre()
+        && request.resource.data.keys().hasOnly(['nom', 'active', 'tarifs'])
+        && request.resource.data.nom is string && request.resource.data.nom.size() > 0
+        && request.resource.data.active is bool
+        && request.resource.data.tarifs is list && request.resource.data.tarifs.size() > 0;
+    }
+
+    function appareil(serie) {
+      return /databases/$(database)/documents/appareils/$(serie);
+    }
+
+    // Une série appartient à une personne et s'obtient avec le compteur, dans la même opération.
+    match /appareils/{serie} {
+      allow read: if actif();
+      allow create: if actif()
+        && request.resource.data.keys().hasOnly(['uid', 'creeLe'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/compteurs/series).data.derniere == serie;
+    }
+    match /compteurs/series {
+      allow get: if actif();
+      allow create, update: if actif()
+        && request.resource.data.keys().hasOnly(['derniere'])
+        && request.resource.data.derniere.matches('^[A-Z]{1,4}$')
+        && !exists(appareil(request.resource.data.derniere))
+        && getAfter(appareil(request.resource.data.derniere)).data.uid == request.auth.uid;
+    }
+
+    // Le même numéro ne peut pas être créé deux fois, et rien ne le modifie.
+    match /numeros/{id} {
+      allow get: if actif();
+      allow create: if actif()
+        && request.resource.data.keys().hasOnly(['type', 'numero', 'serie', 'pour'])
+        && request.resource.data.type in ['recu', 'membre']
+        && id == request.resource.data.type + '_' + request.resource.data.numero
+        && request.resource.data.numero.matches('^[A-Z]{1,4}-[0-9]{6,9}$')
+        && request.resource.data.numero.split('-')[0] == request.resource.data.serie
+        && get(appareil(request.resource.data.serie)).data.uid == request.auth.uid;
+    }
+
+    match /journal/{id} {
+      // La lecture d'une ligne absente sert à savoir si une saisie a été refusée.
+      allow get: if administre() || actif() && (resource == null || resource.data.auteur == request.auth.uid);
+      allow list: if administre();
+      allow create: if actif()
+        && request.resource.data.keys().hasOnly(['auteur', 'action', 'objet', 'date', 'avant'])
+        && request.resource.data.auteur == request.auth.uid
+        && request.resource.data.date == request.time;
+    }
+
     // --- Membres
 
     match /membres/{id} {

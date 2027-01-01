@@ -1,4 +1,4 @@
-import { collection, doc, documentId, getDocsFromServer, limit, onSnapshot, orderBy, query, serverTimestamp, startAfter, Timestamp, type QuerySnapshot } from "firebase/firestore";
+import { collection, doc, documentId, getDocsFromServer, limit, onSnapshot, orderBy, query, serverTimestamp, startAfter, Timestamp, where, type QuerySnapshot } from "firebase/firestore";
 import { useEffect, useState } from "react";
 import { COLLECTIONS_SAUVEGARDEES } from "../domaine/administration";
 import { aujourdhui } from "../domaine/mois";
@@ -6,17 +6,20 @@ import type { Utilisateur } from "../domaine/roles";
 import { ecrireEnLigne, exigerConnexion, nouvelId } from "./envoi";
 import { db } from "./firebase";
 
-/** Suit une collection réservée au super administrateur. `tri` : champ d'instant, du plus récent au plus ancien. Sans nom, rien n'est lu. */
-export function useListe<T>(nom: string | null, tri?: string, nombre?: number): { liste: T[] | undefined; erreur: boolean } {
+/**
+ * Suit une collection. `tri` : champ d'instant, du plus récent au plus ancien. Sans nom, rien n'est lu.
+ * `champ` et `valeur` : ne lit que ces documents, quand le rôle n'a pas droit à toute la collection.
+ */
+export function useListe<T>(nom: string | null, tri?: string, nombre?: number, champ?: string, valeur?: string | boolean): { liste: T[] | undefined; erreur: boolean } {
   const [etat, setEtat] = useState<{ liste: T[] | undefined; erreur: boolean }>({ liste: undefined, erreur: false });
   useEffect(
     () =>
       nom === null ? undefined : onSnapshot(
-        query(collection(db, nom), ...(tri ? [orderBy(tri, "desc")] : []), ...(nombre ? [limit(nombre)] : [])),
+        query(collection(db, nom), ...(champ ? [where(champ, "==", valeur)] : []), ...(tri ? [orderBy(tri, "desc")] : []), ...(nombre ? [limit(nombre)] : [])),
         (s) => setEtat({ liste: s.docs.map((d) => ({ ...Object.fromEntries(Object.entries(d.data({ serverTimestamps: "estimate" })).map(([k, v]) => [k, v instanceof Timestamp ? v.toMillis() : v])), id: d.id }) as T), erreur: false }),
         () => setEtat((e) => ({ ...e, erreur: true })),
       ),
-    [nom, tri, nombre],
+    [nom, tri, nombre, champ, valeur],
   );
   return etat;
 }

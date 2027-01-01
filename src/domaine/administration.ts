@@ -76,8 +76,8 @@ export type TypeDAction = (typeof TYPES_DACTION)[number];
 const TYPE_DE_LA_COLLECTION: Record<string, TypeDAction> = {
   versements: "Versements", membres: "Fiches",
   ecritures: "Finances", depenses: "Finances", mouvements: "Finances", comptes: "Finances", rubriques: "Finances", exercices: "Finances", comptages: "Finances", budgets: "Finances",
-  projets: "Projets", activites: "Projets", indicateurs: "Projets", rapports: "Projets", demandes_financement: "Projets",
-  beneficiaires: "Bénéficiaires", associations_feminines: "Bénéficiaires", aides: "Bénéficiaires", accompagnements: "Bénéficiaires", formations: "Bénéficiaires", dossiers_sensibles: "Bénéficiaires",
+  projets: "Projets", activites: "Projets", indicateurs: "Projets", mesures: "Projets", rapports: "Projets", demandes_financement: "Projets",
+  beneficiaires: "Bénéficiaires", suivis: "Bénéficiaires", associations_feminines: "Bénéficiaires", aides: "Bénéficiaires", accompagnements: "Bénéficiaires", formations: "Bénéficiaires", dossiers_sensibles: "Bénéficiaires",
   delegations: "Conseil", proces_verbaux: "Conseil", actes: "Conseil", courriers: "Courrier", archives: "Courrier",
   agents: "Agents", conges: "Agents", avances: "Agents", paies: "Agents", cartes_service: "Cartes", messagerie: "Messages",
 };

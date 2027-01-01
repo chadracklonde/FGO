@@ -105,8 +105,8 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 
 | N° | Écran | État |
 |---|---|---|
-| 57 | Conversations et messages | validé |
-| 58 | Forum : sujets et réponses | validé |
+| 57 | Conversations et messages | validé, construit |
+| 58 | Forum : sujets et réponses | validé, construit |
 
 ### Documents imprimés du lot 2
 

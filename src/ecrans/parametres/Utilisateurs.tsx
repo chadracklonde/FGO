@@ -9,6 +9,10 @@ import { adresseValide, ERREUR_ADRESSE, EXEMPLE_ADRESSE } from "../../donnees/ad
 import { envoyerLien } from "../../donnees/compte";
 import { useMagasin } from "../../donnees/magasin";
 import { creerCompte, modifierCompte } from "../../donnees/utilisateurs";
+import { nomComplet } from "../../domaine/membre";
+import type { Agent } from "../../domaine/agents";
+import { lierCompte } from "../../donnees/agents";
+import { useAnnuaireAJour } from "../messagerie/annuaire";
 import { Cadre } from "./Cadre";
 
 export const Utilisateurs = () => <Cadre titre="Utilisateurs et rôles" chemin="/parametres/utilisateurs" ouvert={peutRegler}>{() => <Comptes />}</Cadre>;
@@ -27,6 +31,7 @@ const DROITS: Record<Role, [string, string, string]> = {
 function Comptes() {
   const { liste, erreur } = useListe<Compte>("utilisateurs");
   const { parametres } = useRoute();
+  useAnnuaireAJour();
   const [choix, setChoix] = useState(parametres.get("compte"));
   const [nouveau, setNouveau] = useState(false);
   const comptes = [...(liste ?? [])].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
@@ -113,6 +118,7 @@ function Detail({ c }: { c: Compte }) {
           )}
         </div>
       )}
+      {role && role !== "superadmin" && <AgentDuCompte compte={c.id} />}
       {avis}
       {soi ? <p className="note">Vous ne pouvez ni désactiver votre propre compte ni changer son rôle.</p> : (
         <>
@@ -124,5 +130,26 @@ function Detail({ c }: { c: Compte }) {
         </>
       )}
     </div>
+  );
+}
+
+/** Une personne qui figure sur une liste de paie ne l'approuve pas seule : l'application doit savoir quel agent elle est. */
+function AgentDuCompte({ compte }: { compte: string }) {
+  const { utilisateur: u } = useMagasin();
+  const { liste: agents } = useListe<Agent>("agents");
+  const { liste: liens } = useListe<{ id: string; agentId: string }>("agents_comptes");
+  const { lancer, attente, avis } = useAction();
+  if (!agents?.length || !liens) return null;
+  return (
+    <>
+      <label className="f">Agent qui se sert de ce compte
+        <select disabled={attente} value={liens.find((x) => x.id === compte)?.agentId ?? ""} onChange={(e) => void lancer(() => lierCompte(u.uid, compte, e.target.value || null), "Lien enregistré.")}>
+          <option value="">Aucun</option>
+          {[...agents].sort((a, b) => nomComplet(a).localeCompare(nomComplet(b), "fr")).map((a) => <option key={a.id} value={a.id}>{nomComplet(a)} · {a.matricule}</option>)}
+        </select>
+      </label>
+      <p className="note">À tenir à jour : une personne n'approuve pas seule la liste de paie où elle figure.</p>
+      {avis}
+    </>
   );
 }

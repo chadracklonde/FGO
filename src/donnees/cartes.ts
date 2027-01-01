@@ -6,11 +6,13 @@ import type { Utilisateur } from "../domaine/roles";
 import { auNom } from "./assistance";
 import { codeAleatoire, decision, ecrireEnLigne, envoyerLot } from "./envoi";
 import { db } from "./firebase";
+import { signaler } from "./signaux";
 
 function poserCarte(lot: WriteBatch, u: Utilisateur, membreId: string, copie: CartePublique): CarteMembre {
   const { code, ...donnees }: CarteMembre = { code: codeAleatoire(), membreId, active: true, delivreeLe: aujourdhui() };
   lot.set(doc(db, "cartes_membres", code), { ...donnees, creePar: u.uid, le: serverTimestamp() });
   lot.set(doc(db, "cartes", code), copie);
+  signaler(u.uid, "carte", code);
   return { code, ...donnees };
 }
 

@@ -6,6 +6,7 @@ import { prochainNumero, reserverNumero } from "./appareil";
 import { auNom } from "./assistance";
 import { codeAleatoire, decision, envoyerLot, nouvelId } from "./envoi";
 import { db } from "./firebase";
+import { signaler } from "./signaux";
 import { poserCarnet } from "./souches";
 
 export interface RecuEmis {
@@ -76,6 +77,7 @@ export function demanderAnnulation(u: Utilisateur, v: Versement, motif: string, 
     { uid: u.uid, action: "annulation demandée", objet: `versements/${v.recuId}`, resume: `Annulation du reçu ${v.numero}`, donnees: { motif } },
     (lot, lien) => lot.set(doc(db, "annulations", v.recuId), { motif: motif.trim(), demandeePar: u.uid, demandeeParNom: auNom(u).nom, le: serverTimestamp(), rang, ...lien }),
   );
+  signaler(u.uid, "annulation", v.recuId);
 }
 
 type DemandeJugee = Pick<Annulation, "rang" | "demandeePar">;

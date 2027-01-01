@@ -331,3 +331,20 @@ a.tag.bad{color:#8f1f14}a.tag.ok{color:#135c22}
 .tableau-argent>:not(:nth-child(3n+1)){text-align:right}
 .document .net{display:flex;justify-content:space-between;align-items:center;background:#e6f1e8;padding:4mm;margin:8mm 0 5mm;font-size:20px;font-weight:800}
 .portrait.grand{width:140px;height:176px;align-self:center}.portrait.grand>.portrait{width:100%;height:100%}
+button.conv{font:inherit;text-align:left;width:100%;background:#fff;border:1px solid #d3dfdc;border-radius:8px;padding:10px 12px;cursor:pointer;color:#10242c;display:flex;gap:10px;align-items:center}
+button.conv.on{border:2px solid #083a4c;background:#eef6f5}
+.apercu{flex:1;min-width:0;display:flex;flex-direction:column}.apercu>.note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nb{background:#1b7a2f;color:#fff;border-radius:20px;font-size:13px;font-weight:700;padding:1px 9px;flex:none}
+.bulle{max-width:82%;border:1px solid #d3dfdc;border-radius:12px;padding:9px 12px;background:#f6f9f8;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}
+.bulle.moi{align-self:flex-end;background:#e0eef1;border-color:#b7d1d8}
+.bulle.att{background:#fff6da;border:1px dashed #b98900}
+.bulle.large{max-width:100%;align-self:stretch}
+.qui{display:block;font-size:13px;font-weight:700;color:#083a4c}
+.quand{display:block;font-size:12.5px;color:#55707a;margin-top:2px}
+textarea{resize:vertical}
+.encart{display:flex;flex-direction:column;gap:8px;border:1px solid #93aaa6;border-radius:8px;padding:10px}
+.etiquette{font-size:14px;font-weight:600;color:#36525c}
+.al.avis{background:#e2eceb;font-size:14px}
+.retour{align-self:flex-start}
+@media(max-width:899px){.messagerie.fil .volet-liste,.messagerie:not(.fil) .volet-fil{display:none}}
+@media(min-width:900px){.retour{display:none}}

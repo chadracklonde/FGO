@@ -3,6 +3,7 @@ import { idDuo, type Conversation, type Personne, type Sujet } from "../domaine/
 import type { Utilisateur } from "../domaine/roles";
 import { ecrireEnLigne, envoyerLot, nouvelId } from "./envoi";
 import { db } from "./firebase";
+import { signaler } from "./signaux";
 
 /** Le journal dit qu'une personne a écrit, sans dire à qui. */
 const trace = (u: Utilisateur, action: string, resume: string, donnees: unknown) => ({ uid: u.uid, action, objet: "messagerie", resume, donnees });
@@ -29,29 +30,32 @@ export function modifierGroupe(u: Utilisateur, c: Conversation, titre: string, a
 /** Rend l'identifiant du message. */
 export function envoyerMessage(u: Utilisateur, c: Conversation, texte: string): string {
   const id = nouvelId();
-  void envoyerLot(trace(u, "message envoyé", "Message", { conversation: c.id, texte }), (lot) => {
+  void envoyerLot(trace(u, "message envoyé", "Message", { conversation: c.id, message: id, texte }), (lot) => {
     const conversation = doc(db, "conversations", c.id);
     if (c.type === "duo") lot.set(conversation, { type: "duo", titre: "", membres: c.membres, ...dernier(u) }, { merge: true });
     else lot.update(conversation, dernier(u));
     lot.set(doc(conversation, "messages", id), { texte: texte.trim(), par: u.uid, le: serverTimestamp() });
   });
+  signaler(u.uid, "message", c.id);
   return id;
 }
 
 export function creerSujet(u: Utilisateur, titre: string, texte: string): string {
   const id = nouvelId();
-  void envoyerLot(trace(u, "sujet créé", `Sujet ${titre.trim()}`, { titre, texte }), (lot) =>
+  void envoyerLot(trace(u, "sujet créé", `Sujet ${titre.trim()}`, { sujet: id, message: id, texte }), (lot) =>
     lot.set(doc(db, "sujets", id), { titre: titre.trim(), texte: texte.trim(), par: u.uid, creeLe: serverTimestamp(), ...dernier(u) }));
+  signaler(u.uid, "sujet", id);
   return id;
 }
 
 export function repondre(u: Utilisateur, s: Pick<Sujet, "id" | "titre">, texte: string): string {
   const id = nouvelId();
-  void envoyerLot(trace(u, "réponse au forum", `Réponse : ${s.titre}`, { sujet: s.id, texte }), (lot) => {
+  void envoyerLot(trace(u, "réponse au forum", `Réponse : ${s.titre}`, { sujet: s.id, message: id, texte }), (lot) => {
     const sujet = doc(db, "sujets", s.id);
     lot.update(sujet, dernier(u));
     lot.set(doc(sujet, "reponses", id), { texte: texte.trim(), par: u.uid, le: serverTimestamp() });
   });
+  signaler(u.uid, "sujet", s.id);
   return id;
 }
 

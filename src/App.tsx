@@ -7,7 +7,8 @@ import type { Utilisateur } from "./domaine/roles";
 import { codeDeService } from "./domaine/service";
 import { definirAssistance } from "./donnees/assistance";
 import { auth } from "./donnees/firebase";
-import { FournisseurDeDonnees } from "./donnees/magasin";
+import { FournisseurDeDonnees, useMagasin } from "./donnees/magasin";
+import { envoyerSignaux } from "./donnees/signaux";
 import { suivreUtilisateur } from "./donnees/utilisateurs";
 import { Accueil } from "./ecrans/Accueil";
 import { Adhesion } from "./ecrans/Adhesion";
@@ -18,10 +19,12 @@ import { Cotisations } from "./ecrans/Cotisations";
 import { Encaisser } from "./ecrans/Encaisser";
 import { Fiche } from "./ecrans/Fiche";
 import { FicheImprimee } from "./ecrans/FicheImprimee";
+import { Forum } from "./ecrans/Forum";
 import { Import } from "./ecrans/Import";
 import { Impression } from "./ecrans/Impression";
 import { ModifierFiche } from "./ecrans/ModifierFiche";
 import { Membres } from "./ecrans/Membres";
+import { Messages } from "./ecrans/Messages";
 import { MotDePasseOublie } from "./ecrans/MotDePasseOublie";
 import { Refusees } from "./ecrans/Refusees";
 import { Bulletin } from "./ecrans/agents/Bulletin";
@@ -51,6 +54,14 @@ import { Souches } from "./ecrans/Souches";
 import { VerificationCarte, VerificationRecu } from "./ecrans/Verification";
 import { VerificationService } from "./ecrans/VerificationService";
 import { Versements } from "./ecrans/Versements";
+
+/** Prévient le relais d'e-mails quand une saisie est arrivée au serveur, ou au retour d'internet. */
+function Signaux() {
+  const { utilisateur: u, enLigne, saisies } = useMagasin();
+  const attente = saisies.filter((s) => s.etat === "attente").length;
+  useEffect(() => { if (enLigne) void envoyerSignaux(u.uid); }, [u.uid, enLigne, attente]);
+  return null;
+}
 
 function Ecran() {
   const { chemin, parametres } = useRoute();
@@ -90,6 +101,8 @@ function Ecran() {
   if (chemin === "/agents/paie") return <PaieDuMois />;
   if (chemin === "/agents/bulletin") return <Bulletin paieId={parametres.get("paie")} agentId={parametres.get("agent")} />;
   if (chemin === "/agents/carte") return <CarteService key={parametres.get("agent")} agentId={parametres.get("agent")} />;
+  if (chemin === "/messages") return <Messages />;
+  if (chemin === "/forum") return <Forum />;
   if (chemin === "/tableau") return <Tableau />;
   return <Accueil />;
 }
@@ -150,6 +163,7 @@ function Prive() {
     );
   return (
     <FournisseurDeDonnees key={utilisateur.uid} utilisateur={utilisateur}>
+      <Signaux />
       <Ecran />
     </FournisseurDeDonnees>
   );

@@ -11,6 +11,7 @@ import { saisirDepense } from "./depenses";
 import { assistanceDe, auNom } from "./assistance";
 import { envoyerLot } from "./envoi";
 import { db } from "./firebase";
+import { signaler } from "./signaux";
 
 /** La dépense à approuver ne nomme personne ; le détail est réservé à qui voit les agents. */
 export function demanderAvance(u: Utilisateur, a: Pick<Agent, "id">, s: SaisieAvance & { montant: number; mensualite: number }): Depense {
@@ -29,6 +30,7 @@ export function envoyerPaie(u: Utilisateur, mois: Mois, rang: number, lignes: Re
     const { id, ...champs } = p;
     lot.set(doc(db, "paies", id), { ...champs, creeLe: serverTimestamp() });
   });
+  signaler(u.uid, "paie", p.id);
   return p;
 }
 

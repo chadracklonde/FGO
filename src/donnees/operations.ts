@@ -6,6 +6,7 @@ import type { Utilisateur } from "../domaine/roles";
 import { auNom } from "./assistance";
 import { decision, envoyerLot, nouvelId } from "./envoi";
 import { db } from "./firebase";
+import { signaler } from "./signaux";
 
 /** Recette autre qu'une cotisation. La saisie a déjà été contrôlée. Rend l'identifiant de l'écriture. */
 export function enregistrerRecette(u: Utilisateur, s: SaisieRecette & { montant: number }): string {
@@ -39,6 +40,7 @@ export function enregistrerMouvement(u: Utilisateur, s: SaisieMouvement & { mont
 export function demanderAnnulationFinance(u: Utilisateur, cible: Cible, id: string, resume: string, motif: string, rang: number): void {
   void envoyerLot({ uid: u.uid, action: "annulation demandée", objet: `${cible}/${id}`, resume: `Annulation : ${resume}`, donnees: { motif } }, (lot, lien) =>
     lot.set(doc(db, "demandes_finances", id), { cible, motif: motif.trim(), demandeePar: u.uid, demandeeParNom: auNom(u).nom, le: serverTimestamp(), rang, ...lien }));
+  signaler(u.uid, "annulation_finance", id);
 }
 
 /** Le secrétaire général décide en déclarant l'absence du Directeur exécutif. */

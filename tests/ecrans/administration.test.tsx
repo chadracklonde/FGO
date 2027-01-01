@@ -7,9 +7,12 @@ import { Sauvegarde } from "../../src/ecrans/parametres/Sauvegarde";
 import { Utilisateurs } from "../../src/ecrans/parametres/Utilisateurs";
 import { afficher, membre } from "./outils";
 
+const lot2 = vi.hoisted(() => ({ lierCompte: vi.fn(async () => {}), actualiserAnnuaire: vi.fn(async () => {}) }));
 const faux = vi.hoisted(() => ({ useListe: vi.fn(), creerCompte: vi.fn(), modifierCompte: vi.fn(), retirerAppareil: vi.fn(), sauvegarder: vi.fn(), envoyerLien: vi.fn(), seDeconnecter: vi.fn(), telecharger: vi.fn() }));
 vi.mock("../../src/donnees/administration", () => faux);
 vi.mock("../../src/donnees/utilisateurs", () => faux);
+vi.mock("../../src/donnees/agents", () => ({ lierCompte: lot2.lierCompte }));
+vi.mock("../../src/donnees/messagerie", () => ({ actualiserAnnuaire: lot2.actualiserAnnuaire }));
 vi.mock("../../src/donnees/compte", () => faux);
 vi.mock("../../src/composants/partage", () => faux);
 
@@ -102,4 +105,16 @@ test("la sauvegarde se télécharge et signale son retard", async () => {
   expect(screen.getByText(/Aucune sauvegarde/)).toBeTruthy();
   await cliquer("Télécharger la sauvegarde");
   expect(faux.telecharger).toHaveBeenCalledWith("sauvegarde-fgo-2027-01-01.json", ["{}"], "application/json");
+});
+
+test("l'annuaire suit les comptes, et un compte se lie à un agent", async () => {
+  faux.useListe.mockImplementation((nom: string) => ({ liste: { ...listes, annuaire: [], agents: [{ id: "a1", nom: "Agent", postnom: "", prenom: "Démo", matricule: "AG-E-001" }], agents_comptes: [] }[nom], erreur: false }));
+  lot2.actualiserAnnuaire.mockClear();
+  afficher(<Utilisateurs />, "superadmin");
+  const [uid, ecarts] = lot2.actualiserAnnuaire.mock.calls[0] as unknown as [string, { uid: string }[]];
+  expect(uid).toBe("u1");
+  expect(ecarts.map((p) => p.uid)).toEqual(comptes.map((c) => c.id));
+  await cliquer(/Secrétaire Démo/);
+  await userEvent.selectOptions(screen.getByLabelText("Agent qui se sert de ce compte"), "a1");
+  expect(lot2.lierCompte).toHaveBeenCalledWith("u1", "u2", "a1");
 });

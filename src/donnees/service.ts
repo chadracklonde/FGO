@@ -6,6 +6,7 @@ import { prochainNumero } from "./appareil";
 import { auNom } from "./assistance";
 import { codeAleatoire, decision, envoyerLot, nouvelId } from "./envoi";
 import { db } from "./firebase";
+import { signaler } from "./signaux";
 
 function poserCarte(lot: WriteBatch, u: Utilisateur, a: Agent, photo: string, delivreeLe: string, expireLe: string): CarteDeService {
   const code = codeAleatoire();
@@ -14,6 +15,7 @@ function poserCarte(lot: WriteBatch, u: Utilisateur, a: Agent, photo: string, de
   const carte = { agentId: a.id, numero, etat: "active" as const, delivreeLe, expireLe, copie };
   lot.set(doc(db, "cartes_service", code), { ...carte, creePar: u.uid, le: serverTimestamp() });
   lot.set(doc(db, "services_publics", code), copie);
+  signaler(u.uid, "carte_service", code);
   return { code, ...carte };
 }
 

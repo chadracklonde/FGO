@@ -6,12 +6,12 @@ import type { Utilisateur } from "../domaine/roles";
 import { ecrireEnLigne, exigerConnexion, nouvelId } from "./envoi";
 import { db } from "./firebase";
 
-/** Suit une collection réservée au super admin. `tri` : champ d'instant, du plus récent au plus ancien. */
-export function useListe<T>(nom: string, tri?: string, nombre?: number): { liste: T[] | undefined; erreur: boolean } {
+/** Suit une collection réservée au super admin. `tri` : champ d'instant, du plus récent au plus ancien. Sans nom, rien n'est lu. */
+export function useListe<T>(nom: string | null, tri?: string, nombre?: number): { liste: T[] | undefined; erreur: boolean } {
   const [etat, setEtat] = useState<{ liste: T[] | undefined; erreur: boolean }>({ liste: undefined, erreur: false });
   useEffect(
     () =>
-      onSnapshot(
+      nom === null ? undefined : onSnapshot(
         query(collection(db, nom), ...(tri ? [orderBy(tri, "desc")] : []), ...(nombre ? [limit(nombre)] : [])),
         (s) => setEtat({ liste: s.docs.map((d) => ({ ...Object.fromEntries(Object.entries(d.data({ serverTimestamps: "estimate" })).map(([k, v]) => [k, v instanceof Timestamp ? v.toMillis() : v])), id: d.id }) as T), erreur: false }),
         () => setEtat((e) => ({ ...e, erreur: true })),

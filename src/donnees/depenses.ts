@@ -7,6 +7,7 @@ import { prochainNumero } from "./appareil";
 import { auNom } from "./assistance";
 import { envoyerLot, nouvelId } from "./envoi";
 import { db } from "./firebase";
+import { signaler } from "./signaux";
 
 export type NatureDePiece = "facture" | "bon";
 
@@ -47,6 +48,7 @@ export function saisirDepense(u: Utilisateur, s: SaisieDepense & { montant: numb
     }
     joindre?.(lot, id);
   });
+  signaler(u.uid, "depense", id);
   return d;
 }
 

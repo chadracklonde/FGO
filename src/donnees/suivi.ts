@@ -1,4 +1,4 @@
-import { collection, doc, onSnapshot, orderBy, query, where, type Query } from "firebase/firestore";
+import { collection, doc, limit, onSnapshot, orderBy, query, where, type Query } from "firebase/firestore";
 import { useEffect, useMemo, useState } from "react";
 import type { Agent, Conditions, Conge } from "../domaine/agents";
 import type { Assistance, AuNomDe, Portee } from "../domaine/assistance";
@@ -117,9 +117,39 @@ export function useMessagerie(uid: string, actif: boolean) {
   return annuaire && conversations && sujets && lectures ? { annuaire, conversations, sujets, lectures } : null;
 }
 
+/** Le serveur refuse l'écoute d'une conversation née hors ligne tant qu'il ne l'a pas reçue : on recommence. */
+function ecouterFil(q: Query, recevoir: (liste: Message[]) => void): () => void {
+  let arret = () => {};
+  let attente: ReturnType<typeof setTimeout> | undefined;
+  const lancer = () => {
+    arret = onSnapshot(
+      q,
+      (s) => recevoir(s.docs.map((d) => ({ ...lireDoc(d.data({ serverTimestamps: "estimate" })), id: d.id }) as Message)),
+      () => { attente = setTimeout(lancer, 5000); },
+    );
+  };
+  lancer();
+  return () => { clearTimeout(attente); arret(); };
+}
+
 /** Messages d'une conversation qui existe déjà, ou réponses d'un sujet, du plus ancien au plus récent. */
 export function useMessages(chemin: `conversations/${string}/messages` | `sujets/${string}/reponses` | null): Message[] | null {
   const [recus, setRecus] = useState<{ chemin: string; liste: Message[] } | null>(null);
-  useEffect(() => (chemin ? ecouter(query(collection(db, chemin), orderBy("le")), "id", (liste) => setRecus({ chemin, liste: liste as Message[] })) : undefined), [chemin]);
+  useEffect(() => (chemin ? ecouterFil(query(collection(db, chemin), orderBy("le")), (liste) => setRecus({ chemin, liste })) : undefined), [chemin]);
   return recus && recus.chemin === chemin ? recus.liste : null;
+}
+
+/** Messages lus par conversation pour la liste : assez pour l'aperçu et les non lus, sans épuiser les lectures gratuites. */
+export const NOMBRE_DE_DERNIERS = 10;
+
+/** Derniers messages de chaque conversation, ou dernières réponses de chaque sujet, du plus ancien au plus récent. */
+export function useDerniers(genre: "conversations" | "sujets", ids: string[]): Record<string, Message[]> {
+  const [recus, setRecus] = useState<Record<string, Message[]>>({});
+  const cle = [...ids].sort().join();
+  useEffect(() => {
+    const arrets = (cle ? cle.split(",") : []).map((id) =>
+      ecouterFil(query(collection(db, genre, id, genre === "sujets" ? "reponses" : "messages"), orderBy("le", "desc"), limit(NOMBRE_DE_DERNIERS)), (liste) => setRecus((x) => ({ ...x, [id]: [...liste].reverse() }))));
+    return () => arrets.forEach((f) => f());
+  }, [genre, cle]);
+  return recus;
 }

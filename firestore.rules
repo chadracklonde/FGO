@@ -976,5 +976,83 @@ service cloud.firestore {
         && exists(chemin('validations_service', request.resource.data.code))
         && get(chemin('cartes_service', request.resource.data.code)).data.etat == 'active';
     }
+
+    // --- Messagerie et forum. Le super admin ne lit que ses propres conversations.
+
+    function texteDeMessage(t) {
+      return t is string && t.size() > 0 && t.size() <= 4000;
+    }
+    function signeDernier(d) {
+      return d.dernierPar == request.auth.uid && d.dernierLe == request.time;
+    }
+
+    // Noms et adresses de l'équipe, copiés des comptes.
+    match /annuaire/{uid} {
+      function conforme(p, compte) {
+        return p.nom == compte.nom && p.email == compte.email && p.role == compte.role && p.actif == (compte.actif && compte.role != null);
+      }
+      allow read: if actif();
+      allow create, update: if administre()
+        && request.resource.data.keys().hasOnly(['nom', 'email', 'role', 'actif'])
+        && conforme(request.resource.data, getAfter(chemin('utilisateurs', uid)).data);
+    }
+
+    match /conversations/{id} {
+      function membresPermis(d) {
+        return d.membres is list && request.auth.uid in d.membres
+          && d.membres.size() == d.membres.toSet().size() && d.membres.size() >= 2 && d.membres.size() <= 50;
+      }
+      allow read: if actif() && request.auth.uid in resource.data.membres;
+      allow create: if actif()
+        && request.resource.data.keys().hasOnly(['type', 'titre', 'membres', 'creePar', 'dernierLe', 'dernierPar'])
+        && membresPermis(request.resource.data) && signeDernier(request.resource.data)
+        && (request.resource.data.type == 'duo'
+          ? request.resource.data.titre == '' && !('creePar' in request.resource.data)
+            && request.resource.data.membres.size() == 2
+            && request.resource.data.membres[0] < request.resource.data.membres[1]
+            && id == request.resource.data.membres[0] + '_' + request.resource.data.membres[1]
+          : request.resource.data.type == 'groupe' && id.matches('^[A-Za-z0-9]{20}$')
+            && texteCourt(request.resource.data.titre, 1)
+            && request.resource.data.creePar == request.auth.uid);
+      allow update: if actif() && request.auth.uid in resource.data.membres
+        && (champsModifies().hasOnly(['dernierLe', 'dernierPar']) && signeDernier(request.resource.data)
+          || resource.data.type == 'groupe' && resource.data.creePar == request.auth.uid
+            && champsModifies().hasOnly(['titre', 'membres'])
+            && membresPermis(request.resource.data) && texteCourt(request.resource.data.titre, 1));
+
+      match /messages/{message} {
+        allow read: if actif() && request.auth.uid in get(chemin('conversations', id)).data.membres;
+        allow create: if actif()
+          && request.resource.data.keys().hasOnly(['texte', 'par', 'le'])
+          && texteDeMessage(request.resource.data.texte)
+          && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
+          && request.auth.uid in getAfter(chemin('conversations', id)).data.membres
+          && signeDernier(getAfter(chemin('conversations', id)).data);
+      }
+    }
+
+    match /sujets/{id} {
+      allow read: if actif();
+      allow create: if actif()
+        && request.resource.data.keys().hasOnly(['titre', 'texte', 'par', 'creeLe', 'dernierLe', 'dernierPar'])
+        && texteCourt(request.resource.data.titre, 1) && texteDeMessage(request.resource.data.texte)
+        && request.resource.data.par == request.auth.uid && request.resource.data.creeLe == request.time
+        && signeDernier(request.resource.data);
+      allow update: if actif() && champsModifies().hasOnly(['dernierLe', 'dernierPar']) && signeDernier(request.resource.data);
+
+      match /reponses/{reponse} {
+        allow read: if actif();
+        allow create: if actif()
+          && request.resource.data.keys().hasOnly(['texte', 'par', 'le'])
+          && texteDeMessage(request.resource.data.texte)
+          && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
+          && signeDernier(getAfter(chemin('sujets', id)).data);
+      }
+    }
+
+    match /lectures/{uid} {
+      allow get: if actif() && uid == request.auth.uid;
+      allow create, update: if actif() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['vus']);
+    }
   }
 }

@@ -1107,7 +1107,8 @@ service cloud.firestore {
             ? math.abs(m.montantDe - m.montantVers * 100.0 / m.taux) <= 1
             : math.abs(m.montantVers - m.montantDe * 100.0 / m.taux) <= 1);
       }
-      allow read: if voitFinances();
+      // Le chargé des projets ne voit que le reversement du compte d'un projet.
+      allow read: if voitFinances() || aRole(['charge_projets']) && resource.data.get('projetId', '') != '';
       allow create: if saisitFinances()
         && request.resource.data.keys().hasOnly(['type', 'de', 'vers', 'montantDe', 'montantVers', 'taux', 'date', 'annee', 'libelle', 'saisiPar', 'creeLe'])
         && request.resource.data.saisiPar == request.auth.uid
@@ -1120,15 +1121,16 @@ service cloud.firestore {
         && request.resource.data.taux is number && request.resource.data.taux > 0
         && texteCourt(request.resource.data.libelle, 0)
         && sommesCoherentes(request.resource.data);
-      // Vers un compte spécial : l'argent part avec l'approbation du virement, le jour même.
+      // Vers ou depuis un compte spécial : l'argent part avec l'approbation du virement, le jour même.
       allow create: if virementExecute(id, request.resource.data);
       function virementExecute(id, m) {
         let v = get(chemin('virements', id)).data;
         let d = getAfter(chemin('decisions_virements', id)).data;
         return d.approuve == true && d.par == request.auth.uid && d.le == request.time
-          && m.keys().hasOnly(['type', 'de', 'vers', 'montantDe', 'montantVers', 'taux', 'date', 'annee', 'libelle', 'saisiPar', 'creeLe'])
+          && m.keys().hasOnly(['type', 'de', 'vers', 'montantDe', 'montantVers', 'taux', 'date', 'annee', 'libelle', 'projetId', 'saisiPar', 'creeLe'])
+          && m.get('projetId', null) == v.get('projetId', null)
           && m.type == 'virement' && m.de == v.de && m.vers == v.vers && m.montantDe == v.montant && m.montantVers == v.montant && m.taux == v.taux
-          && m.libelle == 'Alimentation du compte spécial' && m.saisiPar == v.par && m.creeLe == request.time
+          && m.libelle == ('motif' in v ? 'Reversement : ' + v.motif : 'Alimentation du compte spécial') && m.saisiPar == v.par && m.creeLe == request.time
           && datePassee(m.date) && m.annee == anneeDe(m.date);
       }
     }
@@ -1174,14 +1176,24 @@ service cloud.firestore {
       allow read: if voitFinances();
       allow create: if decisionValable(request.resource.data, compteDemande(id), compteDemande(id).par, false, chemin('avis_comptes', id), 0);
     }
-    // Virement d'un compte général vers un compte spécial de même devise.
+    // Virement entre un compte général et un compte spécial de même devise : alimentation, ou reversement du reste.
     match /virements/{id} {
+      // Un reversement porte son motif. Depuis le compte d'un projet, l'accord du bailleur est joint ou mentionné.
+      function reverse(v) {
+        return compteValide(v.vers) && specialOuvert(v.de)
+          && texteCourt(v.motif, 1) && texteCourt(v.accord, 0)
+          && v.projetId == compteDemande(v.de).projetId
+          && v.piece == existsAfter(chemin('pieces_virements', id))
+          && (v.projetId == null || v.piece || texteCourt(v.accord, 1));
+      }
       allow read: if voitFinances();
       allow create: if saisitFinances()
-        && request.resource.data.keys().hasOnly(['de', 'vers', 'montant', 'taux', 'par', 'parNom', 'le', 'pour', 'assistance'])
+        && request.resource.data.keys().hasOnly(['de', 'vers', 'montant', 'taux', 'motif', 'accord', 'piece', 'projetId', 'par', 'parNom', 'le', 'pour', 'assistance'])
         && agitAvecNom(request.resource.data, ['comptable'], request.resource.data.parNom)
         && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
-        && compteValide(request.resource.data.de) && specialOuvert(request.resource.data.vers)
+        && (compteValide(request.resource.data.de)
+          ? specialOuvert(request.resource.data.vers) && !request.resource.data.keys().hasAny(['motif', 'accord', 'piece', 'projetId'])
+          : reverse(request.resource.data))
         && request.resource.data.de.split('_')[1] == request.resource.data.vers.split('_')[1]
         && request.resource.data.montant is int && request.resource.data.montant > 0
         && request.resource.data.taux is number && request.resource.data.taux > 0;
@@ -1193,7 +1205,16 @@ service cloud.firestore {
       allow read: if voitFinances();
       allow create: if decisionValable(request.resource.data, demande(), demande().par, false, chemin('avis_virements', id), 0)
         && (request.resource.data.approuve == false
-          || specialOuvert(demande().vers) && getAfter(chemin('mouvements', id)).data.creeLe == request.time);
+          || specialOuvert(compteValide(demande().de) ? demande().vers : demande().de) && getAfter(chemin('mouvements', id)).data.creeLe == request.time);
+    }
+    // Justificatif d'un reversement, ou accord du bailleur.
+    match /pieces_virements/{id} {
+      allow read: if voitFinances();
+      allow create: if saisitFinances() && request.resource.data.keys().hasOnly(['image', 'par', 'le'])
+        && imageLegere(request.resource.data.image)
+        && request.resource.data.par == request.auth.uid && request.resource.data.le == request.time
+        && getAfter(chemin('virements', id)).data.par == request.auth.uid && getAfter(chemin('virements', id)).data.le == request.time
+        && getAfter(chemin('virements', id)).data.piece == true;
     }
     // Justificatif d'une recette versée directement sur un compte spécial.
     match /pieces_recettes/{id} {
@@ -1549,7 +1570,8 @@ service cloud.firestore {
     match /depenses_rapports/{id} {
       allow read: if voitFinances() || aRole(['charge_projets']);
       allow create: if tientProjets()
-        && request.resource.data.keys().hasOnly(['lignes', 'cents'])
+        && request.resource.data.keys().hasOnly(['lignes', 'cents', 'reversements'])
+        && request.resource.data.get('reversements', []) is list && request.resource.data.get('reversements', []).size() <= 200
         && request.resource.data.lignes is list && request.resource.data.lignes.size() <= 2000
         && request.resource.data.cents is int && request.resource.data.cents >= 0
         && getAfter(chemin('rapports', id)).data.type == 'projet'

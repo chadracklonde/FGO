@@ -63,7 +63,7 @@ export const COLLECTIONS_DES_ORIENTATIONS = [
   "beneficiaires", "suivis", "associations_feminines", "aides", "decharges", "accompagnements", "formations", "validations_sociales", "statistiques_sociales",
   "proces_verbaux", "copies_conseil", "actes", "validations_actes", "courriers", "copies_courriers", "archives", "copies_archives",
   "donateurs", "dons", "pieces_dons", "achats", "biens", "sorties", "avis_sorties", "decisions_sorties", "inventaires", "pointages", "envois",
-  "comptes_speciaux", "noms_comptes", "decisions_comptes", "virements", "decisions_virements", "pieces_recettes",
+  "comptes_speciaux", "noms_comptes", "decisions_comptes", "virements", "decisions_virements", "pieces_virements", "pieces_recettes",
 ] as const;
 
 /** Dossiers d'enfants et de familles : seuls la chargée genre et le Directeur exécutif les lisent. Ils ne vont dans aucune sauvegarde. */

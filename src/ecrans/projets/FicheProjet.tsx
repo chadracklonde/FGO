@@ -8,7 +8,7 @@ import type { CompteSpecial } from "../../domaine/comptes-speciaux";
 import type { Controle } from "../../domaine/controle";
 import type { Depense } from "../../domaine/depenses";
 import { depensesDuProjet, nomDePeriode, tableurDesDepenses } from "../../domaine/depenses-projet";
-import type { Ecriture } from "../../domaine/livre";
+import type { Ecriture, Mouvement } from "../../domaine/livre";
 import { aujourdhui, formatDate } from "../../domaine/mois";
 import { formatMontant, formatUsd, lireMontant } from "../../domaine/montants";
 import { equivalent, lireNombre } from "../finances/commun";
@@ -21,12 +21,12 @@ import { useListe } from "../../donnees/administration";
 import { agir, auNom } from "../../donnees/assistance";
 import { useMagasin } from "../../donnees/magasin";
 import { ajouterMesure, demanderFinancement, enregistrerActivite, enregistrerIndicateur, enregistrerProjet, transmettreRapport, validerActivite } from "../../donnees/projets";
-import { DepensesImprimees, TableDesDepenses } from "../../impressions/Depenses";
+import { DepensesImprimees, Reversements, TableDesDepenses } from "../../impressions/Depenses";
 import { imprimer } from "../../impressions/imprimer";
 import { Cadre, EtatDeValidation, leJour, Ligne, Puces, SuiteDeValidation, useChamps, useMessage, Valider } from "../modules/commun";
 import { Chiffrage, DepensesDeLaPeriode, RapportsTransmis, telechargerRapport } from "../modules/Rapports";
 import { Financement } from "./Financement";
-import { CLASSES_PROJET, imputeAu, useImputees, voitDepenses } from "./Projets";
+import { CLASSES_PROJET, imputeAu, useImputees, useReversements, voitDepenses } from "./Projets";
 
 export function FicheProjet({ id }: { id: string | null }) {
   const { utilisateur: u } = useMagasin();
@@ -57,7 +57,8 @@ function Contenu({ p }: { p: Projet }) {
   // Un compte spécial s'affiche par son nom chez qui lit les finances, et par son type chez le chargé des projets.
   const { liste: speciaux } = useListe<CompteSpecial>(peutVoirFinances(u) ? "comptes_speciaux" : null);
   nommerComptes(speciaux ?? []);
-  const payees = imputees && demandees ? { imputees, demandees } : null;
+  const reversements = useReversements(u);
+  const payees = imputees && demandees && reversements ? { imputees, demandees, reversements } : null;
   const tient = peutTenirProjets(u);
   const siennes = activites.filter((a) => a.projetId === p.id).sort((a, b) => b.date.localeCompare(a.date));
   const siens = indicateurs.filter((i) => i.projetId === p.id);
@@ -279,6 +280,7 @@ function NouvelleMesure({ i }: { i: Indicateur }) {
 
 interface Payees {
   imputees: Ecriture[];
+  reversements: Mouvement[];
   demandees: Depense[];
 }
 
@@ -293,7 +295,7 @@ function Depenses({ p, payees }: { p: Projet; payees: Payees | null }) {
     setImpression(false);
   }, [impression]);
   if (!payees) return <div className="card">Chargement des dépenses.</div>;
-  const r = depensesDuProjet(p.id, payees.imputees, payees.demandees, periode);
+  const r = depensesDuProjet(p.id, payees.imputees, payees.demandees, periode, payees.reversements);
   const nom = nomDeFichier(`depenses ${p.nom}`, [periode.de, periode.a].filter(Boolean).join(" ")).replace(/html$/, "csv");
   return (
     <div className="card">
@@ -305,7 +307,8 @@ function Depenses({ p, payees }: { p: Projet; payees: Payees | null }) {
       <p className="note">Sans date, toutes les dépenses payées.</p>
       {r.lignes.length ? <div className="defile"><TableDesDepenses r={r} /></div> : <p>Aucune dépense payée.</p>}
       <div className="dl"><b>Total</b><b className="num">{formatUsd(r.cents)}</b></div>
-      {r.lignes.length > 0 && (
+      <Reversements r={r} />
+      {r.lignes.length + r.reversements!.length > 0 && (
         <div className="row" style={{ gap: 8 }}>
           <button type="button" className="btn s" onClick={() => telecharger(nom, tableurDesDepenses(r), "text/csv;charset=utf-8")}>Exporter vers un tableur</button>
           <button type="button" className="btn s" onClick={() => setImpression(true)}>Document à imprimer (PDF)</button>
@@ -373,7 +376,7 @@ function Technique({ p, payees, chiffres }: { p: Projet; payees: Payees | null; 
   const { liste: controles = [] } = useListe<Controle>(peutVoirControle(u) || u.role === "charge_projets" ? "controles" : null, undefined, undefined, "rapports");
   const { s, lier, poser } = useChamps({ periode: periodes[0]!.nom, texte: "" }, message.effacer);
   const r = { type: "projet" as const, projetId: p.id, periode: s.periode, texte: s.texte.trim(), chiffres };
-  const depenses = payees && depensesDuProjet(p.id, payees.imputees, payees.demandees, periodes.find((x) => x.nom === s.periode));
+  const depenses = payees && depensesDuProjet(p.id, payees.imputees, payees.demandees, periodes.find((x) => x.nom === s.periode), payees.reversements);
   const incomplet = () => message.refuser([...(r.texte ? [] : ["Écrivez les résultats et les difficultés."]), ...(depenses ? [] : ["Les dépenses du projet arrivent. Recommencez dans un instant."])]);
   return (
     <div className="cote">

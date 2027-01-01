@@ -3,9 +3,10 @@ import { useAction } from "../../composants/action";
 import { NotesAssistance } from "../../composants/Assistance";
 import { ActionsDuCircuit, SuiteDuCircuit } from "../../composants/Circuit";
 import { telecharger } from "../../composants/partage";
+import { VoirImage } from "../../composants/Image";
 import { deviseDuCompte, estSpecial, lieuDuCompte, nomDuCompte, nomDuLieu, type CompteId } from "../../domaine/comptes";
 import {
-  controlerNom, controlerVirement, equivalentEstime, ETATS_DU_COMPTE, etatDuCompte, lignesDeSituation, obstaclesALaFermeture, situationEnTableur, situationGenerale, texteDuVirement, virementsEnAttente,
+  controlerNom, controlerReversement, controlerVirement, equivalentEstime, estReversement, ETATS_DU_COMPTE, etatDuCompte, lignesDeSituation, obstaclesALaFermeture, situationEnTableur, situationGenerale, texteDuVirement, virementsEnAttente,
   type CompteSpecial, type EtatDuCompte, type SituationGenerale, type Virement,
 } from "../../domaine/comptes-speciaux";
 import { aujourdhui, formatDate, formatInstant } from "../../domaine/mois";
@@ -18,7 +19,7 @@ import type { Devise } from "../../domaine/types";
 import { dernierTauxDate, type Caisse } from "../../domaine/versement";
 import { useListe } from "../../donnees/administration";
 import { agir } from "../../donnees/assistance";
-import { demanderVirement, executerVirement, fermerCompte, ouvrirCompte, recetteDirecte, renommerCompte } from "../../donnees/comptes-speciaux";
+import { demanderReversement, demanderVirement, executerVirement, fermerCompte, ouvrirCompte, recetteDirecte, renommerCompte } from "../../donnees/comptes-speciaux";
 import { reduireSouche } from "../../donnees/images";
 import { useMagasin } from "../../donnees/magasin";
 import { PageA4 } from "../../impressions/A4";
@@ -29,7 +30,7 @@ import { BoutonPhoto, CadreFinances, comptesActifs, depensesEtats, OptionsDeComp
 
 export const Comptes = () => <CadreFinances titre="Comptes" chemin="/finances/comptes">{(f) => <Contenu f={f} />}</CadreFinances>;
 
-type Vue = "comptes" | "ouvrir" | "alimenter" | "payer";
+type Vue = "comptes" | "ouvrir" | "alimenter" | "payer" | "reverser";
 type Argent = ReturnType<typeof useDisponible>;
 interface Partie { f: Finances; argent: Argent; projet: (id: string | null) => string }
 
@@ -42,11 +43,12 @@ function Contenu({ f }: { f: Finances }) {
   const saisit = peutSaisirFinances(u);
   return (
     <>
-      {saisit ? <Puces nom="Vue" choix={[["comptes", "Comptes"], ["ouvrir", "Ouvrir un compte"], ["alimenter", "Alimenter"], ["payer", "Payer une dépense"]] as const} actif={vue} choisir={setVue} />
+      {saisit ? <Puces nom="Vue" choix={[["comptes", "Comptes"], ["ouvrir", "Ouvrir un compte"], ["alimenter", "Alimenter"], ["payer", "Payer une dépense"], ["reverser", "Reverser le reste"]] as const} actif={vue} choisir={setVue} />
         : (u.role === "president" || u.role === "tresorier") && <p className="note">Consultation seule.</p>}
       {vue === "comptes" && <Liste {...partie} />}
       {vue === "ouvrir" && <Ouvrir f={f} projets={projets} />}
       {vue === "alimenter" && <Alimenter {...partie} />}
+      {vue === "reverser" && <Reverser {...partie} />}
       {vue === "payer" && <Payer {...partie} />}
     </>
   );
@@ -135,20 +137,25 @@ function Liste(p: Partie) {
   );
 }
 
-function AVirer({ f, argent, v }: Partie & { v: Virement; dit: (t: string) => void }) {
+function AVirer({ f, argent, projet, v }: Partie & { v: Virement; dit: (t: string) => void }) {
   const { enLigne } = useMagasin();
   const devise = deviseDuCompte(v.de);
-  const ouvert = f.comptes.some((c) => c.id === v.vers && c.actif);
+  const rend = estReversement(v);
+  const ouvert = f.comptes.some((c) => c.id === (rend ? v.de : v.vers) && c.actif);
   return (
     <div className="card">
-      <div className="mt"><b className="num">{formatMontant(v.montant, devise)}</b><span className="tag warn">En attente</span></div>
+      <div className="mt"><b className="num">{rend && "Reversement : "}{formatMontant(v.montant, devise)}</b><span className="tag warn">En attente</span></div>
       <Ligne nom="De">{nomDuCompte(v.de)}</Ligne>
       <Ligne nom="Vers">{nomDuCompte(v.vers)}</Ligne>
+      {rend && <Ligne nom="Motif">{v.motif}</Ligne>}
+      {v.projetId && <Ligne nom="Projet">{projet(v.projetId)}</Ligne>}
+      {(v.projetId || v.accord) && <Ligne nom="Accord du bailleur">{v.accord || "Voir la pièce"}</Ligne>}
+      {v.piece && <VoirImage collection="pieces_virements" id={v.id} texte="Voir la pièce" nom="Justificatif du reversement" />}
       <p className="note">Demandé par {v.parNom}, le {formatDate(aujourdhui(new Date(v.le)))}. Cette somme ne peut pas servir à autre chose avant la décision.</p>
       <NotesAssistance objet={`virements/${v.id}`} dans={f.assistances} />
       <ActionsDuCircuit
-        objet={{ genre: "virements", id: v.id, nom: "demande de virement", auteur: v.par, executer: executerVirement(v) }}
-        seul haut={false} avis={undefined} decision={undefined} auteurs={[v.par, v.pour]} delegations={f.delegations} cents={0} verbes={["Approuver le virement", "Rejeter le virement"]}
+        objet={{ genre: "virements", id: v.id, nom: rend ? "demande de reversement" : "demande de virement", auteur: v.par, executer: executerVirement(v) }}
+        seul haut={false} avis={undefined} decision={undefined} auteurs={[v.par, v.pour]} delegations={f.delegations} cents={0} verbes={rend ? ["Approuver le reversement", "Rejeter le reversement"] : ["Approuver le virement", "Rejeter le virement"]}
         // Le solde seul : de deux virements qui dépassent ensemble la somme, le premier approuvé passe.
         verifier={() => [
           ...(argent.soldes[v.de] < v.montant ? ["Solde insuffisant sur le compte d'origine."] : []),
@@ -171,7 +178,7 @@ function Special({ f, argent, projet, c, etat, dit }: Partie & { c: CompteSpecia
   const decision = f.decisions_comptes.find((x) => x.id === c.id);
   const siennes = new Set([...f.ecritures.filter((e) => e.compte === c.id), ...f.mouvements.filter((m) => m.de === c.id || m.vers === c.id)].map((x) => x.id));
   const obstacles = obstaclesALaFermeture({
-    solde, virements: virementsEnAttente(f.virements, f.decisions_virements).filter((v) => v.vers === c.id).length,
+    solde, virements: virementsEnAttente(f.virements, f.decisions_virements).filter((v) => v.vers === c.id || v.de === c.id).length,
     annulations: f.demandes_finances.filter((x) => siennes.has(x.id) && etatDemande(x, f.decisions_finances.find((y) => y.id === x.id)) === "demande").length,
   });
   const saisit = peutSaisirFinances(u);
@@ -188,7 +195,7 @@ function Special({ f, argent, projet, c, etat, dit }: Partie & { c: CompteSpecia
       <div className="mt"><h3>{c.nom}</h3><span className={`tag ${CLASSES[etat]}`}>{ETATS_DU_COMPTE[etat]}</span></div>
       <Ligne nom="Type et devise">{nomDuLieu(lieuDuCompte(c.id))}, {devise}</Ligne>
       <Ligne nom="Projet">{projet(c.projetId)}</Ligne>
-      <Ligne nom="Solde"><span className="num">{etat === "attente" || etat === "rejete" ? "Aucune écriture" : formatMontant(solde, devise)}</span></Ligne>
+      <Ligne nom="Solde"><span className="num">{etat === "attente" || etat === "rejete" ? "Aucune écriture" : `${formatMontant(solde, devise)}${argent.bloque(c.id) > 0 ? `, dont ${formatMontant(argent.bloque(c.id), devise)} bloqués` : ""}`}</span></Ligne>
       <p className="note">Demandé par {c.parNom}, le {formatDate(aujourdhui(new Date(c.le)))}.{c.fermeLe !== null && ` Fermé le ${formatDate(aujourdhui(new Date(c.fermeLe)))}.`}</p>
       {decision && (decision.approuve ? <SuiteDuCircuit avis={undefined} decision={decision} /> : <p>Motif du rejet : {decision.motif}</p>)}
       <NotesAssistance objet={`comptes_speciaux/${c.id}`} dans={f.assistances} />
@@ -314,6 +321,55 @@ function Alimenter({ f, argent }: Partie) {
       <p className="note">{mode === "recette" ? "La recette est enregistrée directement sur le compte spécial, dans sa devise. Le Trésorier général peut la vérifier." : "Le virement est enregistré après l'approbation du Directeur exécutif. D'ici là, la somme est bloquée sur le compte d'origine."}</p>
       {message.affiche}
       <button type="button" className="btn" onClick={mode === "recette" ? enregistrer : demander}>{mode === "recette" ? "Enregistrer la recette" : "Envoyer au Directeur exécutif"}</button>
+    </div>
+  );
+}
+
+const enSaisie = (montant: number, devise: Devise) => (devise === "USD" ? (montant / 100).toFixed(2).replace(".", ",") : String(montant));
+
+function Reverser({ f, argent, projet }: Partie) {
+  const { utilisateur: u } = useMagasin();
+  const message = useMessage();
+  const { s, lier, poser, vider } = useChamps({ de: "", vers: "", montant: "", motif: "", accord: "" }, message.effacer);
+  const [piece, setPiece] = useState<string | null>(null);
+  const t = useTaux(f);
+  const ouverts = f.comptes.filter((c) => estSpecial(c.id) && c.actif).map((c) => c.id);
+  const de = s.de as CompteId;
+  const devise = s.de ? deviseDuCompte(de) : "USD";
+  const projetId = f.comptes_speciaux.find((c) => c.id === de)?.projetId ?? null;
+  const choisir = (c: string) => { setPiece(null); poser({ de: c, vers: "", accord: "", montant: c ? enSaisie(Math.max(0, argent.disponible(c as CompteId)), deviseDuCompte(c as CompteId)) : "" }); };
+
+  function demander() {
+    const montant = lireMontant(s.montant, devise);
+    const v = { de, vers: s.vers as CompteId, montant, motif: s.motif, accord: s.accord, projetId };
+    if (message.refuser([...controlerReversement({ ...v, piece: !!piece }, s.de ? argent.disponible(de) : 0), ...(!(t.taux > 0) || !t.confirme ? ["Saisissez et confirmez le taux du jour."] : [])])) return;
+    agir(u, peutSaisirFinances, () => {
+      demanderReversement(u, { ...v, montant: montant!, taux: t.taux }, piece);
+      vider(); setPiece(null); t.remettre();
+      message.ok("Demande envoyée au Directeur exécutif.");
+    });
+  }
+
+  if (!ouverts.length) return <div className="card">Aucun compte spécial ouvert.</div>;
+  return (
+    <div className="card">
+      <h2>Reverser le reste sur un compte général</h2>
+      <label className="f">Compte spécial<select value={s.de} onChange={(e) => choisir(e.target.value)}><option value="">Choisir</option><OptionsDeCompte comptes={ouverts} disponible={argent.disponible} /></select></label>
+      <label className="f">Compte général qui reçoit, même devise<select {...lier("vers")}><option value="">Choisir</option>{s.de && <OptionsDeCompte comptes={comptesActifs(f, devise)} />}</select></label>
+      <div className="g2 large"><label className="f">Montant ({devise})<input inputMode="decimal" {...lier("montant")} /></label>{t.champ}</div>
+      {t.confirmation}
+      <label className="f">Motif<input maxLength={250} placeholder="Exemple : fin du projet" {...lier("motif")} /></label>
+      {projetId && (
+        <>
+          <div className="al warn">Ce compte est lié à un projet : {projet(projetId)}. Le reversement suppose l'accord du bailleur. Joignez cet accord ou indiquez sa référence.</div>
+          <label className="f">Accord du bailleur (référence et date)<input maxLength={250} placeholder="Exemple : lettre du 10 décembre" {...lier("accord")} /></label>
+        </>
+      )}
+      <BoutonPhoto texte={piece ? "Reprendre la photo" : projetId ? "Photographier l'accord" : "Photographier un justificatif"} choisie={(x) => { setPiece(x); message.effacer(); }} reduire={reduireSouche} />
+      {piece && <p role="status" className="note">Pièce photographiée.</p>}
+      <p className="note">Le reversement n'est ni une recette ni une dépense. Il est enregistré après l'approbation du Directeur exécutif. D'ici là, la somme est bloquée sur le compte spécial, qui ne peut pas être fermé.</p>
+      {message.affiche}
+      <button type="button" className="btn" onClick={demander}>Envoyer au Directeur exécutif</button>
     </div>
   );
 }

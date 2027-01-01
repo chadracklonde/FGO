@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { depensesDuProjet, pageDesDepenses, tableurDesDepenses } from "../../src/domaine/depenses-projet";
 import { pageDuRapport } from "../../src/domaine/rapports";
 import type { Depense } from "../../src/domaine/depenses";
-import type { Ecriture } from "../../src/domaine/livre";
+import type { Ecriture, Mouvement } from "../../src/domaine/livre";
 
 const e = (o: Partial<Ecriture>): Ecriture => ({ id: "e1", type: "depense", rubrique: "fournitures", date: "2026-12-01", annee: 2026, montant: 12000, devise: "USD", taux: 2800, cents: 12000, compte: "caisse_usd", libelle: "Minerval", saisiPar: "c", projetId: "p", depenseId: o.id ?? "e1", ...o });
 const d = (o: Partial<Depense>) => ({ id: "e1", rubrique: "fournitures", beneficiaire: "École d'essai", ...o }) as Depense;
@@ -37,4 +37,15 @@ test("le rapport téléchargé joint la liste, échappée, avec son total", () =
   expect(pageDuRapport({ ...page, depenses: liste })).toMatch(/Dépenses de la période[\s\S]*120,00 \$/);
   expect(pageDuRapport(page)).not.toContain("Dépenses de la période");
   expect(pageDuRapport({ ...page, depenses: { lignes: [], cents: 0 } })).toContain("Aucune dépense payée pendant la période.");
+});
+
+test("le reversement paraît à part, hors du total des dépenses", () => {
+  const m = (o: Partial<Mouvement>): Mouvement => ({ id: "r1", type: "virement", de: "banque_usd_aaaaaaaaaaaaaaaaaaaa" as Mouvement["de"], vers: "banque_usd", montantDe: 5000, montantVers: 5000, taux: 2800, date: "2026-12-20", annee: 2026, libelle: "Reversement : fin du projet", saisiPar: "c", creeLe: 1, projetId: "p", ...o });
+  const r = depensesDuProjet("p", ecritures, depenses, { de: "2026-12-01", a: "2026-12-31" }, [m({}), m({ id: "r2", projetId: "autre" }), m({ id: "r3", date: "2026-11-30" })]);
+  expect(r.cents).toBe(12000);
+  expect(r.reversements).toMatchObject([{ motif: "fin du projet", cents: 5000 }]);
+  const lignes = tableurDesDepenses(r).split("\r\n");
+  expect(lignes.at(-2)).toBe("Total;;;;;;120;;");
+  expect(lignes.at(-1)).toMatch(/^20\/12\/2026;Reversement, hors total : fin du projet;;50;USD;2800;50;/);
+  expect(pageDesDepenses(r)).toMatch(/Total : 120,00 \$[\s\S]*Reversements de la période[\s\S]*fin du projet/);
 });

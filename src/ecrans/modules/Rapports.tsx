@@ -10,7 +10,7 @@ import { useListe } from "../../donnees/administration";
 import { agir, auNom } from "../../donnees/assistance";
 import { useMagasin } from "../../donnees/magasin";
 import { recevoirRapport } from "../../donnees/projets";
-import { TableDesDepenses } from "../../impressions/Depenses";
+import { Reversements, TableDesDepenses } from "../../impressions/Depenses";
 import { voitDepenses } from "../projets/Projets";
 import { leJour } from "./commun";
 
@@ -35,6 +35,7 @@ export const DepensesDeLaPeriode = ({ r }: { r: ListeDeDepenses }) => (
     <h4>Dépenses de la période</h4>
     {r.lignes.length ? <div className="defile"><TableDesDepenses r={r} /></div> : <p>Aucune dépense payée pendant la période.</p>}
     <div className="dl"><b>Total</b><b className="num">{formatUsd(r.cents)}</b></div>
+    <Reversements r={r} />
   </>
 );
 

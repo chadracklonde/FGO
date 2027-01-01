@@ -33,6 +33,8 @@ export interface Ecriture {
 /** Argent qui change de compte : ni recette ni dépense. */
 export interface Mouvement {
   id: string;
+  /** Reversement du compte d'un projet. */
+  projetId?: string;
   type: "virement" | "change";
   de: CompteId;
   vers: CompteId;

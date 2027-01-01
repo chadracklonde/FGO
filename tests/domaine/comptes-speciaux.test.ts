@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { comptesARapprocher } from "../../src/domaine/cloture";
 import { COMPTES, deviseDuCompte, lireComptes, nomDuCompte, nommerComptes, type CompteId } from "../../src/domaine/comptes";
-import { cleDuNom, comptesDePaiement, controlerNom, controlerVirement, etatDuCompte, lignesDeSituation, obstaclesALaFermeture, situationEnTableur, situationGenerale, sommesBloquees, type CompteSpecial, type Virement } from "../../src/domaine/comptes-speciaux";
+import { cleDuNom, comptesDePaiement, controlerNom, controlerReversement, controlerVirement, etatDuCompte, lignesDeSituation, obstaclesALaFermeture, situationEnTableur, situationGenerale, sommesBloquees, type CompteSpecial, type Virement } from "../../src/domaine/comptes-speciaux";
 import { etatAnnuel } from "../../src/domaine/etats";
 import { soldes, tenirLivre } from "../../src/domaine/livre";
 import { ecriture } from "../ecrans/outils-lot2";
@@ -44,6 +44,41 @@ test("un virement en attente bloque la somme d'origine jusqu'à la décision", (
   expect(controlerVirement({ de: "banque_usd", vers: A, montant: 5001 }, 30000 - 25000)).toEqual(["Solde insuffisant sur le compte d'origine."]);
   expect(controlerVirement({ de: "banque_usd", vers: A, montant: 5000 }, 5000)).toEqual([]);
   expect(controlerVirement({ de: "", vers: "", montant: null }, 0)).toHaveLength(3);
+});
+
+const reversement = (o: Partial<Virement> = {}) => virement({ id: "r1", de: A, vers: "banque_usd", montant: 6000, motif: "Fin du projet", accord: "", piece: false, projetId: null, ...o });
+
+test("un reversement demande un motif, et l'accord du bailleur si le compte est lié à un projet", () => {
+  const r = { de: A, vers: "banque_usd", montant: 6000, motif: "Fin du projet", accord: "", piece: false, projetId: null };
+  expect(controlerReversement(r, 6000)).toEqual([]);
+  expect(controlerReversement(r, 5999)).toEqual(["Solde insuffisant sur le compte spécial."]);
+  expect(controlerReversement({ ...r, motif: " " }, 6000)).toEqual(["Indiquez le motif."]);
+  const lie = { ...r, projetId: "p1" };
+  expect(controlerReversement(lie, 6000)).toEqual(["Joignez l'accord du bailleur, ou indiquez sa référence."]);
+  expect([controlerReversement({ ...lie, accord: "Lettre" }, 6000), controlerReversement({ ...lie, piece: true }, 6000)]).toEqual([[], []]);
+  expect(controlerReversement({ ...r, de: "", vers: "", montant: null, motif: "" }, 0)).toHaveLength(4);
+});
+
+test("un reversement en attente bloque la somme sur le compte spécial, sans la compter deux fois dans la situation", () => {
+  const comptes = lireComptes([], [{ id: A, ferme: false }]);
+  const bloquees = sommesBloquees([reversement()], []);
+  expect(bloquees.get(A)).toBe(6000);
+  const s = situationGenerale(soldes(livre(), comptes), bloquees, null);
+  expect([s.total.USD, s.reserve.USD, s.bloque.USD, s.aReverser.USD, s.disponible.USD]).toEqual([60000, 15000, 0, 6000, 45000]);
+  expect(lignesDeSituation(s)).toHaveLength(8);
+});
+
+test("un reversement exécuté déplace l'argent : ni recette ni dépense", () => {
+  const comptes = lireComptes([], [{ id: A, ferme: false }]);
+  const avec = tenirLivre({
+    ecritures: [ecriture({ compte: A, montant: 10000, cents: 10000 })],
+    mouvements: [{ id: "r1", type: "virement", de: A, vers: "banque_usd", montantDe: 10000, montantVers: 10000, taux: 2800, date: "2026-12-12", annee: 2026, libelle: "Reversement : fin", saisiPar: "u9", creeLe: 3 }],
+    exercices: [], annulees: new Map(), comptes,
+  }).lignes;
+  const e = etatAnnuel({ annee: 2026, lignes: avec, comptes, exercices: [], correspondance: {}, tauxCloture: 2800 });
+  expect(e.tresorerie.at(-1)).toMatchObject({ compte: A, entrees: 10000, internes: -10000, cloture: 0 });
+  expect(e.clotureCents).toBe(10000);
+  expect(soldes(avec, comptes).banque_usd).toBe(10000);
 });
 
 test("un compte lié à un projet ne paie que ce projet, un compte sans projet paie tout", () => {

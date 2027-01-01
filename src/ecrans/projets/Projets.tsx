@@ -4,7 +4,7 @@ import { controlerProjet, ETATS_PROJET, sommeImputee, totalPrevu, type EtatProje
 import { aujourdhui } from "../../domaine/mois";
 import { formatUsd } from "../../domaine/montants";
 import { LIBELLES, peutTenirProjets, peutVoirFinances, peutVoirProjets, type Utilisateur } from "../../domaine/roles";
-import type { Ecriture } from "../../domaine/livre";
+import type { Ecriture, Mouvement } from "../../domaine/livre";
 import { useListe } from "../../donnees/administration";
 import { useMagasin } from "../../donnees/magasin";
 import { enregistrerProjet } from "../../donnees/projets";
@@ -19,6 +19,13 @@ export function useImputees(u: Utilisateur): Ecriture[] | null {
   const { liste: ecritures } = useListe<Ecriture>(voit ? "ecritures" : null, undefined, undefined, "projets");
   const { liste: decisions } = useListe<{ id: string; approuve: boolean }>(voit ? "decisions_finances" : null);
   return ecritures && decisions ? ecritures.filter((e) => e.type === "depense" && !decisions.some((d) => d.id === e.id && d.approuve)) : null;
+}
+/** Reversements des comptes de projets, sans ceux dont l'annulation est approuvée. */
+export function useReversements(u: Utilisateur): Mouvement[] | null {
+  const voit = voitDepenses(u);
+  const { liste } = useListe<Mouvement>(voit ? "mouvements" : null, undefined, undefined, "projets");
+  const { liste: decisions } = useListe<{ id: string; approuve: boolean }>(voit ? "decisions_finances" : null);
+  return liste && decisions ? liste.filter((m) => !decisions.some((d) => d.id === m.id && d.approuve)) : null;
 }
 const AUCUNE = new Set<string>();
 export const imputeAu = (id: string, ecritures: Ecriture[]): number => sommeImputee(id, ecritures, AUCUNE);

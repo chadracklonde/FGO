@@ -1,5 +1,5 @@
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { deleteDoc, disableNetwork, doc, enableNetwork, getDoc, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
+import { collection, deleteDoc, disableNetwork, doc, enableNetwork, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { accepte, en, ouvrir, refuse, semer } from "./outils";
 
@@ -7,7 +7,7 @@ vi.mock("../../src/donnees/firebase", async () => (await import("./application")
 import type { CompteId } from "../../src/domaine/comptes";
 import { sommesBloquees, type CompteSpecial, type Virement } from "../../src/domaine/comptes-speciaux";
 import type { Depense } from "../../src/domaine/depenses";
-import { demanderVirement, executerVirement, fermerCompte, ouvrirCompte, recetteDirecte, renommerCompte } from "../../src/donnees/comptes-speciaux";
+import { demanderReversement, demanderVirement, executerVirement, fermerCompte, ouvrirCompte, recetteDirecte, renommerCompte } from "../../src/donnees/comptes-speciaux";
 import { payerDepense, saisirDepense } from "../../src/donnees/depenses";
 import { cloturer } from "../../src/donnees/finances";
 import { enregistrerMouvement, enregistrerRecette } from "../../src/donnees/operations";
@@ -107,6 +107,70 @@ test("virement : demandé par le comptable, exécuté avec l'approbation du Dire
   const w = demander("comptable"); await ok();
   await deciderVirement("sg", w, false); await ok();
   expect(await lire("mouvements")).toHaveLength(1);
+});
+
+const reverser = (uid: string, de: CompteId, o: Partial<Parameters<typeof demanderReversement>[1]> = {}, piece: string | null = null) =>
+  demanderReversement(comme(env, uid), { de, vers: "banque_usd", montant: 5000, taux: 2800, motif: "Reste du fonds", accord: "", projetId: null, ...o }, piece);
+
+test("reversement : demandé par le comptable avec un motif, exécuté avec l'approbation du Directeur exécutif", async () => {
+  const id = await ouvert();
+  for (const o of [{ vers: "banque_cdf" as const }, { vers: id }, { montant: 0 }, { motif: " " }, { projetId: "p1" }]) { reverser("comptable", id, o); await non(); }
+  for (const uid of ["directeur", "tresorier", "president", "projets"]) { reverser(uid, id); await non(); }
+  // Une alimentation ne se fait pas passer pour un reversement.
+  reverser("comptable", "banque_usd", { vers: id }); await non();
+  const v = reverser("comptable", id); await ok();
+  for (const uid of ["comptable", "president", "tresorier"]) { await deciderVirement(uid, v); await non(); }
+  await deciderVirement("directeur", v); await ok();
+  expect(await lire("mouvements")).toMatchObject([{ id: v, de: id, vers: "banque_usd", montantDe: 5000, montantVers: 5000, libelle: "Reversement : Reste du fonds" }]);
+  expect(await lire("ecritures")).toEqual([]);
+  const w = reverser("comptable", id, {}, image); await ok();
+  await accepte(getDoc(doc(en(env, "directeur"), "pieces_virements", w)));
+  await refuse(getDoc(doc(en(env, "projets"), "pieces_virements", w)));
+  await deciderVirement("sg", w, false); await ok();
+  expect(await lire("mouvements")).toHaveLength(1);
+});
+
+test("depuis le compte d'un projet, l'accord du bailleur est joint ou mentionné", async () => {
+  const id = await ouvert({ projetId: "p1" });
+  reverser("comptable", id, { projetId: "p1" }); await non();
+  reverser("comptable", id, { accord: "Lettre" }); await non();
+  reverser("comptable", id, { projetId: "p1" }, image); await ok();
+  const v = reverser("comptable", id, { projetId: "p1", accord: "Lettre du 10 décembre" }); await ok();
+  await deciderVirement("directeur", v); await ok();
+  const libre = reverser("comptable", await ouvert({ nom: "Fonds libre" })); await ok();
+  await deciderVirement("sg", libre); await ok();
+  // Le chargé des projets ne lit que le reversement de ce compte.
+  const p = en(env, "projets");
+  expect((await accepte(getDocs(query(collection(p, "mouvements"), where("projetId", ">", ""))))).docs.map((d) => d.id)).toEqual([v]);
+  await refuse(getDocs(collection(p, "mouvements")));
+  await refuse(getDoc(doc(p, "mouvements", libre)));
+});
+
+test("un reversement ne s'approuve plus depuis un compte fermé ; le super administrateur agit au nom de chacun", async () => {
+  const id = await ouvert();
+  reverser("admin", id); await non();
+  const v = demanderReversement(aider(env, "comptable"), { de: id, vers: "banque_usd", montant: 5000, taux: 2800, motif: "Reste", accord: "", projetId: null }, null); await ok();
+  trancher(aider(env, "directeur"), { genre: "virements", id: v, nom: "demande", auteur: "admin", executer: executerVirement(await virement(v)) }); await ok();
+  const w = reverser("comptable", id); await ok();
+  await fermerCompte(comme(env, "comptable"), { id, nom: "" });
+  await deciderVirement("directeur", w); await non();
+  await deciderVirement("directeur", w, false); await ok();
+  reverser("comptable", id); await non();
+});
+
+test("hors ligne, le reversement et sa pièce partent au retour du réseau ; la somme reste bloquée", async () => {
+  const id = await ouvert({ projetId: "p1" });
+  const u = comme(env, "comptable");
+  const { db: base } = await import("../../src/donnees/firebase");
+  await disableNetwork(base);
+  const v = demanderReversement(u, { de: id, vers: "banque_usd", montant: 5000, taux: 2800, motif: "Reste", accord: "", projetId: "p1" }, image);
+  const local = await getDoc(doc(base, "virements", v));
+  expect(sommesBloquees([{ ...(local.data() as Virement), id: v }], []).get(id)).toBe(5000);
+  expect(await lire("virements")).toEqual([]);
+  await enableNetwork(base);
+  await ok();
+  expect(sommesBloquees(await lire<Virement>("virements"), []).get(id)).toBe(5000);
+  expect(await lire("pieces_virements")).toMatchObject([{ id: v, image }]);
 });
 
 test("un virement ne s'approuve plus vers un compte fermé", async () => {

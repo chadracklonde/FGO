@@ -52,6 +52,11 @@ function Contenu({ f }: { f: Finances }) {
     const compte = entree?.vers ?? recette?.compte;
     return !!compte && estSpecial(compte) && argent.disponible(compte) < (entree?.montantVers ?? recette!.montant);
   };
+  // L'annulation d'un reversement remettrait de l'argent sur un compte fermé, qui ne se rouvre pas.
+  const ferme = (x: { id: string; cible: string }) => {
+    const de = x.cible === "mouvements" ? f.mouvements.find((m) => m.id === x.id)?.de : undefined;
+    return !!de && estSpecial(de) && !f.comptes.some((c) => c.id === de && c.actif);
+  };
   const detail = (d: Depense) => [nomDeRubrique(f, d.rubrique), d.devise === "USD" ? "dollars" : "francs", beneficiaire(d) && `payé à ${beneficiaire(d)}`].filter(Boolean).join(" · ");
   const objet = (id: string, cible: string) => {
     if (cible === "depenses") { const d = f.depenses.find((x) => x.id === id); return d && `${d.libelle}, ${formatMontant(d.montant, d.devise)}`; }
@@ -110,10 +115,11 @@ function Contenu({ f }: { f: Finances }) {
                 <p>Motif : {x.motif}</p>
                 <p className="note">Demandée par {x.demandeeParNom}, le {formatDate(aujourdhui(new Date(x.le)))}.</p>
                 {manque(x) && <div className="al warn">Cet argent est déjà dépensé : le compte spécial passerait sous zéro. Annulez d'abord la dépense.</div>}
+                {ferme(x) && <div className="al warn">Le compte spécial d'où venait cet argent est fermé. Refusez l'annulation.</div>}
                 {/* Sans le don, son reçu public ne serait pas marqué annulé. */}
                 {(x.cible !== "dons" || don(x)) && !manque(x) && peutApprouverAnnulation(u, x.demandeePar, x.pour) && (
                   <div className="row" style={{ gap: 8 }}>
-                    <button type="button" className="btn" onClick={() => agir(u, (y) => peutApprouverAnnulation(y, x.demandeePar, x.pour), () => x.cible === "dons" ? deciderAnnulationFinance(u, x, true, don(x)!.codePublic) : deciderAnnulationFinance(u, x, true))}>Approuver l'annulation</button>
+                    <button type="button" className="btn" disabled={ferme(x)} onClick={() => agir(u, (y) => peutApprouverAnnulation(y, x.demandeePar, x.pour), () => x.cible === "dons" ? deciderAnnulationFinance(u, x, true, don(x)!.codePublic) : deciderAnnulationFinance(u, x, true))}>Approuver l'annulation</button>
                     <button type="button" className="btn s" onClick={() => agir(u, (y) => peutApprouverAnnulation(y, x.demandeePar, x.pour), () => deciderAnnulationFinance(u, x, false))}>Refuser l'annulation</button>
                   </div>
                 )}

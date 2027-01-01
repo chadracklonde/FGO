@@ -19,17 +19,23 @@ export interface CompteSpecial extends AuNomDe {
   le: number;
 }
 
-/** Virement d'un compte général vers un compte spécial. L'argent ne bouge qu'à l'approbation. */
+/** Virement entre un compte général et un compte spécial : alimentation, ou reversement du reste. L'argent ne bouge qu'à l'approbation. */
 export interface Virement extends AuNomDe {
   id: string;
   de: CompteId;
   vers: CompteId;
   montant: number;
   taux: number;
+  /** Reversement seulement : pourquoi, et l'accord du bailleur si le compte est lié à un projet. */
+  motif?: string;
+  accord?: string;
+  piece?: boolean;
+  projetId?: string | null;
   par: string;
   parNom: string;
   le: number;
 }
+export const estReversement = (v: Pick<Virement, "de">): boolean => estSpecial(v.de);
 
 type Decisions = { id: string; approuve: boolean }[];
 
@@ -78,6 +84,18 @@ export function controlerVirement(v: { de: string; vers: string; montant: number
   return motifs;
 }
 
+/** Reste d'un compte spécial rendu à un compte général. `projetId` : le compte est lié à un projet. */
+export function controlerReversement(v: { de: string; vers: string; montant: number | null; motif: string; accord: string; piece: boolean; projetId: string | null }, disponible: number): string[] {
+  const motifs: string[] = [];
+  if (!v.de) motifs.push("Choisissez le compte spécial.");
+  if (!v.vers) motifs.push("Choisissez le compte général.");
+  if (!v.montant || v.montant < 0) motifs.push("Indiquez le montant.");
+  else if (v.de && v.montant > disponible) motifs.push("Solde insuffisant sur le compte spécial.");
+  if (!v.motif.trim()) motifs.push("Indiquez le motif.");
+  if (v.projetId && !v.accord.trim() && !v.piece) motifs.push("Joignez l'accord du bailleur, ou indiquez sa référence.");
+  return motifs;
+}
+
 /** Ce qui empêche de fermer un compte ; liste vide s'il peut l'être. `annulations` : demandes en attente sur ses opérations. */
 export const obstaclesALaFermeture = (d: { solde: number; virements: number; annulations: number }): string[] => [
   ...(d.solde ? ["Le solde n'est pas à zéro."] : []),
@@ -93,7 +111,10 @@ export interface SituationGenerale {
   lieux: ({ lieu: Caisse; nom: string } & ParDevise)[];
   total: ParDevise;
   reserve: ParDevise;
+  /** Alimentations en attente, sur les comptes généraux. */
   bloque: ParDevise;
+  /** Reversements en attente : cette somme est déjà dans la part réservée. */
+  aReverser: ParDevise;
   disponible: ParDevise;
   /** Dernier taux saisi, avec son jour. */
   taux: { taux: number; date: string } | null;
@@ -111,12 +132,13 @@ export function situationGenerale(soldes: Record<CompteId, number>, bloquees: Ma
   };
   const total = parDevise((_, solde) => solde);
   const reserve = parDevise((c, solde) => (estSpecial(c) ? solde : 0));
-  const bloque = parDevise((c) => bloquees.get(c) ?? 0);
+  const bloque = parDevise((c) => (estSpecial(c) ? 0 : bloquees.get(c) ?? 0));
+  const aReverser = parDevise((c) => (estSpecial(c) ? bloquees.get(c) ?? 0 : 0));
   const disponible = { USD: total.USD - reserve.USD - bloque.USD, CDF: total.CDF - reserve.CDF - bloque.CDF };
   const enCents = (x: ParDevise) => (!x.CDF ? x.USD : taux ? x.USD + Math.sign(x.CDF) * equivalentCents(Math.abs(x.CDF), "CDF", taux.taux) : null);
   return {
     lieux: (["caisse", "banque", "mobile"] as const).map((lieu) => ({ lieu, nom: nomDuLieu(lieu), ...parDevise((c, solde) => (lieuDuCompte(c) === lieu ? solde : 0)) })),
-    total, reserve, bloque, disponible, taux, totalCents: enCents(total), disponibleCents: enCents(disponible),
+    total, reserve, bloque, aReverser, disponible, taux, totalCents: enCents(total), disponibleCents: enCents(disponible),
   };
 }
 
@@ -124,6 +146,7 @@ export const lignesDeSituation = (s: SituationGenerale): [nom: string, somme: Pa
   ...s.lieux.map((l): [string, ParDevise] => [l.nom, l]),
   ["Total", s.total],
   ["dont comptes spéciaux (réservé)", s.reserve],
+  ...(s.aReverser.USD || s.aReverser.CDF ? [["dont reversements en attente (bloqué, compris dans le réservé)", s.aReverser] as [string, ParDevise]] : []),
   ["dont virements en attente (bloqué)", s.bloque],
   ["Disponible, hors réservé et bloqué", s.disponible],
 ];

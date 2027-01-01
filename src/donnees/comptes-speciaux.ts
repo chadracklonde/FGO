@@ -1,6 +1,6 @@
 import { doc, serverTimestamp, type WriteBatch } from "firebase/firestore";
 import { compteDe, nomDuCompte, type CompteId } from "../domaine/comptes";
-import { cleDuNom, texteDuVirement, type CompteSpecial, type Virement } from "../domaine/comptes-speciaux";
+import { cleDuNom, estReversement, texteDuVirement, type CompteSpecial, type Virement } from "../domaine/comptes-speciaux";
 import { aujourdhui } from "../domaine/mois";
 import { equivalentCents } from "../domaine/montants";
 import type { SaisieRecette } from "../domaine/operations";
@@ -61,11 +61,24 @@ export function demanderVirement(u: Utilisateur, s: Pick<Virement, "de" | "vers"
   return id;
 }
 
+/** Reste d'un compte spécial, rendu à un compte général après l'approbation du Directeur exécutif. Ni recette ni dépense. */
+export function demanderReversement(u: Utilisateur, s: Pick<Virement, "de" | "vers" | "montant" | "taux"> & { motif: string; accord: string; projetId: string | null }, image: string | null): string {
+  const id = nouvelId();
+  void envoyerLot({ uid: u.uid, action: "reversement demandé", objet: `virements/${id}`, resume: `Reversement : ${texteDuVirement(s)}`, donnees: s, image }, (lot, lien) => {
+    lot.set(doc(db, "virements", id), {
+      de: s.de, vers: s.vers, montant: s.montant, taux: s.taux, motif: s.motif.trim(), accord: s.accord.trim(), piece: !!image, projetId: s.projetId, ...signature(u), ...lien,
+    });
+    if (image) lot.set(doc(db, "pieces_virements", id), { image, par: u.uid, le: serverTimestamp() });
+  });
+  signaler(u.uid, "virement", id);
+  return id;
+}
+
 /** À l'approbation, l'argent passe d'un compte à l'autre dans le même envoi. */
 export const executerVirement = (v: Virement) => (lot: WriteBatch): void => {
   const date = aujourdhui();
   lot.set(doc(db, "mouvements", v.id), {
     type: "virement", de: v.de, vers: v.vers, montantDe: v.montant, montantVers: v.montant, taux: v.taux, date, annee: Number(date.slice(0, 4)),
-    libelle: "Alimentation du compte spécial", saisiPar: v.par, creeLe: serverTimestamp(),
+    libelle: estReversement(v) ? `Reversement : ${v.motif}` : "Alimentation du compte spécial", ...(v.projetId ? { projetId: v.projetId } : {}), saisiPar: v.par, creeLe: serverTimestamp(),
   });
 };

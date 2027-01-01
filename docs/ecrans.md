@@ -94,7 +94,7 @@ Les écrans des lots 1 et 2 suivent les orientations du Président depuis le 1er
 | 36 | États annuels | validé, construit |
 | 70 | Circuit du budget annuel | validé, construit |
 | 71 | Rapprochements de caisse, de banque et de monnaie mobile | validé, construit |
-| 74 | Comptes spéciaux de trésorerie et situation générale | validé, construit |
+| 74 | Comptes spéciaux de trésorerie, reversement du reste et situation générale | validé, construit |
 
 ### Contrôle financier
 

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const faux = vi.hoisted(() => ({
-  f: null as unknown, decider: vi.fn(), donnerAvis: vi.fn(), ouvrirCompte: vi.fn(), renommerCompte: vi.fn(), fermerCompte: vi.fn(async () => {}), recetteDirecte: vi.fn(), demanderVirement: vi.fn(), executerVirement: vi.fn(() => () => {}),
+  f: null as unknown, decider: vi.fn(), donnerAvis: vi.fn(), ouvrirCompte: vi.fn(), renommerCompte: vi.fn(), fermerCompte: vi.fn(async () => {}), recetteDirecte: vi.fn(), demanderVirement: vi.fn(), demanderReversement: vi.fn(), executerVirement: vi.fn(() => () => {}),
   payerDepense: vi.fn(), ajouterPiece: vi.fn(), lirePiece: vi.fn(), telecharger: vi.fn(), imprimer: vi.fn(),
 }));
 vi.mock("../../src/donnees/suivi", () => ({ useFinances: (x: boolean) => (x ? faux.f : null), useAgents: () => null }));
@@ -173,4 +173,36 @@ test("renommer à tout moment ; fermer à zéro seulement", async () => {
   clic(/Fermer le compte/);
   clic("Confirmer la fermeture");
   await waitFor(() => expect(faux.fermerCompte).toHaveBeenCalledOnce());
+});
+
+test("reverser : reste proposé, motif, et accord du bailleur pour un compte de projet", () => {
+  ouvrir("comptable");
+  clic("Reverser le reste");
+  ecrire("Compte spécial", A);
+  expect((screen.getByLabelText(/^Montant/) as HTMLInputElement).value).toBe("150,00");
+  expect(screen.getByText(/suppose l'accord du bailleur/)).toBeTruthy();
+  ecrire(/Compte général qui reçoit/, "banque_usd");
+  ecrire("Motif", "Fin du projet");
+  fireEvent.click(screen.getByLabelText(/Je confirme ce taux/));
+  clic("Envoyer au Directeur exécutif");
+  expect(alerte()).toBe("Joignez l'accord du bailleur, ou indiquez sa référence.");
+  ecrire(/^Accord du bailleur/, "Lettre du 10 décembre");
+  clic("Envoyer au Directeur exécutif");
+  expect(faux.demanderReversement.mock.calls[0]!.slice(1)).toEqual([expect.objectContaining({ de: A, vers: "banque_usd", montant: 15000, taux: 2800, motif: "Fin du projet", accord: "Lettre du 10 décembre", projetId: "p1" }), null]);
+});
+
+test("reversement en attente : somme bloquée, compte impossible à fermer, décision du Directeur exécutif", () => {
+  const r = virement({ id: "r1", de: A, vers: "banque_usd", montant: 15000, motif: "Fin du projet", accord: "Lettre", piece: false, projetId: "p1" });
+  ouvrir("comptable", { virements: [r] });
+  expect(screen.getByText(/dont 150,00.*bloqués/)).toBeTruthy();
+  expect((screen.getByRole("button", { name: /Fermer le compte/ }) as HTMLButtonElement).disabled).toBe(true);
+  cleanup();
+  ouvrir("directeur", { virements: [r] });
+  expect(screen.getByText("Fin du projet")).toBeTruthy();
+  clic("Approuver le reversement");
+  expect(faux.decider.mock.calls[0]!.slice(1, 3)).toEqual([expect.objectContaining({ genre: "virements", id: "r1" }), true]);
+  cleanup();
+  ouvrir("directeur", { virements: [r], ecritures: [ecriture({ montant: 50000 }), ecriture({ id: "e2", compte: A, montant: 14000, cents: 14000 })] });
+  clic("Approuver le reversement");
+  expect(alerte()).toMatch(/Solde insuffisant/);
 });

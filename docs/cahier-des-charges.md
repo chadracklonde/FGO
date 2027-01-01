@@ -1,6 +1,6 @@
 # Hub FGO : cahier des charges
 
-Version 2.7, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
+Version 2.8, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
 
 Cette version reprend tout le document sur la base des orientations du Président du conseil d'administration. En cas de contradiction avec ce qui était décidé ou construit, les orientations du Président l'emportent ; la section 13 donne la liste des points remplacés. Les décisions prises ensuite sur les comptes d'administration sont à la section 8.
 
@@ -171,6 +171,9 @@ La RDC est membre de l'OHADA. Le référentiel applicable est donc le SYCEBNL (s
 - Un compte spécial reçoit de l'argent de deux façons : une recette directe, ou un virement depuis un compte général de même devise.
 - La recette directe se saisit sans approbation. La provenance et la photo du justificatif sont obligatoires. Le Trésorier général peut la marquer « vérifiée » ou noter une observation, comme pour les autres recettes.
 - Le virement est approuvé ou rejeté par le Directeur exécutif. Tant qu'il attend, la somme est bloquée sur le compte d'origine : elle ne sert ni à un paiement ni à un autre virement. Rejetée, elle redevient disponible. Le solde est revérifié au moment de l'approbation, qui demande une connexion internet.
+- Le reste d'un compte spécial peut être reversé sur l'un des six comptes généraux de même devise. Le comptable le demande avec un motif et, s'il le souhaite, une pièce. Le Directeur exécutif approuve ou rejette avec un motif ; le Secrétaire général le remplace en son absence. En attendant, la somme est bloquée sur le compte spécial, qui ne peut pas être fermé.
+- Pour un compte lié à un projet, le reversement suppose l'accord du bailleur. L'écran le rappelle et demande de joindre cet accord ou d'en donner la référence.
+- Un reversement n'est ni une recette ni une dépense. Le rapport du projet le montre à part, hors du total des dépenses. Il ne s'annule plus une fois le compte spécial fermé.
 - Un compte lié à un projet ne paie que les dépenses de ce projet. Un compte sans projet paie toute dépense. Les dépenses suivent le circuit habituel.
 - Une dépense se paie depuis un compte de même devise. L'application refuse un paiement, un change ou un virement qui dépasse la somme disponible, sur tous les comptes.
 - Un compte spécial se renomme à tout moment ; ses écritures passées lui restent rattachées. Il se ferme quand son solde est à zéro et qu'aucun virement ni aucune annulation n'attend. Il ne se supprime pas, sauf par le super administrateur.
@@ -179,7 +182,7 @@ La RDC est membre de l'OHADA. Le référentiel applicable est donc le SYCEBNL (s
 
 #### Situation générale
 
-- Elle réunit tous les comptes, par type (caisse, banque, monnaie mobile) et par devise : total, part réservée aux comptes spéciaux, somme bloquée par les virements en attente, et disponible.
+- Elle réunit tous les comptes, par type (caisse, banque, monnaie mobile) et par devise : total, part réservée aux comptes spéciaux, somme bloquée par les virements en attente, et disponible. Un reversement en attente est déjà compris dans la part réservée : il a sa propre ligne et n'est pas retranché deux fois.
 - Un équivalent en dollars est estimé au dernier taux saisi, affiché avec sa date. Les états gardent le taux de chaque opération.
 - Elle indique la dernière synchronisation de l'appareil. Elle s'exporte en tableur et en PDF.
 - Les profils qui lisent les finances la voient.
@@ -468,7 +471,7 @@ Propositions :
 | 1 | Président | lecture générale, situation générale des comptes comprise ; approuve les dépenses au-dessus du seuil, les budgets et les décisions stratégiques ; délègue ; règle le seuil ; voit la liste des comptes ; approuve la sortie des biens au-dessus du seuil ; consulte les dons, l'inventaire et les envois |
 | 2 | Trésorier général | lecture des finances, des pièces, de la paie, des budgets et des rapports ; marque « vérifié » ou observe ; consulte les dons, l'inventaire et les envois |
 | 3 | Secrétaire général | procès-verbaux et actes ; remplace le Directeur exécutif absent pour les dépenses, les cartes et les reçus ; prérogatives du Président sur délégation ; remplace aussi le Directeur exécutif absent pour l'annulation des dons, la sortie des biens, les comptes spéciaux et leurs virements |
-| 4 | Directeur exécutif | gestion générale ; approuve dans son seuil et donne son avis au-dessus ; valide les activités, les cartes et les reçus ; corrige une adhésion ; exempte de cotisation ; donne son accord à l'annulation d'un don ; approuve la sortie des biens dans son seuil ; approuve les comptes spéciaux et les virements vers eux ; consulte les dons, l'inventaire et les envois |
+| 4 | Directeur exécutif | gestion générale ; approuve dans son seuil et donne son avis au-dessus ; valide les activités, les cartes et les reçus ; corrige une adhésion ; exempte de cotisation ; donne son accord à l'annulation d'un don ; approuve la sortie des biens dans son seuil ; approuve les comptes spéciaux, les virements vers eux et les reversements ; consulte les dons, l'inventaire et les envois |
 | 5 | Comptable | cotisations, recettes, demandes de dépense, paiements autorisés, rapprochements, budget, paie, clôture, états financiers ; demande, alimente, renomme et ferme les comptes spéciaux ; n'approuve rien ; dons et donateurs, messages aux membres |
 | 6 | Secrétaire administratif | membres, adhésions, fiches des agents, courrier, archives ; remplace le comptable pour les cotisations si une date le permet ; inventaire, étiquettes, messages aux membres |
 | 7 | Chargé des projets | projets, budgets prévisionnels, activités, indicateurs, rapports techniques, demandes de financement |
@@ -546,6 +549,7 @@ Pour éviter les conflits :
 - Deux modifications de champs différents d'une fiche sont conservées toutes les deux. Sur le même champ, la dernière arrivée l'emporte et le journal garde l'ancienne valeur.
 - Les paramètres, les comptes utilisateurs et la clôture annuelle demandent une connexion.
 - Un versement synchronisé après la clôture de son année est enregistré dans l'année ouverte, avec sa date réelle, et signalé au comptable.
+- Une saisie met quelques millisecondes à être gardée sur l'appareil. Si la page se ferme ou se recharge à cet instant, le navigateur demande confirmation. Si elle se ferme quand même, la saisie peut être perdue : elle paraît alors dans les saisies refusées, avec la demande de la refaire.
 - L'écran indique le nombre de saisies en attente. Tant qu'elles ne sont pas envoyées, elles n'existent que sur l'appareil.
 
 ### 9.1 Quotas gratuits ([tarifs Firebase](https://firebase.google.com/pricing))
@@ -588,7 +592,8 @@ Si l'association dispose plus tard d'un budget, les photos pourront passer dans 
 | justificatifs | Pièces des dépenses et souches des reçus manuels | écriture ou versement, image réduite |
 | comptes | Caisse, banque, monnaie mobile | nom, devise, solde d'ouverture |
 | comptes_speciaux, noms_comptes, decisions_comptes | Comptes spéciaux | nom, type, devise, projet, fermeture ; nom réservé ; décision, motif |
-| virements, decisions_virements | Virements vers un compte spécial | origine, destination, montant, taux ; décision, motif |
+| virements, decisions_virements | Virements vers un compte spécial et reversements | origine, destination, montant, taux, motif, accord du bailleur, projet ; décision, motif |
+| pieces_virements | Pièces des reversements | virement, image réduite |
 | pieces_recettes | Justificatifs des recettes directes | recette, image réduite |
 | rubriques | Classement des recettes et dépenses | nom, type |
 | budgets | Prévisions facultatives | année, rubrique, montant |

@@ -1,8 +1,15 @@
 # Hub FGO : cahier des charges
 
-Version 2.2, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
+Version 2.3, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
 
 Cette version reprend tout le document sur la base des orientations du Président du conseil d'administration. En cas de contradiction avec ce qui était décidé ou construit, les orientations du Président l'emportent ; la section 13 donne la liste des points remplacés. Les décisions prises ensuite sur les comptes d'administration sont à la section 8.
+
+## Accès à la plateforme
+
+- Adresse principale : [https://app.fgeorgesokanda.org](https://app.fgeorgesokanda.org)
+- Autres adresses : [https://hub.fgeorgesokanda.org](https://hub.fgeorgesokanda.org) et [https://hub-fgo.web.app](https://hub-fgo.web.app)
+
+L'accès est réservé aux personnes qui ont un compte créé par la fondation.
 
 ## 1. Objet
 
@@ -12,7 +19,7 @@ Le Président du conseil d'administration est le responsable de l'application : 
 
 L'application est en français.
 
-L'adresse de l'application est `https://app.fgeorgesokanda.org`. Les codes QR imprimés sur les cartes et les reçus pointent vers elle.
+Les codes QR imprimés sur les cartes et les reçus pointent vers l'adresse principale de l'application.
 
 Un nouveau membre paie l'adhésion au tarif de sa catégorie. Un autre montant n'est accepté que pour un membre déjà enregistré avant la mise en service. Le secrétaire administratif peut enregistrer ces anciens membres. Après la création de la fiche, seuls le Directeur exécutif et le super administrateur peuvent changer la date et le montant de l'adhésion. L'administration technique règle la date de mise en service dans les paramètres : un ancien membre a une date d'adhésion antérieure à cette date, et aucun ancien membre ne peut être enregistré tant qu'elle n'est pas réglée.
 

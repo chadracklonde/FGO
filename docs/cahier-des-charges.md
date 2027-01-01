@@ -416,6 +416,11 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 - Tous les profils y ont accès. Chacun ne lit que ses propres conversations, le super administrateur et l'administrateur technique aussi.
 - Images et sonnerie : à réexaminer plus tard.
 
+### Notifications dans l'application (à valider)
+
+- À la connexion, une zone « À faire » liste les actions qui attendent la personne, selon son rôle ; toucher une ligne ouvre l'élément. Le menu porte un badge avec le nombre en attente, qui baisse quand l'action est faite et disparaît à zéro.
+- Des avis « Pour information » (dépense approuvée, activité renvoyée avec son motif) sont affichés à part et ne comptent pas dans les badges (écrans 75 à 78).
+
 ### Notifications par e-mail (avec la messagerie et le forum)
 
 - Envoi immédiat à qui doit agir : dépense à approuver (Directeur exécutif, puis Président après l'avis), sortie d'un bien à approuver (même ordre), annulation de reçu ou de don à approuver, compte spécial ou virement à approuver, carte à valider, budget à transmettre, à examiner ou à approuver, décision stratégique à valider, activité à valider.

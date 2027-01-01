@@ -602,6 +602,19 @@ service cloud.firestore {
         && request.resource.data.le == request.time;
     }
 
+    // Prévisions facultatives, en cents de dollar. L'application contrôle chaque montant.
+    match /budgets/{annee} {
+      allow read: if voitFinances();
+      allow create, update: if saisitFinances()
+        && request.resource.data.keys().hasOnly(['annee', 'lignes', 'par', 'le'])
+        && request.resource.data.annee is int && annee == string(request.resource.data.annee)
+        && request.resource.data.annee >= 2020 && request.resource.data.annee <= request.time.year() + 2
+        && request.resource.data.lignes is map && request.resource.data.lignes.size() <= 100
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.le == request.time
+        && !anneeClose(request.resource.data.annee);
+    }
+
     // --- Dépenses
 
     function approuveDepenses() {

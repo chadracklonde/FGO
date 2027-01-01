@@ -8,7 +8,7 @@ import { lireComptes } from "../../src/domaine/comptes";
 import { RUBRIQUES_DE_DEPART } from "../../src/domaine/rubriques";
 import { prochainNumero } from "../../src/donnees/appareil";
 import { ecrireEnLigne } from "../../src/donnees/envoi";
-import { cloturer, enregistrerRubrique, initialiserRubriques, reglerCompte } from "../../src/donnees/finances";
+import { cloturer, enregistrerBudget, enregistrerRubrique, initialiserRubriques, reglerCompte } from "../../src/donnees/finances";
 import { APPAREILS, comme, oublier } from "./application";
 
 let env: RulesTestEnvironment;
@@ -79,4 +79,12 @@ test("les nouveaux numéros suivent la série de l'appareil sans toucher aux re�
   expect(numeros).toEqual(["E-000001", "E-000001", "E-000001", "E-000002"]);
   expect(JSON.parse(localStorage.getItem("fgo:appareil:demo-fgo:comptable")!)).toEqual({ serie: "E", recu: 0, membre: 0, depense: 2, agent: 1, service: 1 });
   await refuse(setDoc(doc(en(env, "comptable"), "numeros/autre_E-000001"), { type: "autre", numero: "E-000001", serie: "E", pour: "x" }));
+});
+
+test("le budget s'écrit par qui saisit les finances, tant que l'année est ouverte", async () => {
+  const b = { annee: anneePassee, lignes: { loyer: 1000 } };
+  for (const uid of ["comptable", "ca", "admin"]) await accepte(enregistrerBudget(comme(env, uid).uid, b, b));
+  for (const uid of ["directeur", "lecteur", "secretaire"]) await refuse(enregistrerBudget(comme(env, uid).uid, b, b));
+  await accepte(cloturer(comme(env, "admin"), anneePassee, soldes, 2800));
+  await refuse(enregistrerBudget(comme(env, "comptable").uid, b, b));
 });

@@ -1,4 +1,5 @@
-import { doc, getDocs, collection, serverTimestamp } from "firebase/firestore";
+import { collection, doc, getDocs, serverTimestamp } from "firebase/firestore";
+import type { Budget } from "../domaine/budget";
 import type { CompteDeTresorerie, CompteId } from "../domaine/comptes";
 import type { Utilisateur } from "../domaine/roles";
 import { RUBRIQUES_DE_DEPART, type Rubrique } from "../domaine/rubriques";
@@ -33,3 +34,8 @@ export const reglerCompte = (uid: string, avant: CompteDeTresorerie, { id, ...c 
 export const cloturer = (u: Utilisateur, annee: number, soldes: Record<CompteId, number>, taux: number): Promise<void> =>
   ecrireEnLigne({ uid: u.uid, action: "année close", objet: `exercices/${annee}` }, (lot) =>
     lot.set(doc(db, "exercices", String(annee)), { annee, soldes, taux, par: u.uid, parNom: u.nom, le: serverTimestamp() }));
+
+/** Un seul document par année : la dernière version remplace la précédente, que le journal garde. */
+export const enregistrerBudget = (uid: string, avant: Budget | null, b: Budget): Promise<void> =>
+  ecrireEnLigne({ uid, action: avant ? "budget modifié" : "budget créé", objet: `budgets/${b.annee}`, ...(avant && { avant: { lignes: avant.lignes } }) }, (lot) =>
+    lot.set(doc(db, "budgets", String(b.annee)), { annee: b.annee, lignes: b.lignes, par: uid, le: serverTimestamp() }));

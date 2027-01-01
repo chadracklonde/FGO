@@ -5,6 +5,7 @@ import { numeroDeBien, type Bien } from "./inventaire";
 import { nomComplet, numeroDeFiche, type Membre } from "./membre";
 import { formatDate } from "./mois";
 import { formatMontant } from "./montants";
+import { numeroDeBeneficiaire } from "./social";
 
 /** Document lié : par son chemin, par un champ qui porte l'identifiant, ou par un autre genre à parcourir. */
 export type Lien = { chemin: string } | { dans: string; champ: string; vaut: string | number } | { genre: string; id: string };
@@ -73,7 +74,7 @@ export const GENRES: Genre[] = [
   { nom: "Agent, avec ses avances et ses cartes", collection: "agents", titre: (d) => `${t(d.matricule)} · ${t(d.nom)} ${t(d.postnom)} ${t(d.prenom)}` },
   { nom: "Liste de paie", collection: "paies", titre: (d) => `${t(d.mois)}, liste ${t(d.rang)}` },
   { nom: "Projet", collection: "projets", titre: (d) => t(d.nom) },
-  { nom: "Bénéficiaire, avec ses aides", collection: "beneficiaires", titre: (d) => `${t(d.numero)} · ${t(d.nom)}` },
+  { nom: "Bénéficiaire, avec ses aides", collection: "beneficiaires", titre: (d) => `${numeroDeBeneficiaire({ numero: t(d.numero) })} · ${t(d.nom)}` },
   { nom: "Association féminine", collection: "associations_feminines", titre: (d) => t(d.nom) },
   { nom: "Accompagnement", collection: "accompagnements", titre: (d) => `${jour(d.date)} · ${t(d.participantes)} participantes` },
   { nom: "Formation ou sensibilisation", collection: "formations", titre: (d) => `${jour(d.date)} · ${t(d.theme)}` },

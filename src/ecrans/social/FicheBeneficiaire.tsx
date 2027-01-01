@@ -4,7 +4,7 @@ import { Lien } from "../../composants/Route";
 import { aujourdhui, formatDate } from "../../domaine/mois";
 import { formatMontant } from "../../domaine/montants";
 import { peutVoirFinances } from "../../domaine/roles";
-import { etatAide, ETATS_AIDE, NATURES, SITUATIONS, type Beneficiaire, type EtatAide, type Suivi } from "../../domaine/social";
+import { etatAide, ETATS_AIDE, NATURES, numeroDeBeneficiaire, SITUATIONS, type Beneficiaire, type EtatAide, type Suivi } from "../../domaine/social";
 import { useListe } from "../../donnees/administration";
 import { reduireSouche } from "../../donnees/images";
 import { useMagasin } from "../../donnees/magasin";
@@ -37,7 +37,7 @@ function Contenu({ b, d }: { b: Beneficiaire; d: Social }) {
       <div className="col">
         {corrige ? <Modifier b={b} d={d} fini={() => setCorrige(false)} /> : (
           <div className="card">
-            <div className="mt"><h2>{b.nom}</h2><span className="tag">{b.numero}</span></div>
+            <div className="mt"><h2>{b.nom}</h2><span className="tag">{numeroDeBeneficiaire(b)}</span></div>
             <Ligne nom="Situation">{b.situation}</Ligne>
             <Ligne nom="Date de naissance">{b.dateNaissance ? formatDate(b.dateNaissance) : "Non indiquée"}</Ligne>
             <Ligne nom="Adresse">{b.adresse || "Non indiquée"}</Ligne>
@@ -107,7 +107,7 @@ function Modifier({ b, d, fini }: { b: Beneficiaire; d: Social; fini: () => void
   }
   return (
     <div className="card">
-      <h2>Modifier la fiche {b.numero}</h2>
+      <h2>Modifier la fiche {numeroDeBeneficiaire(b)}</h2>
       <div className="g2 large">
         <label className="f">Noms<input maxLength={300} {...lier("nom")} /></label>
         <label className="f">Situation<select {...lier("situation")}>{SITUATIONS.filter((x) => x !== "Orphelin" || b.situation === x).map((x) => <option key={x}>{x}</option>)}</select></label>

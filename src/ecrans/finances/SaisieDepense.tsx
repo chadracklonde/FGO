@@ -9,7 +9,7 @@ import { lireDepenseRefusee } from "../../domaine/refus";
 import { peutSaisirFinances } from "../../domaine/roles";
 import { rubriquesASaisir } from "../../domaine/rubriques";
 import type { Projet } from "../../domaine/projets";
-import { NATURES, type Aide } from "../../domaine/social";
+import { NATURES, numeroDeBeneficiaire, type Aide } from "../../domaine/social";
 import { useListe } from "../../donnees/administration";
 import { agir } from "../../donnees/assistance";
 import { saisirDepense } from "../../donnees/depenses";
@@ -54,7 +54,7 @@ function Contenu({ f, reprise }: { f: Finances; reprise: string | null }) {
     const a = aDemander.find((x) => x.id === id);
     if (!a) return changer({});
     changer({
-      libelle: `Aide : ${NATURES[a.nature].toLowerCase()}${a.detail && `, ${a.detail}`}`, beneficiaire: `Bénéficiaire ${a.numero}`, projetId: a.projetId ?? "",
+      libelle: `Aide : ${NATURES[a.nature].toLowerCase()}${a.detail && `, ${a.detail}`}`, beneficiaire: `Bénéficiaire ${numeroDeBeneficiaire(a)}`, projetId: a.projetId ?? "",
       compte: comptes.find((c) => deviseDuCompte(c) === a.devise) ?? s.compte, montant: a.devise === "USD" ? (a.montant / 100).toFixed(2).replace(".", ",") : String(a.montant),
     });
   }
@@ -88,7 +88,7 @@ function Contenu({ f, reprise }: { f: Finances; reprise: string | null }) {
           <label className="f">Rubrique<select value={s.rubrique} onChange={(e) => changer({ rubrique: e.target.value })}><option value="">Choisir</option>{rubriquesASaisir(f.rubriques, "depense").map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</select></label>
         </div>
         {(aDemander.length > 0 || aide) && (
-          <label className="f">Aide à un bénéficiaire<select value={aide} onChange={(e) => choisirAide(e.target.value)}><option value="">Aucune</option>{aDemander.map((a) => <option key={a.id} value={a.id}>{a.numero} · {NATURES[a.nature]} · {formatMontant(a.montant, a.devise)}</option>)}</select></label>
+          <label className="f">Aide à un bénéficiaire<select value={aide} onChange={(e) => choisirAide(e.target.value)}><option value="">Aucune</option>{aDemander.map((a) => <option key={a.id} value={a.id}>{numeroDeBeneficiaire(a)} · {NATURES[a.nature]} · {formatMontant(a.montant, a.devise)}</option>)}</select></label>
         )}
         {!!projets?.length && (
           <label className="f">Projet<select value={s.projetId} disabled={!!aide} onChange={(e) => changer({ projetId: e.target.value })}><option value="">Aucun projet</option>{projets.filter((p) => p.etat !== "termine" || p.id === s.projetId).map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}</select></label>

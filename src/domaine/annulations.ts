@@ -83,9 +83,11 @@ export function effetDeLAnnulation(avant: EtatDuMembre, apres: EtatDuMembre, moi
   const touches = avant.mois
     .map((m) => ({ mois: m.mois, perdu: m.payeCents - (ensuite.get(m.mois)?.payeCents ?? 0), paye: ensuite.get(m.mois)?.payeCents ?? 0, reste: ensuite.has(m.mois) ? resteDuMois(ensuite.get(m.mois)!) : m.duCents }))
     .filter((m) => m.perdu > 0 && m.reste > 0);
-  const entiers = touches.filter((m) => m.paye === 0);
+  const entiers = touches.filter((m) => m.paye === 0 && m.mois <= moisCourant);
+  const futurs = touches.filter((m) => m.paye === 0 && m.mois > moisCourant);
   if (entiers.length)
     phrases.push(`${majuscule(enumerer(entiers.map((m) => m.mois)))} ${entiers.length > 1 ? "redeviennent dus" : "redevient dû"} (${formatUsd(entiers.reduce((t, m) => t + m.reste, 0))}).`);
+  if (futurs.length) phrases.push(`${majuscule(enumerer(futurs.map((m) => m.mois)))} ${futurs.length > 1 ? "repassent" : "repasse"} à venir.`);
   for (const m of touches.filter((x) => x.paye > 0)) phrases.push(`${nomLong(m.mois)} : le reste repasse à ${formatUsd(m.reste)}.`);
   return phrases.join(" ") || `Le reste à payer de ${nomLong(moisCourant).toLowerCase()} ne change pas.`;
 }

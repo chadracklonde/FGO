@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useAction } from "../../composants/action";
 import { aujourdhui, formatDate } from "../../domaine/mois";
 import { peutVoirDossiersSensibles } from "../../domaine/roles";
-import type { DossierSensible } from "../../domaine/social";
+import { numeroDeDossier, type DossierSensible } from "../../domaine/social";
 import { useMagasin } from "../../donnees/magasin";
 import { ajouterNoteSensible, cloreDossier, noterOuverture } from "../../donnees/social";
 import { Chiffres, Ligne, Puces, useMessage } from "../modules/commun";
@@ -31,9 +31,9 @@ function Contenu({ d, dossiers }: { d: Social; dossiers: DossierSensible[] }) {
           {!liste.length && <div className="card">Aucun dossier. Un dossier s'ouvre depuis Bénéficiaires, « Nouveau bénéficiaire ».</div>}
           {liste.map((x) => (
             <div className="card sens" key={x.id} style={{ gap: 4 }}>
-              <div className="mt"><b>{x.numero}, {x.nom}</b><span className="tag bad">Sensible</span></div>
+              <div className="mt"><b>{numeroDeDossier(x)}, {x.nom}</b><span className="tag bad">Sensible</span></div>
               <span className="note">{TYPES[x.type]}, ouvert le {formatDate(x.ouvertLe)}</span>
-              {x.id !== ouvert && <button type="button" className="btn s" disabled={attente} aria-label={`Ouvrir le dossier ${x.numero}`} onClick={() => void lancer(() => noterOuverture(u, x), "Ouverture inscrite au journal.").then((fait) => fait && setOuvert(x.id))}>Ouvrir le dossier</button>}
+              {x.id !== ouvert && <button type="button" className="btn s" disabled={attente} aria-label={`Ouvrir le dossier ${numeroDeDossier(x)}`} onClick={() => void lancer(() => noterOuverture(u, x), "Ouverture inscrite au journal.").then((fait) => fait && setOuvert(x.id))}>Ouvrir le dossier</button>}
             </div>
           ))}
         </div>
@@ -58,7 +58,7 @@ function Dossier({ o }: { o: DossierSensible }) {
   }
   return (
     <div className="card sens">
-      <h2>{o.numero}, {o.nom}</h2>
+      <h2>{numeroDeDossier(o)}, {o.nom}</h2>
       <Ligne nom="Motif">{o.motif}</Ligne>
       <Ligne nom="Tuteur ou responsable">{o.tuteur || "Non indiqué"}</Ligne>
       {[...o.notes].reverse().map((n, i) => <Ligne key={i} nom={formatDate(n.date)}>{n.texte}<br /><span className="note">{n.parNom}</span></Ligne>)}

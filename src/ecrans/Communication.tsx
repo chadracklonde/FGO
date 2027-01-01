@@ -10,6 +10,7 @@ import { useMagasin } from "../donnees/magasin";
 import { Cadre, leJour, Puces, useMessage } from "./modules/commun";
 
 const RECENTS = 30;
+const AUCUN_RETARD = "Aucun membre en retard.";
 
 export function Communication() {
   const { utilisateur: u } = useMagasin();
@@ -52,6 +53,7 @@ function Preparer({ envois }: { envois: Envoi[] }) {
   const lignes = membres.map((m) => ({ m, resteCents: etat(m).resteCents })).sort((a, b) => nomComplet(a.m).localeCompare(nomComplet(b.m), "fr"));
   const possibles = destinataires(lignes, "actifs", reclame);
   const choisis = cible === "groupe" ? destinataires(lignes, groupe, reclame) : possibles.filter((l) => l.m.id === membreId);
+  const sansRetard = cible === "groupe" ? !choisis.length && (reclame || groupe === "retard") : reclame && !possibles.length;
   const pour = (l: (typeof lignes)[number], t = texte) => remplir(t, { nom: nomComplet(l.m), montant: formatUsd(l.resteCents) });
   const exemple = choisis[0] ? pour(choisis[0]) : texte;
   const faits = envois.find((e) => e.id === envoi?.id)?.confirmes ?? [];
@@ -61,7 +63,7 @@ function Preparer({ envois }: { envois: Envoi[] }) {
   const choisirModele = (nom: string) => { setModele(nom); setTexte(MODELES.find((m) => m.nom === nom)!.texte); };
 
   function preparer() {
-    if (message.refuser([...controlerEnvoi(texte), ...(choisis.length ? [] : [cible === "membre" ? "Choisissez le membre." : "Personne ne correspond à ce groupe."])])) return;
+    if (message.refuser([...controlerEnvoi(texte), ...(choisis.length ? [] : [sansRetard ? AUCUN_RETARD : cible === "membre" ? "Choisissez le membre." : "Personne ne correspond à ce groupe."])])) return;
     setEnvoi({ id: nouvelId(), genre, modele, texte: texte.trim(), canal });
   }
 
@@ -75,6 +77,7 @@ function Preparer({ envois }: { envois: Envoi[] }) {
         {cible === "groupe"
           ? <label className="f">Groupe<select value={groupe} onChange={(e) => changer(() => setGroupe(e.target.value as GroupeDeMembres))}>{Object.entries(GROUPES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
           : <label className="f">Membre<select value={membreId} onChange={(e) => changer(() => setMembreId(e.target.value))}><option value="">Choisir</option>{possibles.map((l) => <option key={l.m.id} value={l.m.id}>{nomComplet(l.m)} · {numeroDeFiche(l.m)}</option>)}</select></label>}
+        {sansRetard && !message.affiche && <div className="al info">{AUCUN_RETARD}</div>}
         <label className="f">Texte<textarea rows={5} maxLength={1000} value={texte} onChange={(e) => { const t = e.target.value; changer(() => setTexte(t)); }} /></label>
         <p className="note">{"{nom} et {montant} sont remplacés pour chaque destinataire."}</p>
         <span className="etiquette">Envoyer avec</span>

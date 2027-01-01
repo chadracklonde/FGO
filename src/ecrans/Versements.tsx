@@ -33,7 +33,7 @@ export function Versements({ recherche = "" }: { recherche?: string }) {
 
   const membreDe = (r: Recu) => membres.get(r.v.membreId);
   const nomDe = (r: Recu) => { const m = membreDe(r); return m ? nomComplet(m) : ""; };
-  const motifDe = (r: Recu) => { const m = membreDe(r); return r.etat === "annule" || !m ? (r.v.type === "adhesion" ? "Adhésion" : "Cotisation") : d.motifDe(m, r.recuId); };
+  const motifDe = (r: Recu) => { const m = membreDe(r); return m ? d.motifDe(m, r.recuId) : r.v.type === "adhesion" ? "Adhésion" : "Cotisation"; };
   const effetDe = (r: Recu) => { const m = membreDe(r); return m ? effetDeLAnnulation(d.etat(m), d.etat(m, [], [r.recuId]), moisDe(aujourdhui())) : ""; };
   const peutDemander = (x: Utilisateur, r: Recu) => peutDemanderAnnulation(x, r.v.pour ?? r.v.encaissePar);
   const demandable = (r: Recu) => (r.etat === "valable" || r.etat === "refus") && peutDemander(u, r);

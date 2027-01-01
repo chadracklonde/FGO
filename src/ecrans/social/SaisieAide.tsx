@@ -5,7 +5,7 @@ import { auDessus } from "../../domaine/circuit";
 import { aujourdhui } from "../../domaine/mois";
 import { lireMontant } from "../../domaine/montants";
 import type { Projet } from "../../domaine/projets";
-import { controlerAide, NATURES, type Nature } from "../../domaine/social";
+import { controlerAide, NATURES, numeroDeBeneficiaire, type Nature } from "../../domaine/social";
 import type { Devise } from "../../domaine/types";
 import { useListe } from "../../donnees/administration";
 import { useMagasin } from "../../donnees/magasin";
@@ -33,7 +33,7 @@ function Formulaire({ d, depart }: { d: Social; depart: string }) {
   }
   return (
     <div className="card">
-      <label className="f">Bénéficiaire<select {...lier("beneficiaireId")}><option value="">Choisir</option>{[...d.beneficiaires].sort((x, y) => x.nom.localeCompare(y.nom)).map((x) => <option key={x.id} value={x.id}>{x.nom}, {x.numero}</option>)}</select></label>
+      <label className="f">Bénéficiaire<select {...lier("beneficiaireId")}><option value="">Choisir</option>{[...d.beneficiaires].sort((x, y) => x.nom.localeCompare(y.nom)).map((x) => <option key={x.id} value={x.id}>{x.nom}, {numeroDeBeneficiaire(x)}</option>)}</select></label>
       <div className="g2 large">
         <label className="f">Date<input type="date" {...lier("date")} /></label>
         <label className="f">Nature<select {...lier("nature")}>{Object.entries(NATURES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>

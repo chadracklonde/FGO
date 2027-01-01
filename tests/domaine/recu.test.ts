@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Membre } from "../../src/domaine/membre";
 import { etatDuMembre } from "../../src/domaine/cotisant";
-import { apercu, resumeDesMois } from "../../src/domaine/recu";
+import { apercu, motifDuRecu, resumeDesMois } from "../../src/domaine/recu";
 import { preparerVersements, type SaisieVersement } from "../../src/domaine/versement";
 import { ficheTest } from "../regles/fiche";
 
@@ -39,4 +39,14 @@ test("le motif nomme les mois payés", () => {
   const p = (mois: string, resteCents = 0) => ({ mois, verseCents: 100, resteCents, tolere: false });
   expect(resumeDesMois([p("2026-09"), p("2026-10", 200)])).toBe("septembre 2026, octobre 2026 (partiel)");
   expect(resumeDesMois([p("2026-09"), p("2026-10"), p("2026-11"), p("2026-12")])).toBe("septembre 2026 à décembre 2026");
+});
+
+test("un reçu annulé garde dans son motif les mois qu'il payait", () => {
+  const m = { ...membre, ancien: true, premierMoisDu: "2026-12" };
+  const v = (id: string, cents: number, date: string) => preparerVersements(saisie({ nature: "cotisation", montant: cents, date }), "m1", 0, 500, { ...identite, recuId: id, numero: `A-${id}` });
+  const versements = [...v("r1", 500, "2026-12-01"), ...v("r2", 500, "2026-12-02")];
+  const motif = (annules: string[], id: string) => motifDuRecu(m, versements, new Set(annules), tarifs, "2026-12", id, "");
+  expect(motif([], "r2")).toBe("Cotisation : janvier 2027");
+  expect(motif(["r2"], "r2")).toBe("Cotisation : janvier 2027");
+  expect(motif(["r1"], "r1")).toBe("Cotisation : décembre 2026");
 });

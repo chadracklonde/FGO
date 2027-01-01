@@ -64,7 +64,7 @@ export function lignesDeVersements(
       const total = (k: "montant" | "cents") => parts.reduce((t, p) => t + p[k], 0);
       return {
         cle: recuId,
-        motif: annule ? `${v.type === "adhesion" ? "Adhésion" : "Cotisation"} (annulé)` : motifDe(recuId),
+        motif: `${motifDe(recuId)}${annule ? " (annulé)" : ""}`,
         somme: sommeDuRecu({ montant: total("montant"), cents: total("cents"), devise: v.devise }),
         annule,
         reference: [formatDate(v.date), `reçu ${v.numero}`, carnet && `carnet ${carnet.numeroCarnet}`, carnet && !carnet.photo && !annule && "souche manquante"].filter(Boolean).join(" · "),

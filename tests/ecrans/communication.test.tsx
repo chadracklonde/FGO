@@ -41,6 +41,16 @@ test("un rappel ne va qu'aux personnes qui doivent une somme", () => {
   expect(screen.getByRole("link", { name: /^Ouvrir SMS/ }).getAttribute("href")).toMatch(/^sms:\+243812345678/);
 });
 
+test("sans retard, l'écran le dit au lieu de demander un membre", () => {
+  afficher(<Communication />, "comptable", { membres, etat: () => ({ resteCents: 0 }) as never });
+  clic("Rappel de cotisation");
+  expect(screen.getByText("Aucun membre en retard.")).toBeTruthy();
+  clic("Un membre");
+  expect(screen.getByText("Aucun membre en retard.")).toBeTruthy();
+  clic("Préparer l'envoi");
+  expect(screen.getByRole("alert").textContent).toBe("Aucun membre en retard.");
+});
+
 test("la direction consulte les envois récents", () => {
   faux.envois = [{ id: "e1", genre: "annonce", modele: "Réunion", texte: "x", canal: "sms", confirmes: ["a", "b"], par: "s", parNom: "Secrétariat Démo", le: 1 }];
   afficher(<Communication />, "president", { membres });

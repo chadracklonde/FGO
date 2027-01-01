@@ -56,8 +56,9 @@ export interface DonneesRecu {
 
 type Situation = [m: Membre, versements: Versement[], annules: Set<string>, tarifs: Record<string, Tarif[]>, moisCourant: Mois];
 
-/** Effet d'un reçu déjà enregistré, une fois placés les versements qui le précèdent. */
-function effetDuRecu([m, versements, annules, tarifs, moisCourant]: Situation, recuId: string) {
+/** Effet d'un reçu déjà enregistré, une fois placés les versements qui le précèdent. Un reçu annulé garde les mois qu'il payait. */
+function effetDuRecu([m, versements, tousAnnules, tarifs, moisCourant]: Situation, recuId: string) {
+  const annules = new Set([...tousAnnules].filter((id) => id !== recuId));
   const recu = versements.filter((v) => v.recuId === recuId);
   const premier = recu[0];
   if (!premier) return null;

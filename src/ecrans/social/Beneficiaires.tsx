@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Lien } from "../../composants/Route";
 import { aujourdhui } from "../../domaine/mois";
 import { peutVoirBeneficiaires, peutVoirChiffresSociaux } from "../../domaine/roles";
-import { lireEntier, SITUATIONS, type AssociationFeminine, type DossierSensible } from "../../domaine/social";
+import { lireEntier, numeroDeBeneficiaire, numeroDeDossier, SITUATIONS, type AssociationFeminine, type DossierSensible } from "../../domaine/social";
 import { useMagasin } from "../../donnees/magasin";
 import { enregistrerAssociationFeminine, enregistrerBeneficiaire, ouvrirDossier } from "../../donnees/social";
 import { Chiffres, leJour, Ligne, Puces, useChamps, useMessage } from "../modules/commun";
@@ -47,8 +47,8 @@ function Personnes({ d }: { d: Social }) {
   const message = useMessage();
   const cherche = simplifier(q.trim());
   const rows = [
-    ...d.beneficiaires.map((b) => ({ cle: b.id, nom: b.nom, numero: b.numero, situation: b.situation, association: d.associations.find((a) => a.id === b.associationId)?.nom ?? "", sensible: false, a: `/beneficiaires/fiche?beneficiaire=${b.id}` })),
-    ...(d.dossiers ?? []).filter((x) => !x.closLe).map((x) => ({ cle: x.id, nom: x.nom || "Sans nom", numero: x.numero, situation: x.type === "enfant" ? "Enfant" : "Famille", association: "", sensible: true, a: `/beneficiaires/dossiers` })),
+    ...d.beneficiaires.map((b) => ({ cle: b.id, nom: b.nom, numero: numeroDeBeneficiaire(b), situation: b.situation, association: d.associations.find((a) => a.id === b.associationId)?.nom ?? "", sensible: false, a: `/beneficiaires/fiche?beneficiaire=${b.id}` })),
+    ...(d.dossiers ?? []).filter((x) => !x.closLe).map((x) => ({ cle: x.id, nom: x.nom || "Sans nom", numero: numeroDeDossier(x), situation: x.type === "enfant" ? "Enfant" : "Famille", association: "", sensible: true, a: `/beneficiaires/dossiers` })),
   ].filter((r) => !cherche || simplifier(`${r.nom} ${r.numero}`).includes(cherche)).sort((a, b) => a.nom.localeCompare(b.nom));
   return (
     <>

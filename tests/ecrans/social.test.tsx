@@ -47,6 +47,15 @@ test("le président voit des totaux, sans lire un seul nom ni dossier", () => {
   expect(faux.lues.filter((x) => x !== "statistiques_sociales")).toEqual([]);
 });
 
+test("bénéficiaires et dossiers sensibles ont des numéros distincts, cherchables", () => {
+  afficher(<Beneficiaires />, "chargee_genre");
+  expect(screen.getByText(/^BEN-A-000001/)).toBeTruthy();
+  expect(screen.getByText(/^DOS-A-000001/)).toBeTruthy();
+  ecrire("Rechercher", "dos-a");
+  expect(screen.queryByText("EXEMPLE Rose")).toBeNull();
+  expect(screen.getByText("Enfant fictif")).toBeTruthy();
+});
+
 test("le super administrateur tient les fiches ordinaires, jamais les dossiers sensibles", () => {
   let vue = afficher(<Beneficiaires />, "superadmin");
   expect(screen.getByText("EXEMPLE Rose")).toBeTruthy();
@@ -91,7 +100,7 @@ test("un dossier sensible s'ouvre après son inscription au journal", async () =
   faux.noterOuverture.mockReturnValue(new Promise<void>((r) => { inscrire = r; }));
   afficher(<Dossiers />, "directeur");
   expect(screen.queryByText("Motif réservé")).toBeNull();
-  clic(/^Ouvrir le dossier A-000001/);
+  clic(/^Ouvrir le dossier DOS-A-000001/);
   expect(screen.queryByText("Motif réservé")).toBeNull();
   inscrire();
   expect(await screen.findByText("Motif réservé")).toBeTruthy();

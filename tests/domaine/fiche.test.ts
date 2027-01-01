@@ -42,7 +42,7 @@ test("les versements : du plus récent au plus ancien, annulé signalé, souche 
   expect(l).toEqual([
     { cle: "r4", motif: "motif r4", somme: "5,00 $", annule: false, reference: "04/03/2026 · reçu A-000004" },
     { cle: "r3", motif: "motif r3", somme: "5,00 $", annule: false, reference: "03/03/2026 · reçu A-000003 · carnet 0454 · souche manquante" },
-    { cle: "r2", motif: "Cotisation (annulé)", somme: "16,00 $", annule: true, reference: "02/03/2026 · reçu A-000002" },
+    { cle: "r2", motif: "motif r2 (annulé)", somme: "16,00 $", annule: true, reference: "02/03/2026 · reçu A-000002" },
     { cle: "r1", motif: "motif r1", somme: "5,00 $", annule: false, reference: "01/03/2026 · reçu A-000001" },
     { cle: "reprise-0", motif: "Adhésion, avant la mise en service", somme: "5,00 $", annule: false, reference: "15/12/2025 · sans reçu" },
   ]);

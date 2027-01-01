@@ -22,6 +22,9 @@ export interface Beneficiaire {
   creePar: string;
   creeLe: number;
 }
+/** Les deux registres comptent chacun depuis 1 sur chaque appareil : le préfixe les distingue, sans changer les fiches déjà créées. */
+export const numeroDeBeneficiaire = (b: { numero: string }): string => `BEN-${b.numero}`;
+export const numeroDeDossier = (d: { numero: string }): string => `DOS-${d.numero}`;
 export const SITUATIONS = ["Veuve ou veuf", "Orphelin", "Femme chef de ménage", "Autre"];
 export type Suivi = Signe & { beneficiaireId: string; date: string; note: string };
 export interface AssociationFeminine extends Signe {

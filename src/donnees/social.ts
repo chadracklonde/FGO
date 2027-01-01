@@ -1,6 +1,6 @@
 import { arrayUnion, doc, serverTimestamp, setDoc } from "firebase/firestore";
 import type { Utilisateur } from "../domaine/roles";
-import { NATURES, type Accompagnement, type ActiviteSociale, type Aide, type AssociationFeminine, type Beneficiaire, type DossierSensible, type Formation, type StatistiquesSociales } from "../domaine/social";
+import { NATURES, numeroDeBeneficiaire, numeroDeDossier, type Accompagnement, type ActiviteSociale, type Aide, type AssociationFeminine, type Beneficiaire, type DossierSensible, type Formation, type StatistiquesSociales } from "../domaine/social";
 import { prochainNumero } from "./appareil";
 import { auNom } from "./assistance";
 import { ecrireEnLigne, envoyerLot, nouvelId } from "./envoi";
@@ -14,11 +14,11 @@ export type SaisieBeneficiaire = Omit<Beneficiaire, "id" | "numero" | "creePar" 
 /** Le journal ne cite que le numéro. */
 export function enregistrerBeneficiaire(u: Utilisateur, b: SaisieBeneficiaire, avant?: Beneficiaire): string {
   const id = avant?.id ?? nouvelId();
-  const trace = { uid: u.uid, action: avant ? "bénéficiaire modifié" : "bénéficiaire enregistré", objet: `beneficiaires/${id}`, resume: `Bénéficiaire ${avant?.numero ?? ""}`, donnees: b };
+  const trace = { uid: u.uid, action: avant ? "bénéficiaire modifié" : "bénéficiaire enregistré", objet: `beneficiaires/${id}`, resume: avant ? `Bénéficiaire ${numeroDeBeneficiaire(avant)}` : "Bénéficiaire", donnees: b };
   void envoyerLot(trace, (lot) => {
     if (avant) return void lot.update(doc(db, "beneficiaires", id), { ...b });
     const numero = prochainNumero(lot, u.uid, "beneficiaire", id);
-    trace.resume = `Bénéficiaire ${numero}`;
+    trace.resume = `Bénéficiaire ${numeroDeBeneficiaire({ numero })}`;
     lot.set(doc(db, "beneficiaires", id), { ...b, numero, creePar: u.uid, creeLe: serverTimestamp() });
   });
   return id;
@@ -26,7 +26,7 @@ export function enregistrerBeneficiaire(u: Utilisateur, b: SaisieBeneficiaire, a
 
 export function ajouterSuivi(u: Utilisateur, b: Beneficiaire, date: string, note: string): void {
   const id = nouvelId();
-  void envoyerLot({ uid: u.uid, action: "note de suivi ajoutée", objet: `suivis/${id}`, resume: `Bénéficiaire ${b.numero}`, donnees: { date, note } }, (lot) =>
+  void envoyerLot({ uid: u.uid, action: "note de suivi ajoutée", objet: `suivis/${id}`, resume: `Bénéficiaire ${numeroDeBeneficiaire(b)}`, donnees: { date, note } }, (lot) =>
     lot.set(doc(db, "suivis", id), { beneficiaireId: b.id, date, note: note.trim(), ...signe(u) }));
 }
 
@@ -40,14 +40,14 @@ export function enregistrerAssociationFeminine(u: Utilisateur, a: SaisieAssociat
 /** L'aide ne nomme personne. Sauf don en nature, le comptable demande ensuite la dépense, au même identifiant. */
 export function enregistrerAide(u: Utilisateur, a: Omit<Aide, "id" | "remiseLe" | "par" | "parNom" | "le">): string {
   const id = nouvelId();
-  void envoyerLot({ uid: u.uid, action: "aide enregistrée", objet: `aides/${id}`, resume: `${NATURES[a.nature]} pour le bénéficiaire ${a.numero}`, donnees: a }, (lot) =>
+  void envoyerLot({ uid: u.uid, action: "aide enregistrée", objet: `aides/${id}`, resume: `${NATURES[a.nature]} pour le bénéficiaire ${numeroDeBeneficiaire(a)}`, donnees: a }, (lot) =>
     lot.set(doc(db, "aides", id), { ...a, remiseLe: null, ...signe(u) }));
   return id;
 }
 
 /** La décharge signée part avec la remise. */
 export function remettreAide(u: Utilisateur, a: Aide, date: string, decharge: string): void {
-  void envoyerLot({ uid: u.uid, action: "aide remise", objet: `aides/${a.id}`, resume: `${NATURES[a.nature]} pour le bénéficiaire ${a.numero}`, image: decharge }, (lot) => {
+  void envoyerLot({ uid: u.uid, action: "aide remise", objet: `aides/${a.id}`, resume: `${NATURES[a.nature]} pour le bénéficiaire ${numeroDeBeneficiaire(a)}`, image: decharge }, (lot) => {
     lot.set(doc(db, "decharges", a.id), { image: decharge });
     lot.update(doc(db, "aides", a.id), { remiseLe: date });
   });
@@ -76,22 +76,22 @@ export function ouvrirDossier(u: Utilisateur, d: Pick<DossierSensible, "type" | 
   const trace = { uid: u.uid, action: "dossier sensible créé", objet: `dossiers_sensibles/${id}`, resume: "Dossier sensible" };
   void envoyerLot(trace, (lot) => {
     const numero = prochainNumero(lot, u.uid, "dossier", id);
-    trace.resume = `Dossier ${numero}`;
+    trace.resume = `Dossier ${numeroDeDossier({ numero })}`;
     lot.set(doc(db, "dossiers_sensibles", id), { ...d, numero, closLe: null, notes: [], creePar: u.uid, creeLe: serverTimestamp() });
   });
 }
 
 /** Chaque ouverture d'un dossier s'inscrit au journal avant que le dossier s'affiche. */
 export const noterOuverture = (u: Utilisateur, d: Pick<DossierSensible, "id" | "numero">): Promise<void> =>
-  ecrireEnLigne({ uid: u.uid, action: "dossier sensible consulté", objet: `dossiers_sensibles/${d.id}`, detail: `Dossier ${d.numero}` }, () => {});
+  ecrireEnLigne({ uid: u.uid, action: "dossier sensible consulté", objet: `dossiers_sensibles/${d.id}`, detail: `Dossier ${numeroDeDossier(d)}` }, () => {});
 
 export function ajouterNoteSensible(u: Utilisateur, d: DossierSensible, date: string, texte: string): void {
-  void envoyerLot({ uid: u.uid, action: "note ajoutée à un dossier sensible", objet: `dossiers_sensibles/${d.id}`, resume: `Dossier ${d.numero}` }, (lot) =>
+  void envoyerLot({ uid: u.uid, action: "note ajoutée à un dossier sensible", objet: `dossiers_sensibles/${d.id}`, resume: `Dossier ${numeroDeDossier(d)}` }, (lot) =>
     lot.update(doc(db, "dossiers_sensibles", d.id), { notes: arrayUnion({ date, texte: texte.trim(), parNom: u.nom }) }));
 }
 
 export function cloreDossier(u: Utilisateur, d: DossierSensible, closLe: string | null): void {
-  void envoyerLot({ uid: u.uid, action: closLe ? "dossier sensible clos" : "dossier sensible rouvert", objet: `dossiers_sensibles/${d.id}`, resume: `Dossier ${d.numero}` }, (lot) =>
+  void envoyerLot({ uid: u.uid, action: closLe ? "dossier sensible clos" : "dossier sensible rouvert", objet: `dossiers_sensibles/${d.id}`, resume: `Dossier ${numeroDeDossier(d)}` }, (lot) =>
     lot.update(doc(db, "dossiers_sensibles", d.id), { closLe }));
 }
 

@@ -22,8 +22,9 @@ test("l'effet d'une annulation nomme les mois qui redeviennent dus", () => {
   expect(effet(membre(), [v(1, 300), v(2, 400)], "r2")).toBe("Février 2026 redevient dû (5,00 $). Janvier 2026 : le reste repasse à 2,00 $.");
 });
 
-test("les mois payés d'avance redeviennent dus, et les paiements suivants se décalent", () => {
-  expect(effet(membre(), [v(1, 2500)], "r1")).toBe("Janvier 2026 à mai 2026 redeviennent dus (25,00 $).");
+test("les mois payés d'avance repassent à venir, et les paiements suivants se décalent", () => {
+  expect(effet(membre(), [v(1, 2500)], "r1")).toBe("Janvier 2026, février 2026 et mars 2026 redeviennent dus (15,00 $). Avril 2026 et mai 2026 repassent à venir.");
+  expect(effet(membre(), [v(1, 1500), v(2, 500)], "r2")).toBe("Avril 2026 repasse à venir.");
   expect(effet(membre(), [v(1, 500), v(2, 500)], "r1")).toBe("Février 2026 redevient dû (5,00 $).");
 });
 

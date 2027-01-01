@@ -3,7 +3,7 @@ import { useAction } from "../../composants/action";
 import { useRoute } from "../../composants/Route";
 import type { Compte } from "../../domaine/administration";
 import { aujourdhui } from "../../domaine/mois";
-import { LIBELLES, peutModifierCompte, peutRegler, peutVoirComptes, rolesAttribuables, type Role } from "../../domaine/roles";
+import { LIBELLES, lireRole, peutModifierCompte, peutRegler, peutVoirComptes, rolesAttribuables, type Role } from "../../domaine/roles";
 import { useListe } from "../../donnees/administration";
 import { adresseValide, ERREUR_ADRESSE, EXEMPLE_ADRESSE } from "../../donnees/adresse";
 import { envoyerLien } from "../../donnees/compte";
@@ -49,7 +49,7 @@ function Comptes() {
         {!liste && !erreur && <p>Chargement des comptes…</p>}
         {comptes.map((c) => (
           <button key={c.id} type="button" className={`ligne ${c === choisi && !nouveau ? "on" : ""}`} aria-pressed={c === choisi} onClick={() => { setChoix(c.id); setNouveau(false); }}>
-            <span><b>{c.nom}</b><br /><span className="note">{c.role ? LIBELLES[c.role] : "Sans rôle"}{c.remplacantJusquau && c.remplacantJusquau >= aujourdhui() && " · remplaçant du comptable"}</span></span>
+            <span><b>{c.nom}</b><br /><span className="note">{c.role ? LIBELLES[lireRole(c.role)!] : "Sans rôle"}{c.remplacantJusquau && c.remplacantJusquau >= aujourdhui() && " · remplaçant du comptable"}</span></span>
             <span className={`tag ${c.actif ? (c.role ? "ok" : "warn") : ""}`}>{c.actif ? (c.role ? "actif" : "sans accès") : "désactivé"}</span>
           </button>
         ))}
@@ -92,7 +92,7 @@ function Detail({ c }: { c: Compte }) {
   const soi = c.id === u.uid;
   const modifiable = !soi && peutModifierCompte(u, c);
   const roles = rolesAttribuables(u);
-  const role = f.role ?? c.role ?? "";
+  const role = f.role ?? lireRole(c.role) ?? "";
   const remplacant = role === "secretaire" && (f.remplacant ?? c.remplacantJusquau !== null);
   const fin = f.fin ?? c.remplacantJusquau ?? "";
   const droits = role ? DROITS[role] : ["aucun", "aucun", "aucun"];

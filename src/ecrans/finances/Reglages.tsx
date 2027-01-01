@@ -10,10 +10,12 @@ import { lireNombre, type Finances } from "./commun";
 
 /** Solde d'ouverture des comptes et liste des rubriques. Réservé au comptable, avec internet. */
 export function Reglages({ f }: { f: Finances }) {
+  // Le volet reste comme il était à l'arrivée : sinon il se referme sur le message de création.
+  const [aCreer] = useState(!f.rubriques.length);
   return (
     <>
       <details className="card"><summary><b>Comptes et soldes d'ouverture</b></summary><Comptes f={f} /></details>
-      <details className="card" open={!f.rubriques.length}><summary><b>Rubriques</b></summary><Rubriques f={f} /></details>
+      <details className="card" open={aCreer}><summary><b>Rubriques</b></summary><Rubriques f={f} /></details>
     </>
   );
 }

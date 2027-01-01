@@ -110,6 +110,12 @@ test("le directeur lit la fiche sans la modifier", () => {
   expect(screen.queryByText("Fin d'engagement")).toBeNull();
 });
 
+test("le secrétaire administratif n'ouvre pas la paie", () => {
+  f.agents = agents({ agents: [agent()] });
+  afficher(<PaieDuMois />, "secretaire");
+  expect(screen.getByText(/Votre rôle ne donne pas accès/)).toBeTruthy();
+});
+
 test("la paie se prépare, s'ajuste à la main et part à l'approbation", async () => {
   f.agents = agents({ agents: [agent()], remunerations: [{ id: "a1", conditions: [salaire(25000)] }] });
   afficher(<PaieDuMois />, "comptable");

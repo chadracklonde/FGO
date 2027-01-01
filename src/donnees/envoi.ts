@@ -27,6 +27,8 @@ export interface Trace {
   detail?: string;
   /** Anciennes valeurs, pour une modification. */
   avant?: Record<string, unknown>;
+  /** Motif écrit par l'application elle-même, pour une mise à jour que personne n'a demandée. */
+  automatique?: string;
   /** Auteur de la saisie sur laquelle porte une décision. */
   saisiePar?: string;
   /** Documents effacés par le super administrateur, « collection/identifiant ». */
@@ -65,9 +67,9 @@ export function inscrire(lot: Pick<WriteBatch, "set"> | Transaction, id: string,
 function preparerLot(trace: Omit<Trace, "resume"> & { resume?: string }, remplir: Remplir) {
   const id = nouvelId();
   const lot = writeBatch(db);
-  const a = assistanceDe(trace.uid);
+  const a = trace.automatique ? null : assistanceDe(trace.uid);
   // Avant tout : un numéro pris par `remplir` serait perdu si le motif manquait.
-  const motif = motifDIntervention(trace.uid);
+  const motif = motifDIntervention(trace.uid, trace.automatique);
   remplir(lot, a ? { pour: a.pour.uid, assistance: id } : {});
   if (a)
     lot.set(doc(db, "assistances", id), {

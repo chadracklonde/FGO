@@ -43,11 +43,11 @@ export const definirMotif = (uid: string, motif: string): void => poser({ ...de(
 
 export const assistanceDe = (uid: string): AssistanceEnCours | null => (etat.uid === uid ? etat.enCours : null);
 
-/** Motif à écrire au journal. Vide pour tout autre compte ; sans motif, l'écriture du super administrateur s'arrête ici. */
-export function motifDIntervention(uid: string): string | undefined {
+/** Motif à écrire au journal. Vide pour tout autre compte ; sans motif, l'écriture du super administrateur s'arrête ici. `automatique` : mise à jour que l'application fait d'elle-même. */
+export function motifDIntervention(uid: string, automatique?: string): string | undefined {
   const e = de(uid);
   if (!e.secours) return undefined;
-  const motif = e.enCours?.motif || e.motif;
+  const motif = automatique || e.enCours?.motif || e.motif;
   if (motif) return motif;
   poser({ ...e, motifManque: true });
   throw new Error("Écrivez d'abord pourquoi vous intervenez, en haut de l'écran, puis recommencez.");

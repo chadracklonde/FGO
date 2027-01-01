@@ -65,8 +65,9 @@ export const marquerLu = (uid: string, id: string): Promise<void> =>
 
 /** Super admin, après un changement de compte. `ecarts` vient de `ecartsDAnnuaire`. */
 export async function actualiserAnnuaire(uid: string, ecarts: Personne[]): Promise<void> {
-  if (!ecarts.length) return;
-  await ecrireEnLigne({ uid, action: "annuaire mis à jour", objet: "annuaire" }, (lot) => {
-    for (const { uid: id, ...p } of ecarts) lot.set(doc(db, "annuaire", id), p);
-  });
+  // Par dix : les règles relisent chaque compte, et un lot ne peut en relire que vingt.
+  for (let i = 0; i < ecarts.length; i += 10)
+    await ecrireEnLigne({ uid, action: "annuaire mis à jour", objet: "annuaire", automatique: "Mise à jour automatique" }, (lot) => {
+      for (const { uid: id, ...p } of ecarts.slice(i, i + 10)) lot.set(doc(db, "annuaire", id), p);
+    });
 }

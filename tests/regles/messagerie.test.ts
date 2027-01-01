@@ -5,6 +5,7 @@ import { accepte, en, ouvrir, refuse, semer } from "./outils";
 
 vi.mock("../../src/donnees/firebase", async () => (await import("./application")).fauxFirebase);
 import type { Conversation } from "../../src/domaine/messagerie";
+import { definirMotif } from "../../src/donnees/assistance";
 import { actualiserAnnuaire, creerGroupe, creerSujet, envoyerMessage, marquerLu, modifierGroupe, ouvrirDuo, repondre } from "../../src/donnees/messagerie";
 import { APPAREILS, comme, oublier, refusees } from "./application";
 
@@ -81,6 +82,19 @@ test("les lectures sont privées", async () => {
   expect(Object.keys((await getDoc(doc(en(env, "sg"), "lectures/sg"))).data()!.vus)).toEqual(["sg_directeur"]);
   await refuse(getDoc(doc(en(env, "admin"), "lectures/sg")));
   await refuse(setDoc(doc(en(env, "admin"), "lectures/sg"), { vus: {} }));
+});
+
+test("l'annuaire se met à jour sans que le super administrateur écrive un motif, même avec beaucoup de comptes", async () => {
+  const noms = Array.from({ length: 24 }, (_, i) => `n${i}`);
+  await env.withSecurityRulesDisabled(async (c) => {
+    for (const nom of noms) await setDoc(doc(c.firestore(), `utilisateurs/${nom}`), { nom, email: `${nom}@exemple.org`, role: "secretaire", actif: true, remplacantJusquau: null });
+  });
+  comme(env, "admin");
+  definirMotif("admin", "");
+  await accepte(actualiserAnnuaire("admin", noms.map((nom) => ({ uid: nom, nom, email: `${nom}@exemple.org`, role: "secretaire" as const, actif: true }))));
+  expect((await getDocs(collection(en(env, "sg"), "annuaire"))).size).toBe(24);
+  const lignes = (await getDocs(query(collection(en(env, "admin"), "journal"), where("objet", "==", "annuaire")))).docs.map((d) => d.data());
+  expect(new Set(lignes.map((l) => l.motif))).toEqual(new Set(["Mise à jour automatique"]));
 });
 
 test("l'annuaire suit les comptes et se lit par toute personne active", async () => {

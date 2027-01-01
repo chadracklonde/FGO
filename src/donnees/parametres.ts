@@ -1,4 +1,4 @@
-import { doc, runTransaction, writeBatch } from "firebase/firestore";
+import { doc, runTransaction } from "firebase/firestore";
 import { ELEMENTS_PUBLICS, ASSOCIATION_DE_DEPART, type Association } from "../domaine/association";
 import type { CartePublique } from "../domaine/carte";
 import { CATEGORIES_DE_DEPART } from "../domaine/tarifs";
@@ -53,10 +53,9 @@ export async function enregistrerPublique(uid: string, publique: Association["pu
     { uid, action: "page publique réglée", objet: "parametres/association", avant: { publique: avant.publique }, detail: `Masqué : ${Object.entries(publique).filter(([, v]) => !v).map(([k]) => ELEMENTS_PUBLICS[k as keyof Association["publique"]].toLowerCase()).join(", ") || "rien"}` },
     (lot) => lot.set(association, { publique, copiesARefaire: true }, { merge: true }),
   );
-  for (let i = 0; i < copies.length; i += CARTES_PAR_LOT) {
-    const lot = writeBatch(db);
-    for (const { code, copie } of copies.slice(i, i + CARTES_PAR_LOT)) lot.set(doc(db, "cartes", code), copie);
-    await lot.commit();
-  }
+  for (let i = 0; i < copies.length; i += CARTES_PAR_LOT)
+    await ecrireEnLigne({ uid, action: "copies publiques des cartes en cours", objet: "parametres/association" }, (lot) => {
+      for (const { code, copie } of copies.slice(i, i + CARTES_PAR_LOT)) lot.set(doc(db, "cartes", code), copie);
+    });
   await ecrireEnLigne({ uid, action: "copies publiques des cartes refaites", objet: "parametres/association" }, (lot) => lot.update(association, { copiesARefaire: false }));
 }

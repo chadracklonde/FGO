@@ -638,7 +638,7 @@ service cloud.firestore {
       allow get: if true;
       allow list: if administre();
       // L'administration technique refait les copies quand elle change ce que la page publique montre.
-      allow create, update: if (prepareCartes() || aRole(['admin_technique']))
+      allow create, update: if (prepareCartes() || aRole(['admin_technique'])) && tracee()
         && code.matches('^[0-9a-f]{32}$')
         && request.resource.data.keys().hasOnly(['numero', 'nom', 'photo', 'dateAdhesion', 'categorie', 'historique', 'resteCents', 'resteAu', 'active', 'mention'])
         && request.resource.data.active is bool
@@ -1682,7 +1682,7 @@ service cloud.firestore {
         return p.nom == compte.nom && p.email == compte.email && p.role == compte.role && p.actif == (compte.actif && compte.role != null);
       }
       allow read: if actif();
-      allow create, update: if aRole(['superadmin', 'admin_technique'])
+      allow create, update: if regle()
         && request.resource.data.keys().hasOnly(['nom', 'email', 'role', 'actif'])
         && conforme(request.resource.data, getAfter(chemin('utilisateurs', uid)).data);
     }

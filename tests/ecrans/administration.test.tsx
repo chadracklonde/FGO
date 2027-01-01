@@ -78,6 +78,13 @@ test("le super admin désactive un compte, jamais le sien", async () => {
   expect(faux.modifierCompte).toHaveBeenCalledWith("u1", comptes[1], { actif: false });
 });
 
+test("un ancien compte du conseil avec modification s'ouvre et s'affiche en lecture seule", async () => {
+  faux.useListe.mockImplementation((nom: string | null) => ({ liste: nom === "utilisateurs" ? [{ ...comptes[0], id: "ancien", nom: "Conseil Démo", role: "ca_ecriture" }] : [], erreur: false }));
+  afficher(<Utilisateurs />, "superadmin");
+  await userEvent.click(screen.getByRole("button", { name: /Conseil Démo/ }));
+  expect((screen.getByRole("combobox", { name: /^Rôle/ }) as HTMLSelectElement).value).toBe("ca_lecture");
+});
+
 test("un appareil se retire après confirmation", async () => {
   afficher(<Appareils />, "superadmin", { membres: [membre()], versements: [] });
   expect(screen.getByText(/^A-000001/)).toBeTruthy();

@@ -25,7 +25,8 @@ a.btn.s,a.btn.s:hover{color:#083a4c}
 .ok{background:#ddf1e0;color:#135c22}.warn{background:#fdeec2;color:#6b4700}.bad{background:#fbe0dd;color:#8f1f14}
 .note{font-size:14px;color:#46616b}
 .al{border-radius:8px;padding:10px 12px;font-size:15px}
-.top{background:#fff;border-bottom:1px solid #d3dfdc;display:flex;align-items:center;gap:10px;padding:10px 16px}
+.top{background:#fff;border-bottom:1px solid #d3dfdc;display:grid;grid-template:"logo marque sync quitter" auto "logo titre titre quitter" auto/auto 1fr auto auto;align-items:center;gap:2px 10px;padding:8px 16px}
+.top>div{display:contents}.top .marque{grid-area:marque}.top h1{grid-area:titre}.top .sync{grid-area:sync;padding:3px 10px}.top .quitter{grid-area:quitter}.top>img{grid-area:logo}
 .sync{margin-left:auto;font-size:13px;font-weight:700;border-radius:20px;padding:5px 12px;white-space:nowrap}
 .side{background:#083a4c;color:#fff;width:232px;flex:none;display:flex;flex-direction:column;gap:2px;padding:14px 10px}
 .side a,.side span.m{color:#fff;text-decoration:none;padding:9px 12px;border-radius:7px;display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:15px}
@@ -97,7 +98,6 @@ a.btn.s,a.btn.s:hover{color:#083a4c}
 .top h1{font-size:18px}
 .top img{width:28px;height:34px;object-fit:contain}
 .top .quitter .chip{min-height:36px;padding:4px 8px;border:0}
-.top div+.quitter{margin-left:auto}
 .bnav{position:sticky;bottom:0;z-index:2}
 .dl.gros{font-size:18px}
 .etiquette{font-size:14px;font-weight:600;color:#36525c}
@@ -122,8 +122,8 @@ fieldset:disabled{opacity:.75}
 .souche{width:100%;max-width:340px;border:1px solid #888}
 @media(min-width:900px){
 .side{display:flex}
-.mobile,.bnav,.liste-membres{display:none}
-.top{padding:14px 28px}
+.mobile,.top .marque,.bnav,.liste-membres{display:none}
+.top{display:flex;gap:10px;padding:14px 28px}.top>div{display:block}.top .sync{padding:5px 12px}
 .top h1{font-size:24px}
 .contenu{padding:22px 28px;gap:18px}
 .g3.fixe{display:grid}

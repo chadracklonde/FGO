@@ -10,7 +10,7 @@ import { ajouterMois, aujourdhui, formatDate, moisDe, nomLong, suiteDeMois } fro
 import { equivalentCents, formatCdf, formatMontant, lireMontant } from "../../domaine/montants";
 import { agentsDejaListes, concerneLeDirecteur, controlerPaie, ecritureDePaie, ETATS_PAIE, etatPaie, netDe, preparerLignes, restesDesAvances, sommesDePaie, totauxDePaie, type ElementDePaie, type EtatPaie, type LigneDePaie, type Paie } from "../../domaine/paie";
 import { calculerCnss, calculerIrpp, lireReglagesRetenues, type ReglagesRetenues } from "../../domaine/retenues";
-import { peutGererPaie, type Utilisateur } from "../../domaine/roles";
+import { peutGererPaie, peutVoirPaie, type Utilisateur } from "../../domaine/roles";
 import { compteDe, type CompteId } from "../../domaine/comptes";
 import type { Devise, Mois } from "../../domaine/types";
 import { useListe } from "../../donnees/administration";
@@ -25,7 +25,7 @@ import { CadreAgents, type Agents } from "./commun";
 const DEVISES: Devise[] = ["USD", "CDF"];
 const CLASSES: Record<EtatPaie, string> = { a_approuver: "warn", au_president: "warn", approuvee: "ok", payee: "ok", refusee: "bad", annulee: "" };
 
-export const PaieDuMois = () => <CadreAgents titre="Paie et avances" chemin="/agents/paie">{(a) => <AvecFinances a={a} />}</CadreAgents>;
+export const PaieDuMois = () => <CadreAgents titre="Paie et avances" chemin="/agents/paie" ouvert={peutVoirPaie}>{(a) => <AvecFinances a={a} />}</CadreAgents>;
 
 function AvecFinances({ a }: { a: Agents }) {
   const f = useFinances(true);

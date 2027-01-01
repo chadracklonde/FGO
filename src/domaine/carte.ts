@@ -22,6 +22,18 @@ export interface CarteMembre {
   delivreeLe: string;
 }
 
+/** Sans date de naissance, l'âge est inconnu : la personne est protégée comme un mineur. */
+export const estProtege = (m: Pick<Membre, "type" | "dateNaissance">, jour: string): boolean =>
+  m.type === "personne" && (!m.dateNaissance || estMineur(m.dateNaissance, jour));
+
+const CHAMPS_PROTEGES = ["photo", "historique", "resteCents", "resteAu"] as const;
+
+/** Champs à retirer de la copie publique quand la correction d'une fiche fait d'un membre une personne protégée. */
+export function champsARetirer(avant: Pick<Membre, "type" | "dateNaissance">, apres: Pick<Membre, "type" | "dateNaissance">, jour: string): readonly (keyof CartePublique)[] {
+  const change = avant.type !== apres.type || avant.dateNaissance !== apres.dateNaissance;
+  return change && estProtege(apres, jour) ? CHAMPS_PROTEGES : [];
+}
+
 export function copiePublique(d: {
   membre: Membre;
   association: Association;
@@ -33,8 +45,7 @@ export function copiePublique(d: {
   aujourdhui: string;
 }): CartePublique {
   const { membre: m, association: { publique: p } } = d;
-  // Sans date de naissance, l'âge est inconnu : la personne est protégée comme un mineur.
-  const protege = m.type === "personne" && (!m.dateNaissance || estMineur(m.dateNaissance, d.aujourdhui));
+  const protege = estProtege(m, d.aujourdhui);
   return {
     numero: m.numero,
     ...(p.nom && { nom: nomComplet(m) }),

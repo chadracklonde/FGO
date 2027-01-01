@@ -1,5 +1,5 @@
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
+import { deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, test } from "vitest";
 import { accepte, en, ficheTest, lotDeVersement, ouvrir, refuse, semer } from "./outils";
 
@@ -46,6 +46,18 @@ test("pour un mineur, le serveur refuse photo, historique et reste à payer", as
     await refuse(preparer("comptable", m, { resteCents: 0 }));
   }
   await accepte(preparer("comptable", "mineur"));
+});
+
+test("une date de naissance corrigée en celle d'un mineur retire la photo et l'historique dans la même opération", async () => {
+  await accepte(preparer("secretaire", "m1", { photo: image, historique: [], resteCents: 0, resteAu: "2027-01-01" }));
+  const db = en(env, "secretaire");
+  const b = writeBatch(db);
+  b.update(doc(db, "membres/m1"), { dateNaissance: "2015-03-02" });
+  b.update(doc(db, "cartes", code), { photo: deleteField(), historique: deleteField(), resteCents: deleteField(), resteAu: deleteField() });
+  await accepte(b.commit());
+  const copie = (await getDoc(doc(en(env, null), "cartes", code))).data()!;
+  if (Object.keys(copie).some((k) => ["photo", "historique", "resteCents", "resteAu"].includes(k))) throw new Error("La copie publique garde des informations protégées");
+  await accepte(updateDoc(doc(db, "cartes", code), { active: false }));
 });
 
 test("validation : directeur, ou secrétaire général en son absence", async () => {

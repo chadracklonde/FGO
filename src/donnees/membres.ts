@@ -1,4 +1,5 @@
-import { doc, getDoc } from "firebase/firestore";
+import { deleteField, doc, getDoc } from "firebase/firestore";
+import { champsARetirer } from "../domaine/carte";
 import { changerStatut, numeroDeFiche, premierMoisApresAdhesion, type Membre, type SaisieFiche } from "../domaine/membre";
 import type { LigneImportee } from "../domaine/import";
 import { aujourdhui, moisDe } from "../domaine/mois";
@@ -63,8 +64,12 @@ export function modifierMembre(uid: string, m: Membre, champs: Partial<Omit<Memb
     },
     (lot) => {
       lot.update(doc(db, "membres", m.id), Object.fromEntries(change));
+      if (!codeCarte) return;
       // La carte d'un membre suspendu ou sorti n'est plus valable ; elle le redevient à son retour.
-      if (codeCarte && champs.statut && champs.statut !== m.statut) lot.update(doc(db, "cartes", codeCarte), { active: champs.statut === "actif" });
+      if (champs.statut && champs.statut !== m.statut) lot.update(doc(db, "cartes", codeCarte), { active: champs.statut === "actif" });
+      // Une fiche corrigée en mineur, ou sans date de naissance : la page publique perd photo, historique et reste à payer.
+      const retirer = champsARetirer(m, { ...m, ...champs }, aujourdhui());
+      if (retirer.length) lot.update(doc(db, "cartes", codeCarte), Object.fromEntries(retirer.map((k) => [k, deleteField()])));
     },
   );
 }

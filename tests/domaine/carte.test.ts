@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { ASSOCIATION_DE_DEPART } from "../../src/domaine/association";
-import { carteAProposer, copiePublique, partVivante } from "../../src/domaine/carte";
+import { carteAProposer, champsARetirer, copiePublique, estProtege, partVivante } from "../../src/domaine/carte";
 import type { Membre } from "../../src/domaine/membre";
 import { ficheTest } from "../regles/fiche";
 
@@ -22,6 +22,16 @@ test("un mineur n'a ni photo, ni historique, ni reste à payer", () => {
     const c = copiePublique(donnees({ membre: membre({ dateNaissance }) }));
     expect(c).toEqual({ numero: "A-000001", nom: "ESSAI Kilo Nadine", dateAdhesion: "2026-07-03", categorie: "Membre physique", active: true });
   }
+});
+
+test("une fiche corrigée en mineur, ou sans date de naissance, fait retirer photo, historique et reste de la copie publique", () => {
+  const adulte = membre();
+  expect(estProtege(adulte, "2027-01-01")).toBe(false);
+  expect(champsARetirer(adulte, membre({ telephone: "1" }), "2027-01-01")).toEqual([]);
+  for (const dateNaissance of ["2015-03-02", null])
+    expect(champsARetirer(adulte, membre({ dateNaissance }), "2027-01-01")).toEqual(["photo", "historique", "resteCents", "resteAu"]);
+  expect(champsARetirer(membre({ type: "groupe", dateNaissance: null }), membre({ type: "personne", dateNaissance: null }), "2027-01-01")).toHaveLength(4);
+  expect(champsARetirer(membre({ dateNaissance: "2015-03-02" }), membre({ dateNaissance: "2015-03-02", telephone: "1" }), "2027-01-01")).toEqual([]);
 });
 
 test("un groupe n'a pas de date de naissance et n'est pas masqué", () => {

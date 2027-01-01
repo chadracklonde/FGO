@@ -416,9 +416,9 @@ table.depenses tr{break-inside:avoid}
 .tache:hover{background:#f1f7f3;color:#10242c}
 .tache>span:first-child{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
 .tache .chev{color:#46616b;font-size:20px;line-height:1}
-.info{display:flex;gap:10px;align-items:flex-start;border-bottom:1px solid #e6eeec;padding:9px 0}
-.info>span{flex:1;min-width:0;overflow-wrap:anywhere}
-.info a{color:#10242c}
+.avislu{display:flex;gap:10px;align-items:flex-start;border-bottom:1px solid #e6eeec;padding:9px 0}
+.avislu>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.avislu a{color:#10242c}
 
 /* Bouton d'assistance : le pied de page garde la place, pour ne rien cacher */
 .aide{position:fixed;right:14px;bottom:14px;z-index:5;display:flex;align-items:center;justify-content:center;gap:8px;width:54px;height:54px;border-radius:27px;border:2px solid #fff;background:#1b7a2f;color:#fff;font-weight:700;font-size:15px;text-decoration:none;box-shadow:0 3px 10px rgba(6,34,45,.35)}
@@ -426,5 +426,6 @@ table.depenses tr{break-inside:avoid}
 .aide.avecbarre{bottom:70px}
 .aide .lib{display:none}
 .r:has(>.aide) .sig{padding-bottom:82px}
+@media(max-width:899.98px){.r:has(>.aide) :is(.chapo,.connexion .pied){padding-right:82px}}
 @media(min-width:900px){.aide,.aide.avecbarre{width:auto;padding:0 18px;right:22px;bottom:18px}.aide .lib{display:inline}}
 @media print{.aide{display:none}}

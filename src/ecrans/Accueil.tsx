@@ -40,7 +40,7 @@ function PourInformation() {
     <section className="card" style={{ gap: 4 }} aria-labelledby="pour-information">
       <h3 id="pour-information">Pour information</h3>
       {montres.map((x) => (
-        <div className="info" key={x.id}>
+        <div className="avislu" key={x.id}>
           <span>{x.a ? <Lien a={x.a}>{lier(x.texte)}</Lien> : lier(x.texte)}<br /><span className="note num">{formatInstant(x.le)}</span></span>
           <button type="button" className="chip" aria-label={`Lu : ${x.texte}`} onClick={() => lire([x.id])}>Lu</button>
         </div>

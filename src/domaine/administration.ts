@@ -41,29 +41,33 @@ export interface SauvegardeFaite {
   documents: number;
 }
 
-/** Les signatures, les copies publiques et les réservations de numéros n'y sont pas : elles se refont. */
-export const COLLECTIONS_SAUVEGARDEES = [
+const COLLECTIONS_DU_LOT_1 = [
   "parametres", "categories", "membres", "photos", "versements", "ecritures", "carnets", "justificatifs", "annulations", "approbations", "refus_annulations",
   "verifications", "ecarts", "cartes_membres", "validations_cartes", "impressions_cartes", "assistances", "utilisateurs", "appareils", "journal",
 ] as const;
 
-/**
- * À ajouter à la sauvegarde avec le premier écran du deuxième lot. Chaque sujet du forum a aussi ses réponses, dans `sujets/{id}/reponses`.
- * Les conversations et les lectures n'y sont pas : le super admin n'y a pas accès.
- */
+/** Les conversations et les lectures n'y sont pas : le super admin n'y a pas accès. Les réponses du forum suivent chaque sujet. */
 export const COLLECTIONS_DU_LOT_2 = [
   "comptes", "rubriques", "exercices", "comptages", "budgets", "depenses", "decisions_depenses", "pieces", "mouvements", "demandes_finances", "decisions_finances",
   "agents", "remunerations", "photos_agents", "contrats", "conges", "agents_comptes", "avances", "paies", "approbations_paies", "refus_paies",
   "cartes_service", "validations_service", "impressions_service", "annuaire", "sujets",
 ] as const;
 
-export const TYPES_DACTION = ["Versements", "Fiches", "Cartes", "Paramètres"] as const;
+/** Les signatures, les copies publiques et les réservations de numéros n'y sont pas : elles se refont. */
+export const COLLECTIONS_SAUVEGARDEES: readonly string[] = [...COLLECTIONS_DU_LOT_1, ...COLLECTIONS_DU_LOT_2];
+
+export const TYPES_DACTION = ["Versements", "Fiches", "Cartes", "Finances", "Agents", "Messages", "Paramètres"] as const;
 export type TypeDAction = (typeof TYPES_DACTION)[number];
+
+const TYPE_DE_LA_COLLECTION: Record<string, TypeDAction> = {
+  versements: "Versements", membres: "Fiches",
+  ecritures: "Finances", depenses: "Finances", mouvements: "Finances", comptes: "Finances", rubriques: "Finances", exercices: "Finances", comptages: "Finances", budgets: "Finances",
+  agents: "Agents", conges: "Agents", avances: "Agents", paies: "Agents", cartes_service: "Cartes", messagerie: "Messages",
+};
 
 export function typeDAction(l: Pick<LigneDeJournal, "action" | "objet">): TypeDAction {
   if (l.action.startsWith("carte")) return "Cartes";
-  const collection = l.objet.split("/")[0];
-  return collection === "versements" ? "Versements" : collection === "membres" ? "Fiches" : "Paramètres";
+  return TYPE_DE_LA_COLLECTION[l.objet.split("/")[0]!] ?? "Paramètres";
 }
 
 const CHAMPS: Record<string, string> = {

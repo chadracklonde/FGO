@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { aujourdhui } from "../domaine/mois";
-import { peutEditerFiches, peutEncaisser, ouvreSignature, peutRegler, peutVoirCartes, peutVoirParametres, peutVoirSouches, type Utilisateur } from "../domaine/roles";
+import { ouvreSignature, partieDuTableau, peutEditerFiches, peutEncaisser, peutRegler, peutSaisirFinances, peutVoirAgents, peutVoirCartes, peutVoirFinances, peutVoirParametres, peutVoirSouches, type Utilisateur } from "../domaine/roles";
 import { seDeconnecter } from "../donnees/compte";
 import { useMagasin } from "../donnees/magasin";
 import { BandeAssistance } from "./Assistance";
@@ -27,8 +27,33 @@ const GROUPES: { nom: string; onglets: [chemin: string, texte: string, ouvert?: 
       ["/parametres/sauvegarde", "Sauvegarde", peutRegler],
     ],
   },
+  {
+    nom: "Finances",
+    onglets: [
+      ["/finances", "Écritures", peutVoirFinances],
+      ["/finances/depense", "Dépense", peutSaisirFinances],
+      ["/finances/approbations", "À approuver", peutVoirFinances],
+      ["/finances/caisses", "Caisses", peutVoirFinances],
+      ["/finances/budget", "Budget", peutVoirFinances],
+      ["/finances/etats", "États annuels", peutVoirFinances],
+    ],
+  },
+  {
+    nom: "Agents",
+    onglets: [
+      ["/agents", "Liste", peutVoirAgents],
+      ["/agents/fiche", "Fiche", peutVoirAgents],
+      ["/agents/paie", "Paie", peutVoirAgents],
+      ["/agents/carte", "Carte de service", peutVoirAgents],
+    ],
+  },
+  { nom: "Messagerie", onglets: [["/messages", "Messages"], ["/forum", "Forum"]] },
   { nom: "Mon compte", onglets: [["/refusees", "Saisies refusées"], ["/compte", "Mon compte"]] },
 ];
+
+/** Sur téléphone, les écrans du deuxième lot ont leur propre barre du bas. */
+const DEUXIEME_LOT = ["/tableau", "/finances", "/agents", "/messages", "/forum"];
+const estDuDeuxiemeLot = (chemin: string) => DEUXIEME_LOT.some((a) => chemin === a || chemin.startsWith(`${a}/`));
 
 const ongletsDe = (chemin: string, u: Utilisateur) =>
   GROUPES.find((g) => g.onglets.some(([a]) => a === chemin))?.onglets.filter(([, , ouvert]) => !ouvert || ouvert(u)) ?? [];
@@ -47,6 +72,10 @@ function useMenu() {
     { a: "/versements", court: "Versements", long: "Versements", visible: true, trace: null },
     { a: "/souches", court: "Souches", long: "Souches", visible: peutVoirSouches(u), trace: null },
     { a: "/cartes", court: "Cartes", long: "Cartes de membre", visible: peutVoirCartes(u), trace: null },
+    { a: "/tableau", court: "Bord", long: "Tableau de bord", visible: partieDuTableau(u) !== null, trace: <path d="M4 20V10M10 20V4M16 20v-7M21 20H3" /> },
+    { a: "/finances", court: "Finances", long: "Finances", visible: peutVoirFinances(u), trace: <><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="3" /></> },
+    { a: "/agents", court: "Agents", long: "Agents", visible: peutVoirAgents(u), trace: <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-5 4-7 8-7s8 2 8 7" /></> },
+    { a: "/messages", court: "Messages", long: "Messages", visible: true, trace: <path d="M4 5h16v11H9l-5 4z" /> },
     { a: entreeDesParametres(u) ?? "", court: "Paramètres", long: "Paramètres", visible: !!entreeDesParametres(u), trace: null },
     { a: "/compte", court: "Compte", long: "Mon compte", visible: true, trace: null },
   ].filter((x) => x.visible);
@@ -101,7 +130,7 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
       </div>
       <Mention />
       <nav className="bnav" aria-label="Menu principal">
-        {menu.filter((x) => x.trace).map((x) => (
+        {menu.filter((x) => x.trace && (x.a === "/" || estDuDeuxiemeLot(x.a) === estDuDeuxiemeLot(chemin))).map((x) => (
           <Lien key={x.a} a={x.a} courant={x.a === chemin} className={actif(x.a) || (famille && x.a === FAMILLE[0]) ? "cur" : ""}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">{x.trace}</svg>
             {x.a === FAMILLE[0] ? "Cotisations" : x.court}

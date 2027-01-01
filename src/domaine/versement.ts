@@ -128,8 +128,8 @@ export function recusAnnules(demandes: Pick<Annulation, "recuId">[], approbation
 }
 
 /** Taux du dernier versement enregistré, proposé à la saisie suivante. */
-export function dernierTaux(versements: Versement[]): number | null {
-  let dernier: Versement | null = null;
+export function dernierTaux(versements: { taux: number; creeLe?: number | null }[]): number | null {
+  let dernier: { taux: number; creeLe?: number | null } | null = null;
   for (const v of versements) if (!dernier || (v.creeLe ?? 0) >= (dernier.creeLe ?? 0)) dernier = v;
   return dernier?.taux ?? null;
 }

@@ -1,5 +1,6 @@
 import type { Saisie } from "../donnees/rejets";
 import { carnetDejaUtilise } from "./carnet";
+import type { SaisieDepense } from "./depenses";
 import type { Membre } from "./membre";
 import { formatDate } from "./mois";
 import { ecartDeTaux } from "./montants";
@@ -18,6 +19,12 @@ export function lireVersementRefuse(s: Pick<Saisie, "action" | "donnees">): Vers
 export function lireFicheRefusee(s: Pick<Saisie, "action" | "donnees">): Membre | null {
   const d = s.donnees as Membre | null;
   return s.action === "fiche créée" && d?.id && d.numero ? d : null;
+}
+
+/** Dépense refusée, à reprendre dans son formulaire. */
+export function lireDepenseRefusee(s: Pick<Saisie, "action" | "donnees">): (SaisieDepense & { montant: number }) | null {
+  const d = s.donnees as (SaisieDepense & { montant: number }) | null;
+  return s.action === "dépense saisie" && d?.montant && d.rubrique !== "avance" ? d : null;
 }
 
 export function champsACorriger(s: Saisie): ChampACorriger[] {

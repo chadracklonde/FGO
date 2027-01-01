@@ -23,6 +23,11 @@ import { ModifierFiche } from "./ecrans/ModifierFiche";
 import { Membres } from "./ecrans/Membres";
 import { MotDePasseOublie } from "./ecrans/MotDePasseOublie";
 import { Refusees } from "./ecrans/Refusees";
+import { AApprouver } from "./ecrans/finances/AApprouver";
+import { Budget } from "./ecrans/finances/Budget";
+import { Caisses } from "./ecrans/finances/Caisses";
+import { Operations } from "./ecrans/finances/Operations";
+import { SaisieDepense } from "./ecrans/finances/SaisieDepense";
 import { Appareils } from "./ecrans/parametres/Appareils";
 import { Categories } from "./ecrans/parametres/Categories";
 import { Devises } from "./ecrans/parametres/Devises";
@@ -63,6 +68,11 @@ function Ecran() {
   if (chemin === "/parametres/appareils") return <Appareils />;
   if (chemin === "/parametres/journal") return <Journal />;
   if (chemin === "/parametres/sauvegarde") return <Sauvegarde />;
+  if (chemin === "/finances") return <Operations />;
+  if (chemin === "/finances/depense") return <SaisieDepense key={parametres.get("reprise")} reprise={parametres.get("reprise")} />;
+  if (chemin === "/finances/approbations") return <AApprouver />;
+  if (chemin === "/finances/caisses") return <Caisses />;
+  if (chemin === "/finances/budget") return <Budget />;
   return <Accueil />;
 }
 

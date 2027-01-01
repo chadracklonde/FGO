@@ -84,11 +84,11 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 
 | N° | Écran | État |
 |---|---|---|
-| 31 | Recettes et dépenses | validé |
-| 32 | Saisie d'une dépense | validé |
-| 33 | Dépenses à approuver | validé |
-| 34 | Caisses, change et clôture | validé |
-| 35 | Budget annuel | validé |
+| 31 | Recettes et dépenses | validé, construit |
+| 32 | Saisie d'une dépense | validé, construit |
+| 33 | Dépenses à approuver | validé, construit |
+| 34 | Caisses, change et clôture | validé, construit |
+| 35 | Budget annuel | validé, construit |
 | 36 | États annuels | validé |
 
 ### Agents

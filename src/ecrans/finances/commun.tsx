@@ -1,0 +1,125 @@
+import { useState, type ReactNode } from "react";
+import { Coquille } from "../../composants/Coquille";
+import { deviseDuCompte, nomDuCompte, type CompteId } from "../../domaine/comptes";
+import { etatDepense } from "../../domaine/depenses";
+import { ecartDeTaux, equivalentCents, formatCdf, formatMontant, formatUsd } from "../../domaine/montants";
+import { etatDemande, type Cible } from "../../domaine/operations";
+import { peutSaisirFinances, peutVoirFinances, type Utilisateur } from "../../domaine/roles";
+import type { Devise } from "../../domaine/types";
+import { dernierTaux } from "../../domaine/versement";
+import { agir } from "../../donnees/assistance";
+import { useMagasin } from "../../donnees/magasin";
+import { demanderAnnulationFinance } from "../../donnees/operations";
+import { useFinances } from "../../donnees/suivi";
+
+export type Finances = NonNullable<ReturnType<typeof useFinances>>;
+
+/** Écran des finances : il s'ouvre aux rôles permis et attend toutes les données. */
+export function CadreFinances({ titre, chemin, ouvert = peutVoirFinances, children }: { titre: string; chemin: string; ouvert?: (u: Utilisateur) => boolean; children: (f: Finances) => ReactNode }) {
+  const { utilisateur: u } = useMagasin();
+  const permis = ouvert(u);
+  const f = useFinances(permis);
+  return (
+    <Coquille titre={titre} chemin={chemin}>
+      {!permis ? <div className="card">Votre rôle ne donne pas accès à cet écran.</div> : f ? children(f) : <p role="status">Chargement des finances…</p>}
+    </Coquille>
+  );
+}
+
+export const nomDeRubrique = (f: Pick<Finances, "rubriques">, id: string | null) => f.rubriques.find((r) => r.id === id)?.nom ?? id ?? "";
+
+export const depensesEtats = (f: Finances) => {
+  const payees = new Set(f.ecritures.map((e) => e.id));
+  const decisions = new Map(f.decisions_depenses.map((x) => [x.id, x]));
+  return f.depenses
+    .map((d) => ({ d, decision: decisions.get(d.id), etat: etatDepense(d, decisions.get(d.id), payees.has(d.id), f.annulees.has(d.id)) }))
+    .sort((a, b) => b.d.date.localeCompare(a.d.date) || b.d.numero.localeCompare(a.d.numero));
+};
+
+export const lireNombre = (texte: string): number => Number(texte.replace(/\s/g, "").replace(",", ".")) || 0;
+
+/** Taux du jour, à confirmer à chaque opération. */
+export function useTaux(f: Pick<Finances, "ecritures">, libelle = "Taux du jour (1 USD = … CDF)") {
+  const { versements } = useMagasin();
+  const ancien = dernierTaux([...versements, ...f.ecritures]);
+  const [texte, setTexte] = useState(ancien ? String(ancien) : "");
+  const [confirme, setConfirme] = useState(false);
+  const taux = lireNombre(texte);
+  return {
+    taux,
+    confirme,
+    remettre: (t?: number) => { setConfirme(false); if (t) setTexte(String(t)); },
+    champ: <label className="f">{libelle}<input inputMode="decimal" value={texte} onChange={(e) => { setTexte(e.target.value); setConfirme(false); }} /></label>,
+    confirmation: (
+      <>
+        {ecartDeTaux(taux, ancien) && taux > 0 && <div className="al warn" role="status">Ce taux s'écarte de plus de 10 % du dernier taux saisi ({formatCdf(ancien!)}).</div>}
+        <label className="ck"><input type="checkbox" checked={confirme} onChange={(e) => setConfirme(e.target.checked)} /><span>Je confirme ce taux{ancien ? ` (dernier saisi : ${formatCdf(ancien)})` : ""}</span></label>
+      </>
+    ),
+  };
+}
+
+export const equivalent = (montant: number | null, devise: Devise, taux: number): string => (montant && taux > 0 ? formatUsd(equivalentCents(montant, devise, taux)) : "—");
+
+export const comptesActifs = (f: Finances, devise?: Devise): CompteId[] => f.comptes.filter((c) => c.actif && (!devise || deviseDuCompte(c.id) === devise)).map((c) => c.id);
+
+export const OptionsDeCompte = ({ comptes }: { comptes: CompteId[] }) => comptes.map((c) => <option key={c} value={c}>{nomDuCompte(c)}</option>);
+
+export const sommeSignee = (montant: number, devise: Devise): string => `${montant < 0 ? "− " : "+ "}${formatMontant(Math.abs(montant), devise)}`;
+
+/** Demande d'annulation d'une opération, avec son motif et sa suite. */
+export function DemanderAnnulation({ f, cible, id, resume }: { f: Finances; cible: Cible; id: string; resume: string }) {
+  const { utilisateur: u } = useMagasin();
+  const [motif, setMotif] = useState<string | null>(null);
+  const [erreur, setErreur] = useState("");
+  const demande = f.demandes_finances.find((x) => x.id === id);
+  const etat = etatDemande(demande, f.decisions_finances.find((x) => x.id === id));
+  if (etat === "demande") return <span className="tag warn">Annulation demandée</span>;
+  if (etat === "annule") return <span className="tag">Annulée</span>;
+
+  function envoyer() {
+    if (!motif!.trim()) return setErreur("Écrivez le motif.");
+    agir(u, peutSaisirFinances, () => {
+      demanderAnnulationFinance(u, cible, id, resume, motif!, (demande?.rang ?? 0) + 1);
+      setMotif(null);
+    });
+  }
+
+  return (
+    <>
+      {etat === "refus" && <span className="tag bad">Annulation refusée</span>}
+      {peutSaisirFinances(u) && (motif === null
+        ? <button type="button" className="chip" aria-label={`Demander l'annulation : ${resume}`} onClick={() => { setMotif(""); setErreur(""); }}>Annuler</button>
+        : (
+          <div className="col" style={{ gap: 8 }}>
+            <label className="f">Motif de l'annulation<input value={motif} onChange={(e) => { setMotif(e.target.value); setErreur(""); }} /></label>
+            {erreur && <div className="al bad" role="alert">{erreur}</div>}
+            <div className="row" style={{ gap: 8 }}>
+              <button type="button" className="btn s" onClick={envoyer}>Envoyer la demande</button>
+              <button type="button" className="chip" onClick={() => setMotif(null)}>Renoncer</button>
+            </div>
+          </div>
+        ))}
+    </>
+  );
+}
+
+/** Photo prise avec l'appareil ou choisie dans les fichiers, réduite avant l'envoi. */
+export function BoutonPhoto({ texte, choisie, reduire }: { texte: string; choisie: (image: string) => void; reduire: (f: Blob) => Promise<string> }) {
+  const [erreur, setErreur] = useState("");
+  return (
+    <>
+      <label className="btn s fichier">
+        {texte}
+        <input type="file" accept="image/*" capture="environment" aria-label={texte} onChange={(e) => {
+          const fichier = e.target.files?.[0];
+          e.target.value = "";
+          if (!fichier) return;
+          setErreur("");
+          reduire(fichier).then(choisie, () => setErreur("Cette image n'a pas pu être lue."));
+        }} />
+      </label>
+      {erreur && <div className="al bad" role="alert">{erreur}</div>}
+    </>
+  );
+}

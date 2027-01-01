@@ -1,7 +1,7 @@
 import { collection, doc, onSnapshot, orderBy, query, where, type Query } from "firebase/firestore";
 import { useEffect, useMemo, useState } from "react";
 import type { Agent, Conditions, Conge } from "../domaine/agents";
-import type { AuNomDe } from "../domaine/assistance";
+import type { Assistance, AuNomDe, Portee } from "../domaine/assistance";
 import type { Budget } from "../domaine/budget";
 import type { Comptage } from "../domaine/cloture";
 import type { Validation } from "../domaine/carte";
@@ -28,6 +28,8 @@ interface Finances {
   mouvements: Mouvement[];
   demandes_finances: DemandeFinance[];
   decisions_finances: DecisionFinance[];
+  /** Actes du super admin au nom d'une autre personne. */
+  assistances: Assistance[];
 }
 
 interface Agents {
@@ -43,38 +45,39 @@ interface Agents {
   cartes_service: (CarteDeService & { id: string })[];
   validations_service: ({ id: string } & Validation)[];
   impressions_service: { id: string; code: string; signee: boolean; support: Support; le: number }[];
+  assistances: Assistance[];
 }
 
 /** Champ qui reçoit l'identifiant du document. */
 export const SUIVI_FINANCES: Record<keyof Finances, string> = {
-  ecritures: "id", comptes: "id", rubriques: "id", exercices: "id", comptages: "id", budgets: "id", depenses: "id", decisions_depenses: "id", mouvements: "id", demandes_finances: "id", decisions_finances: "id",
+  ecritures: "id", comptes: "id", rubriques: "id", exercices: "id", comptages: "id", budgets: "id", depenses: "id", decisions_depenses: "id", mouvements: "id", demandes_finances: "id", decisions_finances: "id", assistances: "id",
 };
 export const SUIVI_AGENTS: Record<keyof Agents, string> = {
   agents: "id", remunerations: "id", conges: "id", agents_comptes: "id", avances: "id", paies: "id", approbations_paies: "id", refus_paies: "id",
-  cartes_service: "code", validations_service: "id", impressions_service: "id",
+  cartes_service: "code", validations_service: "id", impressions_service: "id", assistances: "id",
 };
 
 const ecouter = (q: Query, cle: string, recevoir: (liste: unknown[]) => void) =>
   onSnapshot(q, (s) => recevoir(s.docs.map((d) => ({ ...lireDoc(d.data({ serverTimestamps: "estimate" })), [cle]: d.id }))));
 
 /** Écoute ces collections tant que l'écran en a besoin. Rend null jusqu'à leur arrivée à toutes. */
-function useCollections<T>(champs: Record<keyof T & string, string>, actif: boolean): T | null {
+function useCollections<T>(champs: Record<keyof T & string, string>, actif: boolean, portee: Portee): T | null {
   const [recues, setRecues] = useState<Partial<T>>({});
   useEffect(() => {
     if (!actif) return;
-    const arrets = Object.entries<string>(champs).map(([nom, cle]) => ecouter(collection(db, nom), cle, (liste) => setRecues((x) => ({ ...x, [nom]: liste }))));
+    const arrets = Object.entries<string>(champs).map(([nom, cle]) => ecouter(nom === "assistances" ? query(collection(db, nom), where("portee", "==", portee)) : collection(db, nom), cle, (liste) => setRecues((x) => ({ ...x, [nom]: liste }))));
     return () => {
       arrets.forEach((f) => f());
       setRecues({});
     };
-  }, [champs, actif]);
+  }, [champs, actif, portee]);
   return actif && Object.keys(champs).every((nom) => nom in recues) ? (recues as T) : null;
 }
 
 /** Données des finances et livre tenu à jour. `actif` : la personne voit les finances et l'écran est ouvert. */
 export function useFinances(actif: boolean) {
   const { versements, approbations } = useMagasin();
-  const d = useCollections<Finances>(SUIVI_FINANCES, actif);
+  const d = useCollections<Finances>(SUIVI_FINANCES, actif, "finances");
   return useMemo(() => {
     if (!d) return null;
     const ecritures = avecInstants(d.ecritures, versements);
@@ -84,7 +87,7 @@ export function useFinances(actif: boolean) {
   }, [d, versements, approbations]);
 }
 
-export const useAgents = (actif: boolean): Agents | null => useCollections<Agents>(SUIVI_AGENTS, actif);
+export const useAgents = (actif: boolean): Agents | null => useCollections<Agents>(SUIVI_AGENTS, actif, "agents");
 
 export const mesConversations = (uid: string): Query => query(collection(db, "conversations"), where("membres", "array-contains", uid));
 

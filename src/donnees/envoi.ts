@@ -1,4 +1,5 @@
 import { collection, doc, getDocFromServer, serverTimestamp, waitForPendingWrites, writeBatch, type WriteBatch } from "firebase/firestore";
+import { typeDAction } from "../domaine/administration";
 import { porteeDe, type AuNomDe } from "../domaine/assistance";
 import type { Utilisateur } from "../domaine/roles";
 import { assistanceDe, auNom } from "./assistance";
@@ -36,7 +37,10 @@ type Remplir = (lot: WriteBatch, lien: AuNomDe) => void;
 /** Décision du Directeur exécutif, ou du secrétaire général qui déclare son absence. */
 export const decision = (u: Utilisateur, lien: AuNomDe) => ({ par: u.uid, le: serverTimestamp(), absenceDirecteur: auNom(u).role === "secretaire_general", ...lien });
 
-function preparerLot(trace: Omit<Trace, "resume">, remplir: Remplir) {
+/** Le journal nomme les opérations des finances et des agents par leur résumé. */
+const precision = (t: Omit<Trace, "resume"> & { resume?: string }) => t.detail ?? (["Finances", "Agents"].includes(typeDAction(t)) ? t.resume : undefined);
+
+function preparerLot(trace: Omit<Trace, "resume"> & { resume?: string }, remplir: Remplir) {
   const id = nouvelId();
   const lot = writeBatch(db);
   const a = assistanceDe(trace.uid);
@@ -45,13 +49,14 @@ function preparerLot(trace: Omit<Trace, "resume">, remplir: Remplir) {
     lot.set(doc(db, "assistances", id), {
       par: trace.uid, pour: a.pour.uid, pourNom: a.pour.nom, motif: a.motif, action: trace.action, objet: trace.objet, portee: porteeDe(trace.objet), propre: trace.saisiePar === trace.uid, le: serverTimestamp(),
     });
+  const detail = precision(trace);
   lot.set(doc(db, "journal", id), {
     auteur: trace.uid,
     action: trace.action,
     objet: trace.objet,
     date: serverTimestamp(),
     ...(trace.avant ? { avant: trace.avant } : {}),
-    ...(trace.detail ? { detail: trace.detail.slice(0, 300) } : {}),
+    ...(detail ? { detail: detail.slice(0, 300) } : {}),
   });
   return { id, lot };
 }

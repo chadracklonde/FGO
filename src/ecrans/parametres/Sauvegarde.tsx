@@ -10,7 +10,7 @@ import { Cadre } from "./Cadre";
 
 export const Sauvegarde = () => <Cadre titre="Sauvegarde" chemin="/parametres/sauvegarde" ouvert={peutRegler}>{() => <Contenu />}</Cadre>;
 
-const CONTENU = ["Paramètres et catégories", "Fiches et photos", "Versements et reçus", "Souches photographiées", "Comptes et rôles", "Journal"];
+const CONTENU = ["Paramètres et catégories", "Fiches et photos", "Versements et reçus", "Souches photographiées", "Comptes et rôles", "Journal", "Finances et pièces", "Agents, paies et cartes de service", "Forum"];
 
 function Contenu() {
   const { utilisateur: u } = useMagasin();
@@ -41,7 +41,7 @@ function Contenu() {
       <div className="col">
         <div className="card">
           <h2>Contenu</h2>
-          <div>{CONTENU.map((t) => <div className="dl" key={t}><span>{t}</span><span>oui</span></div>)}<div className="dl"><span>Signature et sceau</span><span>non</span></div></div>
+          <div>{CONTENU.map((t) => <div className="dl" key={t}><span>{t}</span><span>oui</span></div>)}<div className="dl"><span>Conversations privées</span><span>non</span></div><div className="dl"><span>Signature et sceau</span><span>non</span></div></div>
           <p className="note">Les images de la signature et du sceau n'y figurent pas : gardez les originaux à part.</p>
         </div>
         <div className="card">

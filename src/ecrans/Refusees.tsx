@@ -5,7 +5,7 @@ import { dateDeMiseEnService } from "../domaine/association";
 import { nomComplet } from "../domaine/membre";
 import { aujourdhui, formatInstant } from "../domaine/mois";
 import { formatMontant, formatUsd, lireMontant } from "../domaine/montants";
-import { champsACorriger, diagnostiquer, lireFicheRefusee, lireVersementRefuse, type ChampACorriger } from "../domaine/refus";
+import { champsACorriger, diagnostiquer, lireDepenseRefusee, lireFicheRefusee, lireVersementRefuse, type ChampACorriger } from "../domaine/refus";
 import { dernierTaux } from "../domaine/versement";
 import { useMagasin } from "../donnees/magasin";
 import type { Saisie } from "../donnees/rejets";
@@ -33,6 +33,12 @@ export function Refusees() {
   );
 }
 
+/** Somme d'une saisie des finances ou des agents, pour pouvoir la refaire. */
+function sommeSaisie(s: Saisie): string | false {
+  const d = s.donnees as { montant?: unknown; devise?: unknown } | null;
+  return typeof d?.montant === "number" && (d.devise === "USD" || d.devise === "CDF") && formatMontant(d.montant, d.devise);
+}
+
 function Refusee({ s, fini }: { s: Saisie; fini: (message: string) => void }) {
   const d = useMagasin();
   const v = lireVersementRefuse(s);
@@ -40,6 +46,7 @@ function Refusee({ s, fini }: { s: Saisie; fini: (message: string) => void }) {
   const membreId = v?.membreId ?? (s.objet?.startsWith("membres/") ? s.objet.slice(8) : d.versements.find((x) => x.recuId === s.objet?.slice(11))?.membreId);
   const m = fiche ?? d.membres.find((x) => x.id === membreId);
   const { motif, champ } = diagnostiquer(s, { jour: aujourdhui(), miseEnService: dateDeMiseEnService(d.association), membres: d.membres, carnets: d.carnets, dernierTaux: dernierTaux(d.versements) });
+  const depense = lireDepenseRefusee(s);
   const champs = champ ? [champ] : champsACorriger(s);
   const renvoyable = v || fiche;
   const depart = (k: ChampACorriger): string => {
@@ -81,7 +88,7 @@ function Refusee({ s, fini }: { s: Saisie; fini: (message: string) => void }) {
   return (
     <div className="card" style={{ gap: 8 }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <h2>{[s.resume, m && nomComplet(m), v && formatMontant(v.montant, v.devise), fiche && `adhésion ${formatUsd(fiche.adhesionCents)}`].filter(Boolean).join(", ")}</h2>
+        <h2>{[s.resume, m && nomComplet(m), v && formatMontant(v.montant, v.devise), fiche && `adhésion ${formatUsd(fiche.adhesionCents)}`, !v && sommeSaisie(s)].filter(Boolean).join(", ")}</h2>
         <span className="tag bad">refusée</span>
       </div>
       <div className="note num">Saisie le {formatInstant(s.creeLe)}</div>
@@ -95,6 +102,7 @@ function Refusee({ s, fini }: { s: Saisie; fini: (message: string) => void }) {
       <div className="row">
         {renvoyable
           ? <button type="button" className="btn" disabled={attente} onClick={() => (f || !champs.length ? demander() : setF({}))}>{f || !champs.length ? "Renvoyer" : "Corriger"}</button>
+          : depense ? <Lien a={`/finances/depense?reprise=${s.id}`} className="btn">Reprendre la dépense</Lien>
           : membreId && <Lien a={`/fiche?membre=${membreId}`} className="btn">Ouvrir la fiche</Lien>}
         <button type="button" className="btn s" onClick={() => { if (!confirme) return setConfirme(true); void abandonnerSaisie(s.uid, s); fini("Saisie abandonnée. L'abandon est noté dans le journal."); }}>{confirme ? "Confirmer l'abandon" : "Abandonner"}</button>
       </div>

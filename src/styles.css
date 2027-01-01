@@ -269,3 +269,40 @@ a.tag.bad{color:#8f1f14}a.tag.ok{color:#135c22}
 .ligne-cochee{display:flex;align-items:center;gap:10px}
 .ligne-cochee input{width:22px;height:22px;flex:none}
 .ligne-cochee .ligne{flex:1;min-width:0}
+
+/* Deuxième lot */
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi>div{background:#fff;border:1px solid #d3dfdc;border-radius:10px;padding:12px 14px}
+.kpi .big{font-size:26px}
+.entrant{color:#135c22}.sortant{color:#8f1f14}
+.bar{height:10px;background:#e8eeed;border-radius:5px;overflow:hidden}
+.bar>i{display:block;height:100%;background:#083a4c}
+.bar.bad{background:#fbe0dd}.bar.bad>i{background:#b3261e}
+.leg{display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px;color:#46616b}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.ligne8{border-bottom:1px solid #e6eeec;padding:10px 0;display:flex;flex-direction:column;gap:4px}
+.ligne8:last-child{border-bottom:0}
+.mt{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.mt>.num{white-space:nowrap}
+.inter .tag{white-space:normal;text-align:right;max-width:52%;flex:none}
+.vide .souche{max-height:none}
+.trois{display:flex;flex-direction:column;gap:14px}
+.liste .actions{display:flex;gap:6px;flex-wrap:wrap}
+.cote{display:flex;flex-direction:column;gap:16px}
+.cote>*{min-width:0}
+@media(min-width:900px){
+.trois{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+.cote{display:grid;gap:18px;align-items:start;grid-template-columns:var(--cote,minmax(0,1fr) minmax(0,1fr))}
+}
+@media(max-width:899px){
+.liste,.liste tbody,.liste tr,.liste td{display:block}
+.liste{background:none;border:0;border-radius:0;overflow:visible}
+.liste thead{display:none}
+.liste tr{background:#fff;border:1px solid #d3dfdc;border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.liste tr:last-child{margin-bottom:0}
+.liste td{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dashed #d3dfdc;padding:5px 0;text-align:right;font-weight:700}
+.liste td::before{content:attr(data-titre);font-weight:400;font-size:14px;color:#46616b;text-align:left}
+.liste td:first-child{display:block;border:0;font-size:16px;text-align:left}
+.liste td:first-child::before,.liste td.boutons::before,.liste td:empty{display:none}
+.liste td.boutons{border:0;padding-top:10px;font-weight:400;text-align:left}
+}

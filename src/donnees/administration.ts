@@ -33,7 +33,9 @@ export async function sauvegarder(u: Utilisateur, avancer: (texte: string) => vo
   const jour = aujourdhui();
   const contenu = [`{"format":"sauvegarde-fgo","version":1,"faiteLe":${JSON.stringify(new Date().toISOString())},"donnees":{`];
   let documents = 0;
-  for (const [i, nom] of COLLECTIONS_SAUVEGARDEES.entries()) {
+  const aLire = [...COLLECTIONS_SAUVEGARDEES];
+  for (let i = 0; i < aLire.length; i++) {
+    const nom = aLire[i]!;
     contenu.push(`${i ? "," : ""}\n${JSON.stringify(nom)}:{`);
     let dernier: string | null = null;
     let premier = true;
@@ -45,6 +47,7 @@ export async function sauvegarder(u: Utilisateur, avancer: (texte: string) => vo
         premier = false;
       }
       documents += s.size;
+      if (nom === "sujets") aLire.push(...s.docs.map((d) => `sujets/${d.id}/reponses`));
       if (s.size < PAR_PAGE) break;
       dernier = s.docs.at(-1)!.id;
     }

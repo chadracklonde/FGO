@@ -113,7 +113,7 @@ const MODULES: Record<Role, string[]> = {
   secretaire: ["Tableau de bord (membres)", "Bénéficiaires", "Communication"],
   comptable: ["Finances", "Tableau de bord", "Agents", "Dons", "États annuels"],
   directeur: ["Finances", "Cartes et QR", "Tableau de bord", "Agents", "Bénéficiaires", "États annuels"],
-  secretaire_general: ["Finances", "Agents", "Bénéficiaires"],
+  secretaire_general: ["Finances", "Tableau de bord", "Agents", "Bénéficiaires", "États annuels"],
 };
 
 /** Modules déjà utilisables dans cette version, avec leur écran d'entrée. */
@@ -126,6 +126,12 @@ export const ECRANS_DES_MODULES: Record<string, string> = {
   Utilisateurs: "/parametres/utilisateurs",
   Journal: "/parametres/journal",
   Sauvegarde: "/parametres/sauvegarde",
+  Messagerie: "/messages",
+  Finances: "/finances",
+  "États annuels": "/finances/etats",
+  "Tableau de bord": "/tableau",
+  "Tableau de bord (membres)": "/tableau",
+  Agents: "/agents",
 };
 
-export const modulesDuRole = (u: Utilisateur): string[] => ["Membres", "Cotisations et reçus", ...MODULES[u.role]];
+export const modulesDuRole = (u: Utilisateur): string[] => ["Membres", "Cotisations et reçus", "Messagerie", ...MODULES[u.role]];

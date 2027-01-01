@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Compte } from "../domaine/administration";
-import { assistables, nomEtRole } from "../domaine/assistance";
+import { assistables, nomEtRole, type Assistance } from "../domaine/assistance";
 import { formatInstant } from "../domaine/mois";
 import type { Utilisateur } from "../domaine/roles";
 import { useListe } from "../donnees/administration";
@@ -67,9 +67,10 @@ function Choix({ u, motifDeDepart, permis, fini }: { u: Utilisateur; motifDeDepa
   );
 }
 
-/** Ce que le super admin a fait sur cet objet au nom d'une autre personne. */
-export function NotesAssistance({ objet, seulement }: { objet: string; seulement?: RegExp }) {
-  const notes = useMagasin().assistances.filter((a) => a.objet === objet && (!seulement || seulement.test(a.action))).sort((a, b) => b.le - a.le);
+/** Ce que le super admin a fait sur cet objet au nom d'une autre personne. `dans` : traces des finances ou des agents. */
+export function NotesAssistance({ objet, seulement, dans }: { objet: string; seulement?: RegExp; dans?: Assistance[] }) {
+  const { assistances } = useMagasin();
+  const notes = (dans ?? assistances).filter((a) => a.objet === objet && (!seulement || seulement.test(a.action))).sort((a, b) => b.le - a.le);
   return notes.map((a) => (
     <p className="note" key={a.id}>{a.action[0]!.toUpperCase() + a.action.slice(1)} : fait par le super administrateur au nom de {a.pourNom}, {formatInstant(a.le)}. Motif : {a.motif}.{a.propre && " Il avait aussi fait la saisie d'origine."}</p>
   ));

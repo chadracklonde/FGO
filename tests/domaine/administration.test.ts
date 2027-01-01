@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { decrireAvant, dernierNumero, nomDAppareil, sauvegardeEnRetard, typeDAction } from "../../src/domaine/administration";
+import { COLLECTIONS_DU_LOT_2, COLLECTIONS_SAUVEGARDEES, decrireAvant, dernierNumero, nomDAppareil, sauvegardeEnRetard, typeDAction } from "../../src/domaine/administration";
 
 test("le type d'une action vient de son objet et de son nom", () => {
   expect(typeDAction({ action: "annulation demandée", objet: "versements/r1" })).toBe("Versements");
@@ -34,4 +34,15 @@ test("la sauvegarde est en retard après un mois", () => {
   expect(sauvegardeEnRetard(null, "2027-01-01")).toBe(true);
   expect(sauvegardeEnRetard("2026-12-02", "2027-01-01")).toBe(false);
   expect(sauvegardeEnRetard("2026-11-30", "2027-01-01")).toBe(true);
+});
+
+test("les actions du deuxième lot se classent à part", () => {
+  for (const objet of ["depenses/d", "ecritures/e", "mouvements/m", "comptes/caisse_usd", "rubriques", "exercices/2026", "budgets/2027", "comptages/c"]) expect(typeDAction({ action: "x", objet })).toBe("Finances");
+  for (const objet of ["agents/a", "paies/2027-01_1", "avances/v", "conges/c"]) expect(typeDAction({ action: "x", objet })).toBe("Agents");
+  expect(typeDAction({ action: "carte de service validée", objet: "cartes_service/c" })).toBe("Cartes");
+});
+
+test("la sauvegarde contient les deux lots", () => {
+  expect(COLLECTIONS_SAUVEGARDEES).toEqual(expect.arrayContaining([...COLLECTIONS_DU_LOT_2, "membres", "journal"]));
+  expect(new Set(COLLECTIONS_SAUVEGARDEES).size).toBe(COLLECTIONS_SAUVEGARDEES.length);
 });

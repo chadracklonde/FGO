@@ -86,3 +86,9 @@ test("un paiement ne s'annule pas sans sa dépense", async () => {
   demander("comptable", "ecritures", d.id); await non();
   demander("comptable", "depenses", d.id); await ok();
 });
+
+test("qui a demandé une annulation ne la décide pas, même après un changement de rôle", async () => {
+  await semer(env, { ...APPAREILS, "demandes_finances/e1": { cible: "ecritures", motif: "Erreur", demandeePar: "directeur", demandeeParNom: "D", le: 1, rang: 1 } });
+  decider("directeur", "ecritures", "e1"); await non();
+  decider("sg", "ecritures", "e1"); await ok();
+});

@@ -63,6 +63,8 @@ Deux points des règles d'accès sont à connaître. Elles ne savent pas additio
 
 ---
 
+État au 1er janvier 2027 : tâches 1 à 11 construites, sauf le déploiement du relais. Pour les tâches 4 à 11, les tests et le code ont été écrits ensemble, sans passage préalable en échec ; les contrôles d'accès principaux ont ensuite été retirés un à un des règles pour vérifier que les tests le signalent.
+
 ### Task 1: Comptes de trésorerie, rubriques, droits et numéros
 
 **Files:**

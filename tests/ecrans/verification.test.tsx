@@ -1,10 +1,13 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { CartePublique } from "../../src/domaine/carte";
 import { codeDuLien } from "../../src/domaine/publique";
 import { VerificationCarte, VerificationRecu } from "../../src/ecrans/Verification";
+import { VerificationService } from "../../src/ecrans/VerificationService";
 
-const { lirePublic } = vi.hoisted(() => ({ lirePublic: vi.fn() }));
+const { lirePublic, lireCopieService } = vi.hoisted(() => ({ lirePublic: vi.fn(), lireCopieService: vi.fn() }));
+vi.mock("../../src/donnees/service", () => ({ lireCopieService }));
 vi.mock("../../src/donnees/publique", () => ({ lirePublic }));
 beforeEach(() => { lirePublic.mockReset(); });
 afterEach(cleanup);
@@ -82,4 +85,26 @@ test("reçu : numéro, date, montant et annulation seulement", async () => {
   lirePublic.mockResolvedValue(null);
   render(<VerificationRecu code={code} />);
   expect(await screen.findByText("Reçu introuvable")).toBeTruthy();
+});
+
+test("le bouton vers le site de la fondation figure sur chaque page, quel que soit le résultat", async () => {
+  const recu = { numero: "A-000119", date: "2026-12-05", montant: 800, devise: "USD", annule: false };
+  const voir = async (page: ReactElement, titre: string) => {
+    render(page);
+    await screen.findByText(titre);
+    expect(screen.getByRole("link", { name: "Aller à l'accueil du site de la fondation" }).getAttribute("href")).toBe("https://fgeorgesokanda.org");
+    cleanup();
+  };
+  const carteLue = <VerificationCarte code={code} />, recuLu = <VerificationRecu code={code} />, serviceLu = <VerificationService code={code} />;
+  for (const [page, lue, titre] of [[carteLue, carte, "Carte valable"], [carteLue, { ...carte, active: false }, "Carte désactivée"], [carteLue, null, "Carte inconnue"], [recuLu, recu, "Reçu enregistré"], [recuLu, { ...recu, don: "argent" }, "Don en argent"], [recuLu, { ...recu, annule: true }, "Reçu annulé"], [recuLu, null, "Reçu introuvable"]] as const) {
+    lirePublic.mockResolvedValue(lue);
+    await voir(page, titre);
+  }
+  for (const lue of [null, { numero: "S-001", etat: "annulee" }]) {
+    lireCopieService.mockResolvedValue(lue);
+    await voir(serviceLu, "Carte non valable");
+  }
+  lirePublic.mockRejectedValue(new Error("hors ligne"));
+  lireCopieService.mockRejectedValue(new Error("hors ligne"));
+  for (const page of [carteLue, recuLu, serviceLu]) await voir(page, "Vérification impossible");
 });

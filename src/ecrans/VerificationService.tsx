@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { Logo } from "../composants/Logo";
-import { Mention } from "../composants/Mention";
+import { PagePublique } from "../composants/PagePublique";
 import { Portrait } from "../composants/Portrait";
 import { aujourdhui, formatDate, formatInstant } from "../domaine/mois";
 import { contenuPublic, VERDICTS, type CopieService, type Verdict } from "../domaine/service";
@@ -20,18 +19,14 @@ export function VerificationService({ code }: { code: string }) {
   }, [code, essai]);
 
   return (
-    <div className="r">
-      <main className="seul publique">
-        <div className="entete-publique"><Logo /><div><strong>Fondation Georges Okanda</strong><h1>Vérification d'une carte de service</h1></div></div>
-        {lue === "attente" ? <p role="status">Vérification en cours…</p> : lue === "panne" ? (
-          <>
-            <div className="al warn verdict" role="status"><div className="big">Vérification impossible</div><div>Cette page demande internet. Vérifiez la connexion, puis réessayez.</div></div>
-            <button type="button" className="btn" onClick={() => { setLue("attente"); setEssai(essai + 1); }}>Réessayer</button>
-          </>
-        ) : <Resultat copie={lue} />}
-      </main>
-      <Mention />
-    </div>
+    <PagePublique titre="Vérification d'une carte de service">
+      {lue === "attente" ? <p role="status">Vérification en cours…</p> : lue === "panne" ? (
+        <>
+          <div className="al warn verdict" role="status"><div className="big">Vérification impossible</div><div>Cette page demande internet. Vérifiez la connexion, puis réessayez.</div></div>
+          <button type="button" className="btn" onClick={() => { setLue("attente"); setEssai(essai + 1); }}>Réessayer</button>
+        </>
+      ) : <Resultat copie={lue} />}
+    </PagePublique>
   );
 }
 

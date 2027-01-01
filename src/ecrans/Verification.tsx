@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Logo } from "../composants/Logo";
-import { Mention } from "../composants/Mention";
+import { PagePublique } from "../composants/PagePublique";
 import { VueCarte } from "../composants/VueCarte";
 import type { CartePublique } from "../domaine/carte";
 import { numeroDeDon } from "../domaine/dons";
@@ -10,18 +9,6 @@ import type { RecuPublic } from "../domaine/publique";
 import { lirePublic } from "../donnees/publique";
 
 // Pages ouvertes par un code QR, sans compte. Elles n'affichent que la copie publique.
-
-function Page({ titre, children }: { titre: string; children: ReactNode }) {
-  return (
-    <div className="r">
-      <main className="seul publique">
-        <div className="entete-publique"><Logo /><div><strong>Fondation Georges Okanda</strong><h1>{titre}</h1></div></div>
-        {children}
-      </main>
-      <Mention />
-    </div>
-  );
-}
 
 const Verdict = ({ cls, titre, children }: { cls: string; titre: string; children: ReactNode }) =>
   <div className={`al ${cls} verdict`} role="status"><div className="big">{titre}</div><div>{children}</div></div>;
@@ -47,21 +34,21 @@ function useLecture<T>(collection: "cartes" | "recus_publics", code: string) {
 export function VerificationCarte({ code }: { code: string }) {
   const { lu, attente, panne } = useLecture<CartePublique>("cartes", code);
   return (
-    <Page titre="Vérification d'une carte">
+    <PagePublique titre="Vérification d'une carte">
       {attente || panne || (!lu || typeof lu === "string" ? (
         <Verdict cls="bad" titre="Carte inconnue">Aucune carte ne correspond à ce code.</Verdict>
       ) : !lu.active ? (
         <Verdict cls="bad" titre="Carte désactivée">Elle a été déclarée perdue, remplacée ou suspendue. Ne l'acceptez pas.</Verdict>
       ) : <VueCarte copie={lu} />)}
       <p className="note">Page de vérification de la Fondation Georges Okanda.</p>
-    </Page>
+    </PagePublique>
   );
 }
 
 export function VerificationRecu({ code }: { code: string }) {
   const { lu, attente, panne } = useLecture<RecuPublic>("recus_publics", code);
   return (
-    <Page titre="Vérification d'un reçu">
+    <PagePublique titre="Vérification d'un reçu">
       {attente || panne || (!lu || typeof lu === "string" ? (
         <Verdict cls="warn" titre="Reçu introuvable">Il n'existe pas, ou la saisie n'est pas encore synchronisée. Réessayez plus tard.</Verdict>
       ) : (
@@ -73,6 +60,6 @@ export function VerificationRecu({ code }: { code: string }) {
         </>
       ))}
       <p className="note">Cette page ne nomme ni le membre ni le donateur, et ne donne pas le motif.</p>
-    </Page>
+    </PagePublique>
   );
 }

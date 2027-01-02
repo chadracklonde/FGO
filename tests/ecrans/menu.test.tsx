@@ -1,4 +1,5 @@
 import { cleanup, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { Coquille } from "../../src/composants/Coquille";
 import type { Role } from "../../src/domaine/roles";
@@ -16,8 +17,8 @@ const onglets = () => [...document.querySelectorAll(".onglets a")].map((a) => a.
 
 test("le menu n'ouvre que les modules permis", () => {
   expect(menu("comptable")).toEqual(expect.arrayContaining(["Tableau de bord", "Finances", "Agents", "Messages"]));
-  expect(menu("ca_lecture")).toEqual(expect.arrayContaining(["Tableau de bord", "Finances"]));
-  expect(menu("ca_lecture")).not.toContain("Agents");
+  expect(menu("ca_lecture")).toEqual(expect.arrayContaining(["Membres", "Finances", "Conseil"]));
+  for (const x of ["Tableau de bord", "Agents", "Projets", "Bénéficiaires"]) expect(menu("ca_lecture")).not.toContain(x);
   expect(menu("secretaire")).toContain("Tableau de bord");
   expect(menu("secretaire")).not.toContain("Finances");
 });
@@ -44,8 +45,19 @@ test("dons, inventaire et communication selon le rôle", () => {
 
 test("sur téléphone, les écrans du deuxième lot ont leur propre barre", () => {
   menu("comptable", "/finances");
-  expect([...document.querySelectorAll(".bnav a")].map((a) => a.textContent)).toEqual(["Accueil", "Bord", "Finances", "Agents", "Messages"]);
+  expect([...document.querySelectorAll(".bnav a")].map((a) => a.textContent)).toEqual(["Accueil", "Bord", "Finances", "Agents"]);
   menu("comptable", "/membres");
   expect([...document.querySelectorAll(".bnav a")].map((a) => a.textContent)).toEqual(["Accueil", "Membres", "Encaisser", "Cotisations"]);
   expect(screen.getAllByText("x").length).toBeGreaterThan(0);
+});
+
+test("le bouton Menu du téléphone ouvre tous les modules du rôle, et Échap le referme", async () => {
+  const modules = menu("comptable", "/finances");
+  const bouton = screen.getByRole("button", { name: /^Menu/ });
+  await userEvent.click(bouton);
+  const d = screen.getByRole("dialog");
+  expect([...d.querySelectorAll("a")].map((a) => a.textContent)).toEqual(expect.arrayContaining(modules));
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(bouton);
 });

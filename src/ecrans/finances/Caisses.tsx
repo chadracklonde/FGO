@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useAction } from "../../composants/action";
 import { Lien } from "../../composants/Route";
 import type { AppareilEnregistre } from "../../domaine/administration";
-import { appareilsNonSynchronises, comptesARapprocher, obstaclesALaCloture, souchesARegler } from "../../domaine/cloture";
+import { anneeAClore, appareilsNonSynchronises, comptesARapprocher, obstaclesALaCloture, souchesARegler } from "../../domaine/cloture";
+import { dateDeMiseEnService } from "../../domaine/association";
 import { deviseDuCompte, nomDuCompte, type CompteId } from "../../domaine/comptes";
 import { soldes } from "../../domaine/livre";
 import { aujourdhui, formatDate } from "../../domaine/mois";
@@ -110,7 +111,7 @@ function Cloture({ f }: { f: Finances }) {
   const courante = Number(jour.slice(0, 4));
   const close = (a: number) => f.exercices.some((e) => e.annee === a);
   const annees = [...new Set(f.livre.lignes.map((l) => l.annee))].sort();
-  const annee = annees.find((a) => a < courante && !close(a)) ?? (close(courante - 1) ? courante : courante - 1);
+  const annee = anneeAClore(annees, close, courante, dateDeMiseEnService(d.association));
   const { liste: appareils } = useListe<AppareilEnregistre>("appareils");
   const { lancer, attente, avis } = useAction();
   const [confirmer, setConfirmer] = useState(false);

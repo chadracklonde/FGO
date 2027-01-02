@@ -40,7 +40,7 @@ export function MotDePasseOublie() {
           {erreur && <div className="al bad" role="alert">{erreur}</div>}
           {envoye && <div className="al ok" role="status">Si un compte existe pour {envoye}, un e-mail vient d'être envoyé. Vérifiez la boîte.</div>}
           <button type="submit" className="btn" disabled={attente}>Envoyer le lien</button>
-          <Lien a={retourInterne(parametres.get("retour"))}>Retour à la connexion</Lien>
+          <Lien a={retourInterne(parametres.get("retour"))} className="lien">Retour à la connexion</Lien>
           <p className="note">Cette opération demande internet. Les comptes sont créés par l'administrateur technique.</p>
         </form>
       </main>

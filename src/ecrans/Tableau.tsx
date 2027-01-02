@@ -136,14 +136,6 @@ function Argent({ f, lignes, jour }: { f: Finances; lignes: Lignes; jour: string
           {chiffres && <div>{points.map((p) => <Ligne key={p.mois} nom={nomLong(p.mois)} valeur={`${formatUsd(p.recettesCents)} reçus · ${formatUsd(p.depensesCents)} dépensés`} />)}</div>}
         </div>
       </section>
-      {u.role === "ca_lecture" && (
-        <div className="card" style={{ gap: 2 }}>
-          <h3>Rémunérations</h3>
-          <Ligne nom={`Total payé en ${minuscule(nomDuMois)}`} valeur={formatUsd(t.remunerationsDuMoisCents)} />
-          <Ligne nom={`Total ${annee}`} valeur={formatUsd(t.remunerationsCents)} />
-          <p className="note">Le détail par agent n'est pas affiché au conseil d'administration.</p>
-        </div>
-      )}
       <section className="col">
         <h2>Budget {annee}</h2>
         <div className="card">

@@ -71,7 +71,7 @@ function Liste() {
         const futurs = c.tarifs.filter((x) => x.depuis > mois);
         return (
           <div className="card" style={{ gap: 6 }} key={c.id}>
-            <div className="row" style={{ justifyContent: "space-between" }}><h3>{c.nom}</h3><span className={`tag ${c.active ? "ok" : ""}`}>{c.active ? "active" : "désactivée"}</span></div>
+            <div className="row" style={{ justifyContent: "space-between" }}><h2 className="petit">{c.nom}</h2><span className={`tag ${c.active ? "ok" : ""}`}>{c.active ? "active" : "désactivée"}</span></div>
             <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
               <span>Adhésion <b className="num">{formatUsd(t.adhesionCents)}</b> · Cotisation <b className="num">{formatUsd(t.cotisationCents)}</b> par mois</span>
               {ecrit && (

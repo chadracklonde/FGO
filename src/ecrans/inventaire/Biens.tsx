@@ -112,7 +112,7 @@ function Achat({ d, libres, fini }: { d: Parc; libres: Parc["achats"]; fini: (nu
   }
   return (
     <div className="card">
-      <h3>Bien acheté</h3>
+      <h2 className="petit">Bien acheté</h2>
       {!libres.length && <div className="al warn">Aucune dépense payée n'attend d'être inscrite. Un achat s'inscrit après l'approbation et le paiement de sa dépense.</div>}
       <label className="f">Dépense approuvée et payée<select value={s.depenseId} onChange={(e) => poser({ depenseId: e.target.value, designation: s.designation || (libres.find((a) => a.id === e.target.value)?.libelle ?? "") })}><option value="">Choisir</option>{libres.map((a) => <option key={a.id} value={a.id}>DEP-{a.numero} · {a.libelle} · {formatUsd(a.cents)}</option>)}</select></label>
       <label className="f">Désignation<input maxLength={300} {...lier("designation")} /></label>

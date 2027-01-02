@@ -82,7 +82,7 @@ export function Accueil() {
         )}
         <div className="row">
           {refusees.length > 0 && <Lien a="/refusees" className="tag bad module">{refusees.length} saisie{refusees.length > 1 ? "s" : ""} refusée{refusees.length > 1 ? "s" : ""} à traiter</Lien>}
-          <span className="note">{serie ? `Série de cet appareil : ${serie}` : "Cet appareil n'a pas encore de série de numéros."}</span>
+          <span className="note">{serie ? `Série de cet appareil : ${serie}` : enLigne ? "Préparation de l'appareil…" : "Cet appareil n'a pas encore de série de numéros. Connectez-le à internet une première fois."}</span>
         </div>
       </div>
       <h2>Bonjour, {u.nom}</h2>

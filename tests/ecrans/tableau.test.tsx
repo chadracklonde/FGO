@@ -33,14 +33,11 @@ test("le secrétaire ne voit que les membres, et les finances ne sont pas lues",
   expect(faux.demandees).not.toContain(true);
 });
 
-test("le conseil voit le total des rémunérations, sans détail", () => {
+test("le conseil n'a pas de tableau de bord, et rien n'est lu pour lui", () => {
   remplir();
   afficher(<Tableau />, "ca_lecture");
-  expect(valeur(`Total ${annee}`)).toContain("200,00 $");
-  expect(screen.getByText(/Le détail par agent n'est pas affiché/)).toBeTruthy();
-  cleanup();
-  afficher(<Tableau />, "comptable");
-  expect(screen.queryByText(/Le détail par agent/)).toBeNull();
+  screen.getByText("Votre rôle ne donne pas accès à cet écran.");
+  expect(faux.demandees).not.toContain(true);
 });
 
 test("argent, budget et points à contrôler ; les chiffres du graphique s'affichent à la demande", async () => {

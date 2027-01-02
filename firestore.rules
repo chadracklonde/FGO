@@ -256,7 +256,7 @@ service cloud.firestore {
   }
 
   function voitProjets() {
-    return aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'directeur', 'comptable', 'charge_projets', 'chargee_genre', 'ca_lecture']);
+    return aRole(['superadmin', 'admin_technique', 'president', 'tresorier', 'secretaire_general', 'directeur', 'comptable', 'charge_projets', 'chargee_genre']);
   }
 
   // Champs d'auteur communs aux registres.
@@ -1971,7 +1971,7 @@ service cloud.firestore {
       function entiers(d, champs) {
         return d.keys().hasOnly(champs.concat(['annee', 'le']));
       }
-      allow read: if voitSocial() || aRole(['president', 'tresorier', 'secretaire_general', 'ca_lecture']);
+      allow read: if voitSocial() || aRole(['president', 'tresorier', 'secretaire_general']);
       allow create, update: if aRole(['chargee_genre', 'directeur'])
         && annee == string(request.resource.data.annee) && request.resource.data.le == request.time
         && entiers(request.resource.data, ['personnes', 'associations', 'aides', 'enfants', 'familles', 'dossiersOuverts', 'femmesAccompagnees', 'femmesFormees', 'hommesFormes'])

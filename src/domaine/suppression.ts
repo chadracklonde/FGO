@@ -1,4 +1,5 @@
 import { COLLECTIONS_SAUVEGARDEES } from "./administration";
+import { numeroDAgent } from "./agents";
 import { deviseDuCompte, nomDuCompte, type CompteId } from "./comptes";
 import { nomDuDonateur, numeroDeDon, type Don } from "./dons";
 import { numeroDeBien, type Bien } from "./inventaire";
@@ -71,7 +72,7 @@ export const GENRES: Genre[] = [
   { nom: "Compte spécial, avec ses écritures et ses virements", collection: "comptes_speciaux", titre: (d) => t(d.nom) },
   { nom: "Virement vers ou depuis un compte spécial", collection: "virements", titre: (d) => `${formatMontant(d.montant as number, deviseDuCompte(d.de as CompteId))} · ${nomDuCompte(d.de as CompteId)}` },
   { nom: "Rapprochement", collection: "comptages", titre: (d) => `${jour(d.date)} · ${nomDuCompte(d.compte as CompteId)}` },
-  { nom: "Agent, avec ses avances et ses cartes", collection: "agents", titre: (d) => `${t(d.matricule)} · ${t(d.nom)} ${t(d.postnom)} ${t(d.prenom)}` },
+  { nom: "Agent, avec ses avances et ses cartes", collection: "agents", titre: (d) => `${numeroDAgent(t(d.matricule))} · ${t(d.nom)} ${t(d.postnom)} ${t(d.prenom)}` },
   { nom: "Liste de paie", collection: "paies", titre: (d) => `${t(d.mois)}, liste ${t(d.rang)}` },
   { nom: "Projet", collection: "projets", titre: (d) => t(d.nom) },
   { nom: "Bénéficiaire, avec ses aides", collection: "beneficiaires", titre: (d) => `${numeroDeBeneficiaire({ numero: t(d.numero) })} · ${t(d.nom)}` },

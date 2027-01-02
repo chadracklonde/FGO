@@ -53,7 +53,7 @@ function Choisir({ g }: { g: Genre }) {
       {trouves.length > MONTRES && <p className="note">{MONTRES} éléments affichés sur {trouves.length}. Précisez la recherche.</p>}
       {choix && (
         <div className="card sens">
-          <h3>{choix.nom}</h3>
+          <h2 className="petit">{choix.nom}</h2>
           <p>{choix.chemins.length} document{choix.chemins.length > 1 ? "s seront supprimés" : " sera supprimé"}, pièces et décisions comprises.</p>
           <div className="row">
             <button type="button" className="btn" disabled={attente} onClick={() => void lancer(() => supprimer(u, choix.chemins[0]!, choix.nom, choix.chemins), `Supprimé : ${choix.nom}.`).then((fait) => { if (fait) setChoix(null); })}>Supprimer définitivement</button>

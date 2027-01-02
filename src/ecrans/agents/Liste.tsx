@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Liste } from "../../composants/Liste";
 import { Lien } from "../../composants/Route";
-import { engagementTermine, STATUTS_AGENT, type StatutAgent } from "../../domaine/agents";
+import { engagementTermine, STATUTS_AGENT, type StatutAgent, numeroDAgent } from "../../domaine/agents";
 import { nomComplet } from "../../domaine/membre";
 import { aujourdhui } from "../../domaine/mois";
 import { simplifier } from "../../domaine/recherche";
@@ -20,7 +20,7 @@ function Contenu({ a }: { a: Agents }) {
   const [engagement, setEngagement] = useState<"poste" | "termine" | "">("poste");
   const cherche = simplifier(q);
   const lignes = parNom(a.agents).filter((x) =>
-    (!cherche || simplifier(`${x.matricule} ${nomComplet(x)}`).includes(cherche)) && (!statut || x.statut === statut) && (!engagement || engagementTermine(x, jour) === (engagement === "termine")));
+    (!cherche || simplifier(`${numeroDAgent(x.matricule)} ${nomComplet(x)}`).includes(cherche)) && (!statut || x.statut === statut) && (!engagement || engagementTermine(x, jour) === (engagement === "termine")));
 
   return (
     <>
@@ -34,7 +34,7 @@ function Contenu({ a }: { a: Agents }) {
       <div className="mt"><strong className="num">{lignes.length} agent{lignes.length > 1 ? "s affichés" : " affiché"} sur {a.agents.length}</strong>{peutGererAgents(u) && <Lien a="/agents/fiche?nouveau=1" className="btn">Nouvel agent</Lien>}</div>
       {!lignes.length ? <div className="card">Aucun agent ne correspond.</div> : (
         <Liste lignes={lignes} cle={(x) => x.id} colonnes={[
-          { titre: "Agent", valeur: nomComplet }, { titre: "Matricule", valeur: (x) => x.matricule, num: true }, { titre: "Fonction", valeur: (x) => x.fonction }, { titre: "Service", valeur: (x) => x.service || "—" }, { titre: "Statut", valeur: (x) => STATUTS_AGENT[x.statut] },
+          { titre: "Agent", valeur: nomComplet }, { titre: "Matricule", valeur: (x) => numeroDAgent(x.matricule), num: true }, { titre: "Fonction", valeur: (x) => x.fonction }, { titre: "Service", valeur: (x) => x.service || "—" }, { titre: "Statut", valeur: (x) => STATUTS_AGENT[x.statut] },
           { titre: "Carte", valeur: (x) => { const [texte, cls] = ETATS_SERVICE[carteEtEtat(a, x.id).etat]; return <span className={`tag ${cls}`}>{texte}</span>; } },
         ]} actions={(x) => <Lien a={`/agents/fiche?agent=${x.id}`} className="btn s">Fiche</Lien>} />
       )}

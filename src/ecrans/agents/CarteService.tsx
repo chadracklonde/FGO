@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { useAbsence } from "../../composants/Absence";
 import { NotesAssistance } from "../../composants/Assistance";
 import { Portrait } from "../../composants/Portrait";
-import type { Agent, FicheAgent } from "../../domaine/agents";
+import { numeroDAgent, type Agent, type FicheAgent } from "../../domaine/agents";
 import { titreDe } from "../../domaine/association";
 import { signataireDeLaCarte } from "../../domaine/carte";
 import { nomComplet } from "../../domaine/membre";
 import { aujourdhui, formatDate, formatInstant } from "../../domaine/mois";
 import { peutPreparerService, peutImprimerSignee, peutValiderCarte } from "../../domaine/roles";
-import { controlerImpression, ETATS_SERVICE, finDeValidite, lireReglagesAgents, manquesDeLaCarte, SUPPORTS, supportEnregistre, SUPPORTS_IMPRIMES, type ChoixSupport, type ReglagesAgents } from "../../domaine/service";
+import { controlerImpression, ETATS_SERVICE, finDeValidite, lireReglagesAgents, manquesDeLaCarte, numeroDeService, SUPPORTS, supportEnregistre, SUPPORTS_IMPRIMES, type ChoixSupport, type ReglagesAgents } from "../../domaine/service";
 import { modifierAgent } from "../../donnees/agents";
 import { agir, auNom } from "../../donnees/assistance";
 import { lireImages } from "../../donnees/cartes";
@@ -87,7 +87,7 @@ function Contenu({ a, agent, r }: { a: Agents; agent: Agent; r: ReglagesAgents }
       dite("Carte préparée. Elle est à valider.");
     } else {
       const neuve = remplacerCarteService(u, carte!, fiche, photo!, debut, fin, motif);
-      dite(motif === "perdue" ? `Nouvelle carte${neuve ? ` n° ${neuve.numero}` : ""}. L'ancien code QR n'est plus valable.` : "Carte modifiée : elle repasse à valider, sous un nouveau numéro.", "warn");
+      dite(motif === "perdue" ? `Nouvelle carte${neuve ? ` n° ${numeroDeService(neuve.numero)}` : ""}. L'ancien code QR n'est plus valable.` : "Carte modifiée : elle repasse à valider, sous un nouveau numéro.", "warn");
     }
     setQuestion(null);
     remettre();
@@ -100,7 +100,7 @@ function Contenu({ a, agent, r }: { a: Agents; agent: Agent; r: ReglagesAgents }
     const element = ref.current!.firstElementChild as HTMLElement;
     void Promise.allSettled([...element.querySelectorAll("img")].map((i) => i.decode?.())).then(async () => {
       const epson = tirage.support === "epson";
-      const enregistrer = epson ? await preparerFichiers(element, `carte-service-${carte!.numero}`) : null;
+      const enregistrer = epson ? await preparerFichiers(element, `carte-service-${numeroDeService(carte!.numero)}`) : null;
       if (!actuel) return;
       const signee = !!tirage.signature;
       const { face } = tirage;
@@ -133,7 +133,7 @@ function Contenu({ a, agent, r }: { a: Agents; agent: Agent; r: ReglagesAgents }
 
   const donnees: DonneesService = {
     agent: fiche, association, telephonePerte: r.telephonePerte, photo: photo ?? null, delivreeLe, expireLe, matricule: agent.matricule,
-    numero: carte?.numero && enCours ? carte.numero : "à venir", nom: nomComplet(fiche), fonction: fiche.fonction, service: fiche.service,
+    numero: carte?.numero && enCours ? numeroDeService(carte.numero) : "à venir", nom: nomComplet(fiche), fonction: fiche.fonction, service: fiche.service,
     ...(active && { code: carte.code }),
     ...(validation && !aRefaire && { signataire: signataireDeLaCarte(validation) }),
     ...(tirage && { signature: tirage.signature, sceau: tirage.sceau, ...(tirage.signataire && { signataire: tirage.signataire }) }),
@@ -145,9 +145,9 @@ function Contenu({ a, agent, r }: { a: Agents; agent: Agent; r: ReglagesAgents }
   const absence = useAbsence();
   const signable = peutImprimerSignee(u, validation);
   const suivi: [string, string][] = [
-    ...a.cartes_service.filter((c) => c.agentId === agent.id && c !== carte).map((c): [string, string] => [`N° ${c.numero}`, ETATS_SERVICE[c.etat === "active" ? "a_valider" : c.etat][0].toLowerCase()]),
-    ...(carte ? [[formatDate(carte.delivreeLe), `N° ${carte.numero} délivrée`] as [string, string]] : []),
-    ...(validation?.le ? [[formatInstant(validation.le), `Validée par ${validation.nom}${validation.absenceDirecteur ? ", en l'absence du Directeur exécutif" : ""}`] as [string, string]] : []),
+    ...a.cartes_service.filter((c) => c.agentId === agent.id && c !== carte).map((c): [string, string] => [`N° ${numeroDeService(c.numero)}`, ETATS_SERVICE[c.etat === "active" ? "a_valider" : c.etat][0].toLowerCase()]),
+    ...(carte ? [[formatDate(carte.delivreeLe), `N° ${numeroDeService(carte.numero)} ${validation ? "délivrée" : "préparée, à valider"}`] as [string, string]] : []),
+    ...(validation?.le ? [[formatInstant(validation.le), `Validée par ${[validation.nom, validation.fonction?.replace(/^(le|la|par le|pour le) /i, "")].filter(Boolean).join(", ")}${validation.absenceDirecteur ? ", en l'absence du Directeur exécutif" : ""}`] as [string, string]] : []),
     ...a.impressions_service.filter((i) => i.code === carte?.code).sort((x, y) => x.le - y.le).map((i): [string, string] => [formatInstant(i.le), `Imprimée sur ${SUPPORTS_IMPRIMES[i.support]}${i.signee ? "" : ", à signer à la main"}`]),
   ];
 
@@ -160,8 +160,8 @@ function Contenu({ a, agent, r }: { a: Agents; agent: Agent; r: ReglagesAgents }
           <label className="f">Noms<input readOnly value={nomComplet(agent)} /></label>
           <div className="g2 large">
             {champ("fonction", "Fonction")}{champ("service", "Service")}
-            <label className="f">Matricule<input readOnly value={agent.matricule} /></label>
-            <label className="f">Numéro de carte<input readOnly value={enCours ? carte.numero : "Donné à la préparation"} /></label>
+            <label className="f">Matricule<input readOnly value={numeroDAgent(agent.matricule)} /></label>
+            <label className="f">Numéro de carte<input readOnly value={enCours ? numeroDeService(carte.numero) : "Donné à la préparation"} /></label>
             {champ("lieuNaissance", "Lieu de naissance")}{champ("dateNaissance", "Date de naissance", "date")}
             <label className="f">Date de délivrance<input type="date" max={jour} value={delivreeLe} onChange={(e) => { setDates({ ...dates, delivreeLe: e.target.value }); setMessage(null); }} /></label>
             <label className="f">Fin de validité<input type="date" min={delivreeLe} value={expireLe} onChange={(e) => { setDates({ ...dates, expireLe: e.target.value }); setMessage(null); }} /></label>
@@ -197,7 +197,7 @@ function Contenu({ a, agent, r }: { a: Agents; agent: Agent; r: ReglagesAgents }
             {enCours && (
               <div className="row" style={{ gap: 8 }}>
                 <button type="button" className="chip" onClick={() => changerEtatService(u, carte, active ? "suspendue" : "active", !!validation)}>{active ? "Suspendre" : "Rétablir"}</button>
-                <button type="button" className="chip" onClick={() => setQuestion("perdue")}>Déclarer perdue et remplacer</button>
+                {validation && <button type="button" className="chip" onClick={() => setQuestion("perdue")}>Déclarer perdue et remplacer</button>}
                 <button type="button" className="chip" onClick={() => setQuestion("annulee")}>Annuler la carte</button>
               </div>
             )}
@@ -210,7 +210,7 @@ function Contenu({ a, agent, r }: { a: Agents; agent: Agent; r: ReglagesAgents }
                 </div>
               </div>
             )}
-            <h3>Suivi</h3>
+            <h2 className="petit">Suivi</h2>
             <div>{suivi.map(([k, t], i) => <div className="dl" key={i}><span>{k}</span><span className="num">{t}</span></div>)}</div>
             <NotesAssistance objet={`agents/${agent.id}`} seulement={/^carte/} dans={a.assistances} />
           </div>

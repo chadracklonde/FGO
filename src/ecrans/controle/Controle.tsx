@@ -181,7 +181,7 @@ function Fractionnement({ suite, controle }: { suite: Depense[]; controle: boole
   }
   return (
     <div className="card sens">
-      <div className="mt"><h3>Dépenses peut-être fractionnées</h3><span className="tag bad">Signalement</span></div>
+      <div className="mt"><h2 className="petit">Dépenses peut-être fractionnées</h2><span className="tag bad">Signalement</span></div>
       <p>{suite[0]!.beneficiaire || suite[0]!.libelle}, {suite.length} dépenses en {jours} jour{jours > 1 ? "s" : ""}, dont le total dépasse le seuil du Directeur : {suite.map((d) => `${d.libelle} (${formatMontant(d.montant, d.devise)})`).join(", ")}.</p>
       {controle && (
         <>

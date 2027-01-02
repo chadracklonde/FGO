@@ -79,7 +79,7 @@ function Inscrire({ sens, pris, fini }: { sens: SensCourrier; pris: string[]; fi
   }
   return (
     <div className="card">
-      <h3>{sens === "recu" ? "Courrier reçu" : "Courrier envoyé"}, n° {numero}</h3>
+      <h2 className="petit">{sens === "recu" ? "Courrier reçu" : "Courrier envoyé"}, n° {numero}</h2>
       <div className="g2 large">
         <label className="f">Date<input type="date" max={jour} {...lier("date")} /></label>
         <label className="f">{sens === "recu" ? "Expéditeur" : "Destinataire"}<input maxLength={300} {...lier("correspondant")} /></label>

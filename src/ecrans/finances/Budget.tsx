@@ -117,7 +117,7 @@ export function CircuitDuBudget({ f, annee }: { f: Finances; annee: number }) {
         )}
       </div>
       <div className="card">
-        <h3>Avis et décision</h3>
+        <h2 className="petit">Avis et décision</h2>
         <Etapes etapes={[
           ["Préparation par le comptable", etat === "a_preparer" ? "attendue" : "faite", etat !== "a_preparer"],
           ["Transmission par le Directeur exécutif", transmission ? `faite par ${titreDuCircuit(transmission)}, le ${leJour(transmission)}` : "attendue", !!transmission],
@@ -128,11 +128,11 @@ export function CircuitDuBudget({ f, annee }: { f: Finances; annee: number }) {
         {decision?.motif && <div className="al warn">Motif : {decision.motif}</div>}
       </div>
       {etat === "a_transmettre" && (secours || direction(u)) && (
-        <div className="card"><h3>Transmission</h3>{absence.champ}<button type="button" className="btn" disabled={desactive} onClick={() => absence.manque() || faire((x) => !!direction(x), () => transmettreBudget(u, budget!, direction(auNom(u))!), "Budget transmis au Trésorier général.")}>Transmettre au Trésorier général</button></div>
+        <div className="card"><h2 className="petit">Transmission</h2>{absence.champ}<button type="button" className="btn" disabled={desactive} onClick={() => absence.manque() || faire((x) => !!direction(x), () => transmettreBudget(u, budget!, direction(auNom(u))!), "Budget transmis au Trésorier général.")}>Transmettre au Trésorier général</button></div>
       )}
       {etat === "au_tresorier" && (secours || u.role === "tresorier") && (
         <div className="card">
-          <h3>Avis du Trésorier</h3>
+          <h2 className="petit">Avis du Trésorier</h2>
           <label className="f">Avis<select value={choix} onChange={(e) => { setChoix(e.target.value as AvisDuTresorier); effacer(); }}>{Object.entries(AVIS_DU_TRESORIER).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
           {champ("Observations")}
           <button type="button" className="btn" disabled={desactive} onClick={() => {
@@ -144,7 +144,7 @@ export function CircuitDuBudget({ f, annee }: { f: Finances; annee: number }) {
       )}
       {etat === "au_president" && (secours || presidence(u)) && (
         <div className="card">
-          <h3>Décision du Président</h3>
+          <h2 className="petit">Décision du Président</h2>
           {champ("Motif, si renvoi")}
           <div className="row"><button type="button" className="btn" disabled={desactive} onClick={() => decider(true)}>Approuver le budget</button><button type="button" className="btn s" disabled={desactive} onClick={() => decider(false)}>Renvoyer pour révision</button></div>
         </div>

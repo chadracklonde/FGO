@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
+import { annoncer } from "../../composants/Annonce";
 import { NotesAssistance } from "../../composants/Assistance";
 import { Portrait } from "../../composants/Portrait";
 import { aller, Lien } from "../../composants/Route";
-import { AGENT_VIDE, changerConditions, conditionsDuMois, controlerAgent, controlerConditions, controlerConge, engagementTermine, STATUTS_AGENT, type Agent, type FicheAgent as Champs } from "../../domaine/agents";
+import { AGENT_VIDE, changerConditions, conditionsDuMois, controlerAgent, controlerConditions, controlerConge, engagementTermine, STATUTS_AGENT, type Agent, type FicheAgent as Champs, numeroDAgent } from "../../domaine/agents";
 import { nomComplet } from "../../domaine/membre";
 import { ajouterMois, aujourdhui, formatDate, moisDe, nomLong, suiteDeMois } from "../../domaine/mois";
 import { formatMontant, lireMontant } from "../../domaine/montants";
@@ -45,7 +46,7 @@ function Nouveau() {
         <BoutonPhoto texte={contrat ? "Reprendre le contrat" : "Photographier le contrat"} reduire={reduireSouche} choisie={setContrat} />
         {contrat && <span className="note">Contrat photographié.</span>}
       </div></div>
-      <Formulaire depart={AGENT_VIDE} enregistrer={(f) => aller(`/agents/fiche?agent=${creerAgent(u, f, { photo, contrat }).id}`)} />
+      <Formulaire depart={AGENT_VIDE} enregistrer={(f) => { const a = creerAgent(u, f, { photo, contrat }); aller(`/agents/fiche?agent=${a.id}`); annoncer(`Agent ${numeroDAgent(a.matricule)} enregistré.`); }} />
       <p className="note">Le comptable saisit ensuite le salaire et les primes, dans « Rémunération ».</p>
     </div>
   );
@@ -102,7 +103,7 @@ function Contenu({ a, agent }: { a: Agents; agent: Agent }) {
           <div className="col" style={{ gap: 6, minWidth: 0 }}>
             <h2>{nomComplet(agent)}</h2>
             <div>{[agent.fonction, agent.service].filter(Boolean).join(" · ")}</div>
-            <div className="row" style={{ gap: 6 }}><span className="tag">{agent.matricule}</span><span className="tag">{STATUTS_AGENT[agent.statut]}</span><span className={`tag ${fini ? "bad" : "ok"}`}>{fini ? "Terminé" : "En poste"}</span></div>
+            <div className="row" style={{ gap: 6 }}><span className="tag">{numeroDAgent(agent.matricule)}</span><span className="tag">{STATUTS_AGENT[agent.statut]}</span><span className={`tag ${fini ? "bad" : "ok"}`}>{fini ? "Terminé" : "En poste"}</span></div>
           </div>
         </div>
         <div className="row" style={{ gap: 8 }}>
@@ -116,7 +117,7 @@ function Contenu({ a, agent }: { a: Agents; agent: Agent }) {
 
       {onglet === "Identité" && (
         <div className="card">
-          <h3>Identité et engagement</h3>
+          <h2 className="petit">Identité et engagement</h2>
           {edition ? <Formulaire depart={champs} enregistrer={(x) => { modifierAgent(u, agent, x); setEdition(false); setOk("Fiche enregistrée. L'ancienne valeur reste dans le journal."); }} /> : (
             <div>
               <Ligne nom="Lieu et date de naissance">{[agent.lieuNaissance, agent.dateNaissance && formatDate(agent.dateNaissance)].filter(Boolean).join(", ") || "—"}</Ligne>
@@ -147,7 +148,7 @@ function Contrat({ agent, gere }: { agent: Agent; gere: boolean }) {
     <>
       <div className="row" style={{ gap: 8 }}>
         <button type="button" className="btn s" aria-expanded={vu} onClick={() => setVu(!vu)}>{vu ? "Masquer le contrat" : "Voir le contrat"}</button>
-        {gere && <BoutonPhoto texte="Photographier le contrat" reduire={reduireSouche} choisie={(x) => { modifierAgent(u, agent, {}, { contrat: x }); setPris(x); setVu(true); }} />}
+        {gere && <BoutonPhoto texte="Photographier le contrat" reduire={reduireSouche} choisie={(x) => { modifierAgent(u, agent, {}, { contrat: x }); annoncer("Contrat enregistré."); setPris(x); setVu(true); }} />}
       </div>
       {vu && (image ? <a href={image} target="_blank" rel="noopener"><img className="souche grande" src={image} alt="Contrat" /></a> : <div className="vide"><span className="note">{image === undefined ? "Chargement…" : "Aucune photo du contrat, ou pas encore reçue sur cet appareil."}</span></div>)}
     </>
@@ -171,12 +172,13 @@ function Remuneration({ a, agent, gere }: { a: Agents; agent: Agent; gere: boole
     const motifs = controlerConditions(c);
     if (motifs.length) return setErreur(motifs.join(" "));
     fixerConditions(u, agent, liste, c);
+    annoncer(s.element === "prime" ? "Prime enregistrée." : "Salaire enregistré.");
     setS({ ...s, montant: "", prime: "" });
   }
 
   return (
     <div className="card">
-      <h3>Salaire et primes</h3>
+      <h2 className="petit">Salaire et primes</h2>
       {!liste.length && <p>Aucun montant n'est encore saisi.</p>}
       {[...liste].reverse().map((c) => (
         <div key={c.depuis}>
@@ -208,7 +210,7 @@ function Paiements({ a, f, agent }: { a: Agents; f: Finances; agent: Agent }) {
   const lignes = a.paies.filter((p) => agent.id in p.lignes && !refusees.has(p.id)).sort((x, y) => y.id.localeCompare(x.id));
   return (
     <div className="card">
-      <h3>Paiements</h3>
+      <h2 className="petit">Paiements</h2>
       {!lignes.length && <p>Aucune paie pour cet agent.</p>}
       <div>{lignes.map((p) => {
         const { net } = p.lignes[agent.id]!;
@@ -256,7 +258,7 @@ function Avances({ a, f, agent, gere }: { a: Agents; f: Finances; agent: Agent; 
 
   return (
     <div className="card">
-      <h3>Avances</h3>
+      <h2 className="petit">Avances</h2>
       <div>{siennes.map((x) => <Ligne key={x.id} nom={`${formatDate(x.date)}, ${formatMontant(x.montant, x.devise)}`}>{etat(x.id)}</Ligne>)}</div>
       {!siennes.some((x) => restes.get(x.id)) && <p className="note">Aucune avance en cours.</p>}
       {gere && (!devises.length ? <p className="note">Saisissez d'abord un salaire ou une prime : l'avance se retient sur la paie.</p> : (
@@ -287,7 +289,7 @@ function Conges({ a, agent, gere }: { a: Agents; agent: Agent; gere: boolean }) 
   const liste = a.conges.filter((c) => c.agentId === agent.id).sort((x, y) => y.de.localeCompare(x.de));
   return (
     <div className="card">
-      <h3>Congés</h3>
+      <h2 className="petit">Congés</h2>
       {!liste.length && <p>Aucun congé noté.</p>}
       <div>{liste.map((c) => <Ligne key={c.id} nom={`Du ${formatDate(c.de)} au ${formatDate(c.a)}`}>{c.motif}, {jours(c.de, c.a)} jour{jours(c.de, c.a) > 1 ? "s" : ""}</Ligne>)}</div>
       {gere && (
@@ -298,7 +300,7 @@ function Conges({ a, agent, gere }: { a: Agents; agent: Agent; gere: boolean }) 
             <label className="f">Motif<input value={s.motif} onChange={(e) => changer({ motif: e.target.value })} /></label>
           </div>
           <Erreur texte={erreur} />
-          <button type="button" className="btn s" onClick={() => { const motifs = controlerConge(s); if (motifs.length) return setErreur(motifs.join(" ")); noterConge(u, agent, s); setS({ de: "", a: "", motif: "Congé annuel" }); }}>Noter un congé</button>
+          <button type="button" className="btn s" onClick={() => { const motifs = controlerConge(s); if (motifs.length) return setErreur(motifs.join(" ")); noterConge(u, agent, s); annoncer("Congé noté."); setS({ de: "", a: "", motif: "Congé annuel" }); }}>Noter un congé</button>
         </>
       )}
       <p className="note">Les jours sont comptés du premier au dernier, repos compris.</p>
@@ -314,7 +316,7 @@ function Fin({ a, agent, fini }: { a: Agents; agent: Agent; fini: boolean }) {
   const cartes = a.cartes_service.filter((c) => c.agentId === agent.id && enCours(c));
   return (
     <div className="card">
-      <h3>Fin d'engagement</h3>
+      <h2 className="petit">Fin d'engagement</h2>
       {fini && <div className="al bad" role="status">Engagement terminé le {formatDate(agent.fin!)}.{!cartes.length && " Aucune carte de service en cours."}</div>}
       {(!fini || cartes.length > 0) && (
         <>
@@ -325,7 +327,7 @@ function Fin({ a, agent, fini }: { a: Agents; agent: Agent; fini: boolean }) {
             </>
           )}
           <div className="row" style={{ gap: 8 }}>
-            <button type="button" className="btn s" disabled={confirme && (!fin || fin > jour || fin < agent.debut)} onClick={() => { if (!confirme) return setConfirme(true); terminerEngagement(u, agent, fin, cartes); setConfirme(false); }}>{confirme ? `Confirmer la fin au ${fin ? formatDate(fin) : "…"}` : fini ? "Annuler la carte restée active" : "Mettre fin à l'engagement"}</button>
+            <button type="button" className="btn s" disabled={confirme && (!fin || fin > jour || fin < agent.debut)} onClick={() => { if (!confirme) return setConfirme(true); terminerEngagement(u, agent, fin, cartes); setConfirme(false); annoncer("Fin d'engagement enregistrée."); }}>{confirme ? `Confirmer la fin au ${fin ? formatDate(fin) : "…"}` : fini ? "Annuler la carte restée active" : "Mettre fin à l'engagement"}</button>
             {confirme && <button type="button" className="chip" onClick={() => setConfirme(false)}>Renoncer</button>}
           </div>
         </>

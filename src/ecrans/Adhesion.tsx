@@ -1,6 +1,6 @@
-import { useState, type FormEvent, type HTMLInputTypeAttribute } from "react";
+import { useEffect, useState, type FormEvent, type HTMLInputTypeAttribute } from "react";
 import { Coquille } from "../composants/Coquille";
-import { Lien } from "../composants/Route";
+import { Lien, useVisite } from "../composants/Route";
 import { dateDeMiseEnService } from "../domaine/association";
 import { formatNumero } from "../domaine/numeros";
 import { estMineur, FICHE_VIDE, manquesDeLaFiche, nomComplet, numeroDeFiche, premierMoisApresAdhesion, SITUATIONS, STATUTS, type Membre, type SaisieFiche } from "../domaine/membre";
@@ -28,6 +28,10 @@ export function Adhesion() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [erreur, setErreur] = useState("");
   const [cree, setCree] = useState<Membre | null>(null);
+
+  // « Adhésion » touché de nouveau dans le menu, une fois la fiche enregistrée : une fiche vide s'ouvre.
+  const visite = useVisite();
+  useEffect(() => { if (cree) { setF(neuve()); setPhoto(null); setCree(null); } }, [visite]);
 
   const mettre = (o: Partial<SaisieFiche>) => { setF((x) => ({ ...x, ...o })); setErreur(""); };
   const champ = (k: ChampTexte, label: string, type: HTMLInputTypeAttribute = "text", plus: object = {}) => (

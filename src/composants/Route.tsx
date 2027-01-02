@@ -28,8 +28,13 @@ export function useRetenue(question: string | null): void {
   }, [question]);
 }
 
+let visites = 0;
+/** Change à chaque lien touché, même vers l'écran déjà ouvert. Ouvrir et fermer la recherche ne compte pas. */
+export const useVisite = (): number => useSyncExternalStore(suivre, () => visites);
+
 export function aller(url: string): void {
   if (retenue && !reste(url) && !confirm(retenue)) return;
+  if (!url.includes("#") && !location.hash) visites++;
   history.pushState(null, "", url);
   scrollTo(0, 0);
   abonnes.forEach((f) => f());

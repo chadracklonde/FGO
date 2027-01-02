@@ -75,6 +75,9 @@ test("la chargée genre crée une fiche ordinaire ou un dossier sensible", () =>
   expect(screen.getByRole("alert").textContent).toContain("Indiquez les noms.");
   ecrire("Noms", "DÉMO Nadine");
   clic("Enregistrer");
+  expect(screen.getByRole("alert").textContent).toContain("Choisissez la situation.");
+  ecrire("Situation", "Veuve ou veuf");
+  clic("Enregistrer");
   expect(faux.enregistrerBeneficiaire).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ nom: "DÉMO Nadine", situation: "Veuve ou veuf" }));
   clic("Nouveau bénéficiaire");
   ecrire("Noms", "Enfant fictif B");

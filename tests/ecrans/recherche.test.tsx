@@ -30,11 +30,11 @@ const projet = { id: "p1", nom: "Projet exemple", etat: "en_cours" };
 
 test("rien ne se lit pendant la frappe ; la validation groupe les résultats et les ouvre", async () => {
   faux.donnees.projets = [projet];
-  ouvrir("ca_lecture");
+  ouvrir("secretaire_general");
   await userEvent.type(screen.getByRole("searchbox"), "exemple");
   expect(faux.ouvertes).toEqual([]);
   await userEvent.click(screen.getByRole("button", { name: "Chercher" }));
-  expect(faux.ouvertes).toEqual(["projets"]);
+  expect(faux.ouvertes).toContain("projets");
   screen.getByRole("heading", { level: 1, name: "Recherche" });
   expect(screen.getByRole("heading", { name: /2 résultats pour « exemple »/ })).toBe(document.activeElement);
   expect(groupes()).toEqual(["Membres", "Projets"]);

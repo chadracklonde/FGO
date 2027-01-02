@@ -4,7 +4,7 @@ import { telecharger } from "../../composants/partage";
 import { Lien } from "../../composants/Route";
 import { etatAnnuel, etatsEnTableur, lignesDesEtats, lireReglagesEtats, manquesDesEtats, type EtapeDesEtats, type ReglagesEtats } from "../../domaine/etats";
 import { aujourdhui } from "../../domaine/mois";
-import { peutControler, peutRegler, peutSaisirFinances } from "../../domaine/roles";
+import { peutControler, peutRegler, peutSaisirFinances, peutVoirDons, peutVoirInventaire } from "../../domaine/roles";
 import { dernierTaux } from "../../domaine/versement";
 import { agir } from "../../donnees/assistance";
 import { marquerEtats } from "../../donnees/finances";
@@ -51,8 +51,8 @@ function Contenu({ f, r }: { f: Finances; r: ReglagesEtats }) {
   const documents = [
     { nom: r.titres.recettes, source: "Écritures de l'exercice", ...pret },
     { nom: r.titres.tresorerie, source: "Soldes des caisses et de la banque", ...pret },
-    { nom: "Inventaire des biens", source: "Module Inventaire, prévu au lot 3", etat: "Saisi à la main en attendant", cls: "warn" },
-    { nom: "Registre des donateurs", source: "Module Dons, prévu au lot 3", etat: "Saisi à la main en attendant", cls: "warn" },
+    { nom: "Inventaire des biens", source: "Tenu dans le module Inventaire", etat: "Voir l'inventaire", cls: "", a: "/inventaire" },
+    { nom: "Registre des donateurs", source: "Tenu dans le module Dons", etat: "Voir le registre", cls: "", a: "/dons" },
     { nom: "Notes annexes", source: "Rédigées avec le comptable", etat: "À compléter", cls: "warn" },
     { nom: "Modèle et correspondance des rubriques", source: sansPoste.length ? `Sans poste officiel : ${sansPoste.join(", ")}` : "Toutes les rubriques de l'année ont un poste", etat: r.valide && !sansPoste.length ? "Validé" : "Modèle provisoire", cls: r.valide && !sansPoste.length ? "ok" : "bad" },
   ];
@@ -74,7 +74,7 @@ function Contenu({ f, r }: { f: Finances; r: ReglagesEtats }) {
             </div>
             <div className="card" style={{ gap: 0 }}>
               <h2>Contenu</h2>
-              {documents.map((x) => <div className="inter" key={x.nom}><div><b>{x.nom}</b><div className="note">{x.source}</div></div><span className={`tag ${x.cls}`}>{x.etat}</span></div>)}
+              {documents.map((x) => <div className="inter" key={x.nom}><div><b>{x.nom}</b><div className="note">{x.source}</div></div>{"a" in x && (x.a === "/dons" ? peutVoirDons(u) : peutVoirInventaire(u)) ? <Lien a={x.a!} className="chip">{x.etat}</Lien> : <span className={`tag ${x.cls}`}>{"a" in x ? "À part" : x.etat}</span>}</div>)}
             </div>
           </div>
           <div className="card">

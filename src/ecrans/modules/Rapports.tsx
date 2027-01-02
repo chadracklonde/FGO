@@ -67,7 +67,7 @@ export function RapportsTransmis({ rapports, receptions, controles, projet = "" 
   const absence = useAbsence();
   return (
     <div className="card">
-      <h3>Rapports transmis</h3>
+      <h2 className="petit">Rapports transmis</h2>
       {rapports.some((r) => !receptions.some((x) => x.id === r.id)) && absence.champ}
       {!rapports.length && <p>Aucun rapport transmis.</p>}
       {[...rapports].sort((a, b) => b.le - a.le).map((r) => {

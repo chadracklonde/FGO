@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAbsence } from "../../composants/Absence";
+import { annoncer } from "../../composants/Annonce";
 import { NotesAssistance } from "../../composants/Assistance";
 import { ActionsDuCircuit, Equivalence, EtapesDuCircuit, SuiteDuCircuit, texteDesSeuils, useSeuils } from "../../composants/Circuit";
 import { auDessus } from "../../domaine/circuit";
@@ -115,7 +116,7 @@ function Contenu({ f }: { f: Finances }) {
           <div className="trois">
             {demandes.map((x) => (
               <div className="card" key={x.id}>
-                <h3>{objet(x.id, x.cible) ?? "Opération"}</h3>
+                <h2 className="petit">{objet(x.id, x.cible) ?? "Opération"}</h2>
                 <p>Motif : {x.motif}</p>
                 <p className="note">Demandée par {x.demandeeParNom}, le {formatDate(aujourdhui(new Date(x.le)))}.</p>
                 {manque(x) && <div className="al warn">Cet argent est déjà dépensé : le compte spécial passerait sous zéro. Annulez d'abord la dépense.</div>}
@@ -123,8 +124,8 @@ function Contenu({ f }: { f: Finances }) {
                 {/* Sans le don, son reçu public ne serait pas marqué annulé. */}
                 {(x.cible !== "dons" || don(x)) && !manque(x) && peutApprouverAnnulation(u, x.demandeePar, x.pour) && (
                   <div className="row" style={{ gap: 8 }}>
-                    <button type="button" className="btn" disabled={ferme(x)} onClick={() => absence.manque() || agir(u, (y) => peutApprouverAnnulation(y, x.demandeePar, x.pour), () => x.cible === "dons" ? deciderAnnulationFinance(u, x, true, don(x)!.codePublic) : deciderAnnulationFinance(u, x, true))}>Approuver l'annulation</button>
-                    <button type="button" className="btn s" onClick={() => absence.manque() || agir(u, (y) => peutApprouverAnnulation(y, x.demandeePar, x.pour), () => deciderAnnulationFinance(u, x, false))}>Refuser l'annulation</button>
+                    <button type="button" className="btn" disabled={ferme(x)} onClick={() => absence.manque() || agir(u, (y) => peutApprouverAnnulation(y, x.demandeePar, x.pour), () => x.cible === "dons" ? (deciderAnnulationFinance(u, x, true, don(x)!.codePublic), annoncer("Annulation approuvée.")) : (deciderAnnulationFinance(u, x, true), annoncer("Annulation approuvée.")))}>Approuver l'annulation</button>
+                    <button type="button" className="btn s" onClick={() => absence.manque() || agir(u, (y) => peutApprouverAnnulation(y, x.demandeePar, x.pour), () => { deciderAnnulationFinance(u, x, false); annoncer("Annulation refusée. L'opération reste enregistrée."); })}>Refuser l'annulation</button>
                   </div>
                 )}
               </div>
@@ -156,7 +157,7 @@ function Contenu({ f }: { f: Finances }) {
 
 export const Entete = ({ d, detail }: { d: Depense; detail: string }) => (
   <>
-    <div className="mt"><h3>{d.libelle}</h3><b className="num">{formatMontant(d.montant, d.devise)}</b></div>
+    <div className="mt"><h2 className="petit">{d.libelle}</h2><b className="num">{formatMontant(d.montant, d.devise)}</b></div>
     <div className="note">{detail}</div>
     <div className="note">N° {d.numero}, saisie par {d.saisiParNom}, le {formatDate(d.date)}</div>
   </>
@@ -208,6 +209,7 @@ export function Paiement({ f, d, direct = false, fini }: { f: Finances; d: Depen
     const motifs = [...controlerPaiement(s, d, "approuvee", jour), ...(argent.disponible(compte) < d.montant ? ["Solde insuffisant sur ce compte."] : [])];
     if (motifs.length) return setErreur(motifs.join(" "));
     payerDepense(u, d, s);
+    if (!direct) annoncer(`Paiement enregistré : ${d.libelle}, ${formatMontant(d.montant, d.devise)}.`);
     fini?.();
   }
 

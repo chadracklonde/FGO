@@ -13,7 +13,7 @@ import { aujourdhui, formatDate, formatInstant } from "../../domaine/mois";
 import { formatCdf, formatMontant, lireMontant } from "../../domaine/montants";
 import { controlerRecette, etatDemande } from "../../domaine/operations";
 import type { Projet } from "../../domaine/projets";
-import { peutSaisirFinances } from "../../domaine/roles";
+import { peutSaisirFinances, peutVoirProjets } from "../../domaine/roles";
 import { rubriquesASaisir } from "../../domaine/rubriques";
 import type { Devise } from "../../domaine/types";
 import { dernierTauxDate, type Caisse } from "../../domaine/versement";
@@ -38,8 +38,8 @@ function Contenu({ f }: { f: Finances }) {
   const { utilisateur: u } = useMagasin();
   const [vue, setVue] = useState<Vue>("comptes");
   const argent = useDisponible(f);
-  const { liste: projets = [] } = useListe<Projet>("projets");
-  const partie: Partie = { f, argent, projet: (id) => (id ? projets.find((p) => p.id === id)?.nom ?? "Projet" : "Aucun") };
+  const { liste: projets = [] } = useListe<Projet>(peutVoirProjets(u) ? "projets" : null);
+  const partie: Partie = { f, argent, projet: (id) => (id ? projets.find((p) => p.id === id)?.nom ?? "Lié à un projet" : "Aucun") };
   const saisit = peutSaisirFinances(u);
   return (
     <>

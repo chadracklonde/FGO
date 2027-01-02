@@ -57,7 +57,7 @@ export function Versements({ recherche = "" }: { recherche?: string }) {
   const souche = (r: Recu) => { const [texte, cls] = r.souche ? ETATS[r.souche] : ["envoyé ou imprimé", ""]; return <span className={`tag ${cls}`}>{texte}</span>; };
   const annulation = (r: Recu) => `Annulé : ${r.demande!.motif}. Demandé par ${auteur(r)}, approuvé ${signataire(r.decision)}.`;
   const refus = (r: Recu) => `Demande d'annulation refusée ${signataire(r.decision)}.`;
-  const ticket = (r: Recu) => r.carnet === null && r.etat !== "annule" && <Lien a={`/ticket?recu=${r.recuId}`}>Ticket</Lien>;
+  const ticket = (r: Recu) => r.carnet === null && r.etat !== "annule" && <Lien a={`/ticket?recu=${r.recuId}`} className="lien">Ticket</Lien>;
   const barre = (r: Recu) => (r.etat === "annule" ? "raye" : "");
 
   return (

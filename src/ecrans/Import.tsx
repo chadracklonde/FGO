@@ -27,7 +27,7 @@ export function Import() {
 
   const ouvrir = (f: File | undefined) =>
     f && lancer(async () => {
-      const lues = lireTableau(await lireFichier(f).catch((e: Error) => { throw e.message.startsWith("Ancien format") ? e : new Error("Ce fichier ne peut pas être lu. Enregistrez la liste au format .xlsx ou CSV."); }));
+      const lues = lireTableau(await lireFichier(f).catch((e: Error) => { throw /^(Ancien format|Ce fichier n'est pas un tableur)/.test(e.message) ? e : new Error("Ce fichier ne peut pas être lu. Enregistrez la liste au format .xlsx ou CSV."); }));
       if (!lues.length) throw new Error("Ce fichier ne contient aucune ligne.");
       setChoix({});
       setFait("");
@@ -45,21 +45,27 @@ export function Import() {
     <Coquille titre="Import des adhérents" chemin="/import">
       <div className="card">
         <h2>1. Choisir le fichier</h2>
-        <p className="note">Liste actuelle des adhérents : nom, montant payé en dollars, date d'adhésion (JJ/MM/AAAA). Tableur .xlsx ou CSV.</p>
+        <p className="note">Liste actuelle des adhérents : nom (post-nom et prénom dans la même colonne ou à part), montant payé en dollars, date d'adhésion (JJ/MM/AAAA). Tableur .xlsx ou CSV.</p>
         <div className="dl"><span>Mise en service</span><span className="num">{miseEnService ? formatDate(miseEnService) : "non réglée"}</span></div>
         {!miseEnService ? <div className="al warn">L'administrateur technique doit d'abord régler la date de mise en service dans les paramètres.</div>
           : !d.enLigne || !d.serie ? <div className="al warn">L'import demande internet et un appareil déjà enregistré.</div>
-          : <span className="btn s fichier">{fichier ? `${fichier.nom} (${fichier.lignes.length} ligne${fichier.lignes.length > 1 ? "s" : ""})` : "Choisir le fichier"}<input type="file" accept=".xlsx,.xls,.csv,.txt,text/csv" aria-label="Choisir le fichier" disabled={attente} onChange={(e) => { void ouvrir(e.target.files?.[0]); e.target.value = ""; }} /></span>}
+          : <span className="btn s fichier">{fichier ? `${fichier.nom} (${fichier.lignes.length} ligne${fichier.lignes.length > 1 ? "s" : ""})` : "Choisir le fichier"}<input type="file" accept=".xlsx,.xls,.csv,text/csv" aria-label="Choisir le fichier" disabled={attente} onChange={(e) => { void ouvrir(e.target.files?.[0]); e.target.value = ""; }} /></span>}
         {avis}
       </div>
       {lignes.length > 0 && (
         <div className="card">
           <h2>2. Vérifier les lignes</h2>
           <strong className="num" role="status">{pretes.length} {pretes.length > 1 ? "lignes prêtes" : "ligne prête"} sur {lignes.length}</strong>
+          {!fait && !pretes.length && (
+            <div className="al bad" role="alert">Aucune ligne ne peut être importée pour l'instant. Le fichier doit contenir trois colonnes : le nom, le montant payé en dollars et la date d'adhésion. Une première ligne de titres (« Nom », « Montant », « Date ») aide à les reconnaître.</div>
+          )}
           {lignes.map((l) => (
             <div className="entree" key={l.ligne}>
               <div className="row" style={{ justifyContent: "space-between", gap: 8 }}><b>{l.nom || `Ligne ${l.ligne}`}</b><span className={`tag ${l.cls}`}>{l.etat}</span></div>
               <div className="note num">{l.info}</div>
+              {l.doublon && !fait && (
+                <button type="button" className="chip" style={{ alignSelf: "flex-start" }} aria-label={choix[l.ligne]?.garder ? `Ignorer la ligne ${l.ligne}` : `Garder quand même la ligne ${l.ligne}`} onClick={() => choisir(l.ligne, { garder: !choix[l.ligne]?.garder })}>{choix[l.ligne]?.garder ? "Ignorer cette ligne" : "Garder quand même"}</button>
+              )}
               {(l.choisirDate || l.choisirCategorie) && (
                 <div className="g2 large">
                   {l.choisirDate && <label className="f">Date d'adhésion<input type="date" value={choix[l.ligne]?.date ?? ""} onChange={(e) => choisir(l.ligne, { date: e.target.value })} /></label>}

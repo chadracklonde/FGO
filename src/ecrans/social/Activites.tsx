@@ -41,7 +41,7 @@ function Contenu({ d, genre, association }: { d: Social; genre: ActiviteSociale;
           const etat = etatActivite(x, v);
           return (
             <div className="card" key={x.id}>
-              <div className="mt"><h3>{nom}</h3><EtatDeValidation etat={etat} /></div>
+              <div className="mt"><h2 className="petit">{nom}</h2><EtatDeValidation etat={etat} /></div>
               <p className="note">{formatDate(x.date)}, {detail}. Par {x.parNom}.</p>
               {texte && <p>{texte}</p>}
               {etat !== "a_valider" && <SuiteDeValidation v={v} />}
@@ -71,7 +71,7 @@ function SaisieAccompagnement({ d, avant, association, fini }: { d: Social; avan
   }
   return (
     <div className="card">
-      <h3>{avant ? "Corriger l'activité" : "Nouvelle activité d'accompagnement"}</h3>
+      <h2 className="petit">{avant ? "Corriger l'activité" : "Nouvelle activité d'accompagnement"}</h2>
       <div className="g2 large">
         <label className="f">Association<select {...lier("associationId")}><option value="">Sans association</option>{d.associations.filter((a) => a.active || a.id === s.associationId).map((a) => <option key={a.id} value={a.id}>{a.nom}</option>)}</select></label>
         <label className="f">Type<select {...lier("type")}>{Object.entries(TYPES_ACCOMPAGNEMENT).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
@@ -98,7 +98,7 @@ function SaisieFormation({ avant, fini }: { avant: Formation | null; fini: () =>
   }
   return (
     <div className="card">
-      <h3>{avant ? "Corriger l'activité" : "Nouvelle formation ou sensibilisation"}</h3>
+      <h2 className="petit">{avant ? "Corriger l'activité" : "Nouvelle formation ou sensibilisation"}</h2>
       <label className="f">Thème<input maxLength={300} {...lier("theme")} /></label>
       <div className="g2 large">
         <label className="f">Type<select {...lier("type")}>{Object.entries(TYPES_FORMATION).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>

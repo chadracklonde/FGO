@@ -54,3 +54,8 @@ test("la sauvegarde contient les deux lots", () => {
   expect(COLLECTIONS_SAUVEGARDEES).toEqual(expect.arrayContaining([...COLLECTIONS_DU_LOT_2, "membres", "journal"]));
   expect(new Set(COLLECTIONS_SAUVEGARDEES).size).toBe(COLLECTIONS_SAUVEGARDEES.length);
 });
+
+test("le journal n'affiche ni code technique ni date à l'envers", () => {
+  expect(decrireAvant({ etat: "en_cours", budget: [], debut: "2027-01-02" })).toBe("état, ancienne valeur : en cours ; budget ; début, ancienne valeur : 02/01/2027");
+  expect(decrireAvant({ unAutre_champ: 3 })).toBe("un autre champ, ancienne valeur : 3");
+});

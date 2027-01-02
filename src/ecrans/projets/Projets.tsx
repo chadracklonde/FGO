@@ -58,7 +58,7 @@ function Contenu({ projets }: { projets: Projet[] }) {
           const depense = imputees && imputeAu(p.id, imputees);
           return (
             <div className="card" key={p.id}>
-              <div className="mt"><h3>{p.nom}</h3><span className={`tag ${CLASSES_PROJET[p.etat]}`}>{ETATS_PROJET[p.etat]}</span></div>
+              <div className="mt"><h2 className="petit">{p.nom}</h2><span className={`tag ${CLASSES_PROJET[p.etat]}`}>{ETATS_PROJET[p.etat]}</span></div>
               <p className="note">{p.responsable}</p>
               {p.etat === "prevu" && p.debut <= aujourdhui() && <div className="al info">Le début est passé. Le projet compte « En cours » quand son état change, par « Modifier le projet ».</div>}
               <div className="dl"><span>Budget prévu</span><span className="num">{formatUsd(prevu)}</span></div>
@@ -84,7 +84,7 @@ function Nouveau({ renoncer }: { renoncer: () => void }) {
   }
   return (
     <div className="card">
-      <h3>Nouveau projet</h3>
+      <h2 className="petit">Nouveau projet</h2>
       <label className="f">Nom<input maxLength={300} {...lier("nom")} /></label>
       <label className="f">Objectif<textarea maxLength={4000} {...lier("objectif")} /></label>
       <label className="f">Responsable<input maxLength={300} {...lier("responsable")} /></label>

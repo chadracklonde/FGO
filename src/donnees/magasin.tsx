@@ -9,13 +9,14 @@ import { aujourdhui, moisDe } from "../domaine/mois";
 import { detailDeVersement, type DetailDeVersement } from "../domaine/publique";
 import { motifDuRecu, reconstruireRecu, type DonneesRecu } from "../domaine/recu";
 import { categorieDuMois } from "../domaine/repartition";
-import { peutRegler, peutVoirMembres, type Utilisateur } from "../domaine/roles";
+import { peutRegler, peutSaisirFinances, peutVoirMembres, type Utilisateur } from "../domaine/roles";
 import type { Categorie } from "../domaine/types";
 import { recusAnnules, type Annulation, type Versement } from "../domaine/versement";
 import { enregistrerAppareil, lireAppareil, reprendreAUn, surveillerAppareil, viderAppareil } from "./appareil";
 import type { Assistance } from "../domaine/assistance";
 import { verifierEnvois } from "./envoi";
 import { db } from "./firebase";
+import { preparerRubriques } from "./finances";
 import { initialiserParametres } from "./parametres";
 import { lireSaisies, suivreSaisies, type Saisie } from "./rejets";
 import type { Carnet } from "./souches";
@@ -159,6 +160,7 @@ export function FournisseurDeDonnees({ utilisateur: u, children }: { utilisateur
     void verifierEnvois(u.uid).catch(() => {});
     if (!serie) void enregistrerAppareil(u.uid).then((a) => setSerie(a.serie), () => {});
     if (peutRegler(u)) void initialiserParametres(u).catch(() => {});
+    if (peutSaisirFinances(u)) void preparerRubriques(u.uid).catch(() => {});
   }, [enLigne, u, serie]);
 
   useEffect(() => (serie ? surveillerAppareil(serie, () => void viderAppareil(u.uid)) : undefined), [serie, u.uid]);

@@ -25,17 +25,18 @@ export interface Filtres {
   cotisation: "" | StatutCotisation["cle"];
 }
 
-/** Cherche par nom (accents indifférents), numéro ou téléphone, puis applique les filtres. */
+/** Nom (accents indifférents), numéro ou téléphone. */
+export function correspond(m: Membre, recherche: string): boolean {
+  const texte = simplifier(`${nomComplet(m)} ${numeroDeFiche(m)}`);
+  return telephoneContient(m.telephone, recherche) || simplifier(recherche).split(/\s+/).filter(Boolean).every((x) => texte.includes(x));
+}
+
+/** Cherche par nom, numéro ou téléphone, puis applique les filtres. */
 export function filtrerMembres<T extends { m: Membre; categorieId: string; cotisation: StatutCotisation }>(liste: T[], f: Filtres): T[] {
-  const mots = simplifier(f.texte).split(/\s+/).filter(Boolean);
-  return liste.filter(({ m, categorieId, cotisation }) => {
-    const texte = simplifier(`${nomComplet(m)} ${numeroDeFiche(m)}`);
-    return (
-      (telephoneContient(m.telephone, f.texte) || mots.every((x) => texte.includes(x))) &&
-      (!f.categorieId || categorieId === f.categorieId) &&
-      (!f.situation || m.situations.includes(f.situation)) &&
-      (!f.statut || m.statut === f.statut) &&
-      (!f.cotisation || cotisation.cle === f.cotisation)
-    );
-  });
+  return liste.filter(({ m, categorieId, cotisation }) =>
+    correspond(m, f.texte) &&
+    (!f.categorieId || categorieId === f.categorieId) &&
+    (!f.situation || m.situations.includes(f.situation)) &&
+    (!f.statut || m.statut === f.statut) &&
+    (!f.cotisation || cotisation.cle === f.cotisation));
 }

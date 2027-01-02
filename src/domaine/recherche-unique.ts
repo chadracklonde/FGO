@@ -1,4 +1,5 @@
 import type { Agent } from "./agents";
+import { numeroDAgent } from "./agents";
 import type { Recu } from "./annulations";
 import type { EtatDeCarte } from "./carte";
 import type { DecisionDuCircuit } from "./circuit";
@@ -33,7 +34,7 @@ const GENRES: { genre: Genre; nom: string; ouvert: (u: Utilisateur) => boolean; 
   { genre: "recus", nom: "Reçus de cotisation et d'adhésion", ouvert: peutVoirMembres, listes: [] },
   { genre: "dons", nom: "Reçus de don", ouvert: peutVoirDons, listes: ["dons", "decisions_finances"], prefixe: "don-" },
   { genre: "donateurs", nom: "Donateurs", ouvert: peutVoirDons, listes: ["donateurs", "dons", "decisions_finances"] },
-  { genre: "agents", nom: "Agents", ouvert: peutVoirAgents, listes: ["agents"] },
+  { genre: "agents", nom: "Agents", ouvert: peutVoirAgents, listes: ["agents"], prefixe: "ag-" },
   { genre: "biens", nom: "Biens de l'inventaire", ouvert: peutVoirInventaire, listes: ["biens", "sorties", "decisions_sorties", "decisions_finances"], prefixe: "inv-" },
   { genre: "projets", nom: "Projets", ouvert: peutVoirProjets, listes: ["projets"] },
   { genre: "beneficiaires", nom: "Bénéficiaires", ouvert: peutChercherBeneficiaires, listes: ["beneficiaires"], prefixe: "ben-" },
@@ -45,7 +46,7 @@ export const genresPour = (u: Utilisateur): Genre[] => ouverts(u).map((g) => g.g
 export const MINIMUM = 2;
 export const tropCourt = (texte: string): boolean => texte.replace(/\s/g, "").length < MINIMUM;
 
-/** Un numéro DON-, INV- ou BEN- ne concerne qu'un registre, et un numéro de téléphone entier que les membres : les autres listes ne sont pas lues. */
+/** Un numéro DON-, INV-, AG- ou BEN- ne concerne qu'un registre, et un numéro de téléphone entier que les membres : les autres listes ne sont pas lues. */
 function aChercher(u: Utilisateur, texte: string) {
   const t = simplifier(texte.trim());
   const vise = GENRES.find((g) => g.prefixe && t.startsWith(g.prefixe));
@@ -115,7 +116,7 @@ export function chercher(u: Utilisateur, texte: string, d: DejaSuivi, l: Partial
       const n = (l.dons ?? []).filter((y) => y.donateurId === x.id && !annules.has(y.id)).length;
       return { id: x.id, titre: x.nom, detail: joindre(`${n} don${n > 1 ? "s" : ""}`, x.contact && `contact : ${x.contact}`), a: `/dons/donateur?donateur=${x.id}` };
     }),
-    agents: () => parNom(l.agents ?? [], nomComplet).filter((x) => va(nomComplet(x), x.matricule)).map((x) => ({ id: x.id, titre: nomComplet(x), detail: joindre(x.matricule, x.fonction, x.service), a: `/agents/fiche?agent=${x.id}` })),
+    agents: () => parNom(l.agents ?? [], nomComplet).filter((x) => va(nomComplet(x), numeroDAgent(x.matricule))).map((x) => ({ id: x.id, titre: nomComplet(x), detail: joindre(numeroDAgent(x.matricule), x.fonction, x.service), a: `/agents/fiche?agent=${x.id}` })),
     biens: () => parNom(l.biens ?? [], (x) => x.designation).filter((x) => va(x.designation, numeroDeBien(x))).map((x) => {
       const { etat } = situationDuBien(x, { sorties: l.sorties ?? [], avis: [], decisions: l.decisions_sorties ?? [], annules });
       const situation = { service: "En service", demandee: "Sortie demandée", sorti: "Sorti de l'inventaire", annule: "Annulé" }[etat];

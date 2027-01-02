@@ -39,5 +39,5 @@ test("le rappel donne le montant et le premier mois impayé", () => {
 test("le tableur : point-virgule, virgule décimale, et aucune formule exécutée", () => {
   const t = enTableur([ligne({ nom: "=1+1", prenom: 'A;"B"', postnom: "" })], "2026", "2026-05").split("\r\n");
   expect(t[0]).toBe("\uFEFFMembre;Numéro;Catégorie;Cotisation par mois (USD);État;Reste à payer (USD);Janv.;Févr.;Mars;Avr.;Mai;Juin;Juil.;Août;Sept.;Oct.;Nov.;Déc.");
-  expect(t[1]).toBe(`"'=1+1 A;""B""";A-000001/2027;Membre physique;5,00;En retard · 3 mois;20,00;0;dû 5,00;dû 5,00;dû 5,00;dû 5,00;;;;;;;`);
+  expect(t[1]).toBe(`"'=1+1 A;""B""";A-000001/2027;Membre physique;5,00;En retard · 3 mois;20,00;non dû;dû 5,00;dû 5,00;dû 5,00;dû 5,00;;;;;;;`);
 });

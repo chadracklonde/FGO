@@ -68,7 +68,7 @@ function Ajouter({ pris, fini }: { pris: string[]; fini: (cote?: string) => void
   }
   return (
     <div className="card">
-      <h3>Nouveau document, cote {cote}</h3>
+      <h2 className="petit">Nouveau document, cote {cote}</h2>
       <div className="g2 large">
         <label className="f">Titre<input maxLength={300} {...lier("titre")} /></label>
         <label className="f">Classement<select {...lier("classe")}>{Object.entries(CLASSES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>

@@ -35,3 +35,24 @@ test("seules les lignes prêtes sont importées, avec la catégorie choisie", as
   ], "2026-12-01"]);
   expect(await screen.findByText(/2 fiches créées, à compléter\. 2 lignes ne sont pas importées/)).toBeTruthy();
 });
+
+const deposer = (csv: string, nom = "liste.csv") => userEvent.upload(screen.getByLabelText("Choisir le fichier"), new File([csv], nom), { applyAccept: false });
+
+test("un homonyme est ignoré, sauf si la personne garde la ligne", async () => {
+  afficher(<Import />, "secretaire", { association, membres: [membre()] });
+  await deposer("Nadine Exemple Kilo;5;12/05/2025");
+  await userEvent.click(await screen.findByRole("button", { name: /^Garder quand même/ }));
+  await userEvent.click(screen.getByRole("button", { name: /^Importer/ }));
+  expect(importerMembres.mock.calls[0]![1]).toHaveLength(1);
+});
+
+test("aucune ligne prête ou fichier qui n'est pas un tableur : l'écran le dit", async () => {
+  afficher(<Import />, "secretaire", { association });
+  await deposer("ESSAI Lina;5;02/12/2026");
+  await screen.findByText(/Aucune ligne/);
+  expect(screen.queryByRole("button", { name: /^Importer les/ })).toBeNull();
+  cleanup();
+  afficher(<Import />, "secretaire", { association });
+  await deposer("%PDF", "liste.pdf");
+  await screen.findByText(/n'est pas un tableur/);
+});

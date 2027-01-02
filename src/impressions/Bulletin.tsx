@@ -1,4 +1,4 @@
-import { STATUTS_AGENT, type Agent } from "../domaine/agents";
+import { STATUTS_AGENT, type Agent, numeroDAgent } from "../domaine/agents";
 import type { Association } from "../domaine/association";
 import type { Ecriture } from "../domaine/livre";
 import { formatDate, nomLong } from "../domaine/mois";
@@ -23,11 +23,11 @@ export function BulletinImprime({ association: a, agent, paie, paiements, restes
   const nommer = (e: ElementDePaie) => (e.nature === "salaire" ? (salarie ? "Salaire de base" : "Indemnité du mois") : e.nature === "avance" ? "Avance remboursée" : e.libelle);
   const principales: ElementDePaie[] = ["IRPP", "CNSS"].flatMap((n) => (salarie && !b.retenues.some((e) => e.libelle === n) ? [{ nature: "retenue" as const, libelle: n, montant: 0, devise: devises[0]! }] : []));
   return (
-    <PageA4 association={a} titre={salarie ? "BULLETIN DE PAIE" : "REÇU D'INDEMNITÉ"} sousTitre={`N° P-${paie.mois}-${b.matricule}${paie.rang > 1 ? `-${paie.rang}` : ""} · ${nomLong(paie.mois)}`}
+    <PageA4 association={a} titre={salarie ? "BULLETIN DE PAIE" : "REÇU D'INDEMNITÉ"} sousTitre={`N° P-${paie.mois}-${numeroDAgent(b.matricule)}${paie.rang > 1 ? `-${paie.rang}` : ""} · ${nomLong(paie.mois)}`}
       {...(provisoire && salarie && { provisoire: "MODÈLE PROVISOIRE" })}
       pied={<><p>Fait à {a.lieu}.</p><Signatures titres={["Signature de l'agent", "Pour la Direction Exécutive"]} /></>}>
       <LigneA4 fort nom="Noms" valeur={b.nom} />
-      <LigneA4 nom="Matricule" valeur={b.matricule} />
+      <LigneA4 nom="Matricule" valeur={numeroDAgent(b.matricule)} />
       <LigneA4 nom="Fonction" valeur={b.fonction} />
       <LigneA4 nom="Statut" valeur={STATUTS_AGENT[agent.statut]} />
       {salarie && affiliation && <LigneA4 nom="Numéro de l'employeur à la sécurité sociale" valeur={affiliation} />}

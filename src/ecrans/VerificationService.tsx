@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
+import { numeroDAgent } from "../domaine/agents";
 import { PagePublique } from "../composants/PagePublique";
 import { Portrait } from "../composants/Portrait";
 import { aujourdhui, formatDate, formatInstant } from "../domaine/mois";
-import { contenuPublic, VERDICTS, type CopieService, type Verdict } from "../domaine/service";
+import { contenuPublic, VERDICTS, type CopieService, type Verdict, numeroDeService } from "../domaine/service";
 import { lireCopieService } from "../donnees/service";
 
 const CLASSES: Record<Verdict, string> = { valable: "ok", a_valider: "warn", suspendue: "warn", expiree: "bad", perdue: "bad", annulee: "bad", inconnue: "bad" };
@@ -33,7 +34,7 @@ export function VerificationService({ code }: { code: string }) {
 function Resultat({ copie }: { copie: CopieService | null }) {
   const c = contenuPublic(copie, aujourdhui());
   const personne = !!c.nom;
-  const lignes: [string, string | undefined][] = [["Service", c.service], ["Matricule", c.matricule], ["Carte n°", c.numero], ["Délivrée le", c.delivreeLe && formatDate(c.delivreeLe)], ["Valable jusqu'au", c.expireLe && formatDate(c.expireLe)]];
+  const lignes: [string, string | undefined][] = [["Service", c.service], ["Matricule", c.matricule && numeroDAgent(c.matricule)], ["Carte n°", c.numero && numeroDeService(c.numero)], ["Délivrée le", c.delivreeLe && formatDate(c.delivreeLe)], ["Valable jusqu'au", c.expireLe && formatDate(c.expireLe)]];
   return (
     <>
       <div className={`al ${CLASSES[c.verdict]} verdict`} role="status"><div className="big">{personne ? VERDICTS[c.verdict] : "Carte non valable"}</div></div>

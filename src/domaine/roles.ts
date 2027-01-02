@@ -138,17 +138,18 @@ export const peutGererAgents = (u: Utilisateur): boolean => parmi(u, "superadmin
 export const peutGererPaie = (u: Utilisateur): boolean => parmi(u, "superadmin", "comptable");
 export const peutPreparerService = (u: Utilisateur): boolean => parmi(u, "superadmin", "secretaire", "directeur", "secretaire_general");
 
+/** Les membres du conseil lisent les membres, les cotisations, les finances et les actes : ni tableau de bord, ni projets, ni bénéficiaires. */
 export const partieDuTableau = (u: Utilisateur): "tout" | "membres" | null =>
-  peutVoirFinances(u) ? "tout" : parmi(u, "secretaire") ? "membres" : null;
+  peutVoirFinances(u) && !parmi(u, "ca_lecture") ? "tout" : parmi(u, "secretaire") ? "membres" : null;
 
 // --- Projets, bénéficiaires, conseil, courrier
 
-export const peutVoirProjets = (u: Utilisateur): boolean => u.actif && !parmi(u, "secretaire", "admin_technique");
+export const peutVoirProjets = (u: Utilisateur): boolean => u.actif && !parmi(u, "secretaire", "admin_technique", "ca_lecture");
 export const peutTenirProjets = (u: Utilisateur): boolean => parmi(u, "superadmin", "charge_projets");
 
-/** Noms des bénéficiaires et associations. Le Président et le conseil n'en voient que des chiffres. */
+/** Noms des bénéficiaires et associations. Le Président n'en voit que des chiffres. */
 export const peutVoirBeneficiaires = (u: Utilisateur): boolean => parmi(u, "superadmin", "chargee_genre", "directeur");
-export const peutVoirChiffresSociaux = (u: Utilisateur): boolean => peutVoirBeneficiaires(u) || parmi(u, "president", "tresorier", "secretaire_general", "ca_lecture");
+export const peutVoirChiffresSociaux = (u: Utilisateur): boolean => peutVoirBeneficiaires(u) || parmi(u, "president", "tresorier", "secretaire_general");
 /** La recherche ne montre les bénéficiaires qu'à ces deux profils, pas au super administrateur. */
 export const peutChercherBeneficiaires = (u: Utilisateur): boolean => parmi(u, "chargee_genre", "directeur");
 /** Dossiers d'enfants et de familles : fermés au super administrateur aussi. */

@@ -92,7 +92,7 @@ function Saisie({ f, compte }: { f: Finances; compte: CompteId }) {
         <div className={`al ${montant === null ? "info" : ecart ? "bad" : "ok"}`} role="status">{montant === null ? "Saisissez le montant constaté." : ecart ? `Écart : ${sommeSignee(ecart, devise)}` : "Aucun écart."}</div>
       </div>
       <div className="card">
-        <h3>{caisse ? "Écritures du mois" : "Pointage avec le relevé"}</h3>
+        <h2 className="petit">{caisse ? "Écritures du mois" : "Pointage avec le relevé"}</h2>
         {!operations.length && <p>Aucune écriture.</p>}
         {operations.map((l) => (
           <div className="dl" key={`${l.id}${l.annulation ? "_annulation" : ""}`}>

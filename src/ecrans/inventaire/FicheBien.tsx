@@ -69,7 +69,7 @@ function Deplacer({ b, fini }: { b: Bien; fini: (ok: boolean) => void }) {
   const enregistrer = () => { if (!message.refuser(controlerLieu(s))) agir(u, peutTenirInventaire, () => { modifierBien(u, b, s); fini(true); }); };
   return (
     <div className="card">
-      <h3>Emplacement, détenteur et état</h3>
+      <h2 className="petit">Emplacement, détenteur et état</h2>
       <ChampsDuLieu lier={lier} />
       {message.affiche}
       <div className="row" style={{ gap: 8 }}><button type="button" className="btn" onClick={enregistrer}>Enregistrer</button><button type="button" className="btn s" onClick={() => fini(false)}>Renoncer</button></div>
@@ -89,7 +89,7 @@ function Demander({ b, rang, fini }: { b: Bien; rang: number; fini: (ok: boolean
   }
   return (
     <div className="card">
-      <h3>Demande de sortie</h3>
+      <h2 className="petit">Demande de sortie</h2>
       <div className="g2 large">
         <label className="f">Motif<select {...lier("motif")}>{Object.entries(MOTIFS_DE_SORTIE).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
         <label className="f">Date prévue<input type="date" {...lier("datePrevue")} /></label>
@@ -111,7 +111,7 @@ function Suivi({ d, x, b }: { d: Parc; x: Sortie; b: Bien }) {
   const decidee = decision ? `${decision.approuve ? "donnée" : "refusée"} par ${titreDuCircuit(decision)}` : "attendue";
   return (
     <div className="card">
-      <h3>Sortie du bien{x.rang > 1 ? `, demande ${x.rang}` : ""}</h3>
+      <h2 className="petit">Sortie du bien{x.rang > 1 ? `, demande ${x.rang}` : ""}</h2>
       <div>
         <Ligne nom="Motif">{MOTIFS_DE_SORTIE[x.motif]}</Ligne>
         <Ligne nom="Date prévue">{formatDate(x.datePrevue)}</Ligne>

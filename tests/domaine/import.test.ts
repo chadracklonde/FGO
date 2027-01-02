@@ -50,3 +50,9 @@ test("une personne déjà présente, ou deux fois dans la liste, est ignorée", 
   expect(etat("Aline Chance Exemple;1;12/05/2025").etat).toBe("doublon, ignorée");
   expect(classer(lire("ESSAI Lina;5;12/05/2025\nLina Essai;5;12/05/2025"), {}, contexte).map((x) => x.pret)).toEqual([true, false]);
 });
+
+test("nom, post-nom et prénom en colonnes séparées forment un seul nom ; la date de naissance n'est pas la date d'adhésion", () => {
+  const [l] = lire("Nom;Post-nom;Prénom;Date de naissance;Date d'adhésion;Montant\nESSAI;Mbo;Lina;01/02/1990;12/05/2025;5");
+  expect(l).toMatchObject({ nom: "ESSAI Mbo Lina", dateAdhesion: "2025-05-12", montantCents: 500 });
+  expect(lire("Nom et prénom;Montant;Date\nESSAI Lina;5;12/05/2025")[0]!.nom).toBe("ESSAI Lina");
+});

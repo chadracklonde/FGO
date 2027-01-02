@@ -54,7 +54,7 @@ function Etats({ r, rubriques }: { r: ReglagesEtats; rubriques: Rubrique[] }) {
       <details><summary><b>Libellés des postes</b></summary>
         {POSTES.map((p) => <label className="f" key={p.ref}>{p.ref}, {p.sens === "recette" ? "recettes" : "dépenses"}<input value={v.postes[p.ref] ?? ""} onChange={(e) => setV({ ...v, postes: { ...v.postes, [p.ref]: e.target.value } })} /></label>)}
       </details>
-      <h3>Poste officiel de chaque rubrique</h3>
+      <h2 className="petit">Poste officiel de chaque rubrique</h2>
       <button type="button" className="btn s" onClick={() => setV({ ...v, correspondance: { ...Object.fromEntries(Object.entries(PROPOSITIONS).filter(([id]) => ids.has(id))), ...Object.fromEntries(Object.entries(v.correspondance).filter(([, x]) => x)) } })}>Reprendre la classification proposée</button>
       <p className="note">La proposition vient du modèle préparé pour la fondation. Un comptable doit la confirmer ; les rubriques laissées vides restent à trancher avec lui.</p>
       <div className="g2 large">
@@ -113,7 +113,7 @@ function Retenues({ r }: { r: ReglagesRetenues }) {
   return (
     <>
       <span className={`tag ${t.valide ? "ok" : "warn"}`} style={{ alignSelf: "flex-start" }}>{t.valide ? "Validé par un comptable" : "Modèle provisoire"}</span>
-      <h3>IRPP</h3>
+      <h2 className="petit">IRPP</h2>
       <p className="note">L'IRPP remplace l'IPR depuis janvier 2026. Le barème de départ vient de la loi n° 23/053. Celui de 2027 reste à confirmer : l'application ne propose aucun impôt hors des mois écrits ici.</p>
       <div className="g2 large">{champ("Premier mois du barème", t.de, (de) => setT({ ...t, de }), "text")}{champ("Dernier mois du barème", t.a, (a) => setT({ ...t, a }), "text")}</div>
       {t.tranches.map((x, i) => (
@@ -132,7 +132,7 @@ function Retenues({ r }: { r: ReglagesRetenues }) {
         {champ("Personnes à charge comptées, au plus", t.personnesMax, (personnesMax) => setT({ ...t, personnesMax }))}
         {champ("Tranches qui ouvrent droit à la réduction", t.tranchesReduites, (tranchesReduites) => setT({ ...t, tranchesReduites }))}
       </div>
-      <h3>Cotisations</h3>
+      <h2 className="petit">Cotisations</h2>
       <div className="g2 large">
         {champ("CNSS, part du salarié (%)", t.cnss, (cnss) => setT({ ...t, cnss }))}
         {champ("Numéro de la fondation à la sécurité sociale", t.affiliation, (affiliation) => setT({ ...t, affiliation }), "text")}

@@ -1,4 +1,5 @@
 import { arrayUnion, doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { formatDate } from "../domaine/mois";
 import type { Utilisateur } from "../domaine/roles";
 import { NATURES, numeroDeBeneficiaire, numeroDeDossier, type Accompagnement, type ActiviteSociale, type Aide, type AssociationFeminine, type Beneficiaire, type DossierSensible, type Formation, type StatistiquesSociales } from "../domaine/social";
 import { prochainNumero } from "./appareil";
@@ -63,18 +64,19 @@ export function remettreAide(u: Utilisateur, a: Aide, date: string, decharge: st
 }
 
 const NOMS: Record<ActiviteSociale, string> = { accompagnements: "accompagnement", formations: "formation ou sensibilisation" };
+const action = (genre: ActiviteSociale, participe: string): string => `${NOMS[genre]} ${participe}${genre === "formations" ? "e" : ""}`;
 type SaisieSociale = { accompagnements: Omit<Accompagnement, "id" | "rang" | "par" | "parNom" | "le">; formations: Omit<Formation, "id" | "rang" | "par" | "parNom" | "le"> };
 
 /** `avant` : activité renvoyée que cette saisie corrige. */
 export function enregistrerActiviteSociale<G extends ActiviteSociale>(u: Utilisateur, genre: G, s: SaisieSociale[G], avant?: { id: string; rang: number }): void {
   const id = avant?.id ?? nouvelId();
-  void envoyerLot({ uid: u.uid, action: `${NOMS[genre]} ${avant ? "corrigé" : "enregistré"}`, objet: `${genre}/${id}`, resume: `Activité du ${s.date}`, donnees: s }, (lot) =>
+  void envoyerLot({ uid: u.uid, action: action(genre, avant ? "corrigé" : "enregistré"), objet: `${genre}/${id}`, resume: `Activité du ${formatDate(s.date)}`, donnees: s }, (lot) =>
     lot.set(doc(db, genre, id), { ...s, rang: (avant?.rang ?? 0) + 1, ...signe(u) }));
   signaler(u.uid, genre === "accompagnements" ? "accompagnement" : "formation", id);
 }
 
 export function validerActiviteSociale(u: Utilisateur, genre: ActiviteSociale, x: { id: string; rang: number; date: string; par: string }, valide: boolean, motif: string): void {
-  void envoyerLot({ uid: u.uid, action: `${NOMS[genre]} ${valide ? "validé" : "renvoyé"}`, objet: `${genre}/${x.id}`, resume: `Activité du ${x.date}`, saisiePar: x.par }, (lot, lien) =>
+  void envoyerLot({ uid: u.uid, action: action(genre, valide ? "validé" : "renvoyé"), objet: `${genre}/${x.id}`, resume: `Activité du ${formatDate(x.date)}`, saisiePar: x.par }, (lot, lien) =>
     lot.set(doc(db, "validations_sociales", x.id), { genre, valide, motif: motif.trim(), rang: x.rang, ...signe(u), ...lien }));
 }
 

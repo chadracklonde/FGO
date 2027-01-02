@@ -37,7 +37,7 @@ export function Resultats({ texte }: { texte: string }) {
   useEffect(() => titre.current?.focus({ preventScroll: true }), [texte]);
 
   return (
-    <main className="contenu">
+    <main className="contenu" tabIndex={-1}>
       {local && <div className="al warn" role="status">{enLigne ? "Le serveur ne répond pas." : "Hors connexion."} La recherche porte sur ce qui est déjà enregistré sur cet appareil ; une saisie récente d'un autre appareil peut manquer.</div>}
       <div className="row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}>
         <h2 ref={titre} tabIndex={-1} aria-live="polite" className="entete-recherche">{court ? "Recherche" : attente && !total ? "Recherche en cours…" : `${total} résultat${total > 1 ? "s" : ""} pour « ${texte} »`}</h2>
@@ -46,7 +46,7 @@ export function Resultats({ texte }: { texte: string }) {
       {court && (
         <div className="card">
           <p>Tapez au moins deux caractères, puis Chercher.</p>
-          <p className="note">Nom d'une personne, d'un projet ou d'un bien, ou numéro : membre ou carte, reçu, don (DON-), bien (INV-). Un membre se trouve aussi par son téléphone.</p>
+          <p className="note">Nom d'une personne, d'un projet ou d'un bien, ou numéro : membre ou carte, reçu, don (DON-), bien (INV-), agent (AG-). Un membre se trouve aussi par son téléphone.</p>
         </div>
       )}
       {!court && !attente && !total && (

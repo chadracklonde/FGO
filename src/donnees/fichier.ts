@@ -6,6 +6,7 @@ export async function lireFichier(fichier: File): Promise<Cellule[][]> {
     const { readSheet } = await import("read-excel-file/universal-single-thread");
     return (await readSheet(fichier)) as Cellule[][];
   }
+  if (!/\.(xls|csv)$/i.test(fichier.name)) throw new Error("Ce fichier n'est pas un tableur. Choisissez un fichier .xlsx ou CSV.");
   if (/\.xls$/i.test(fichier.name)) throw new Error("Ancien format Excel : enregistrez la liste au format .xlsx ou CSV.");
   const octets = await fichier.arrayBuffer();
   try {

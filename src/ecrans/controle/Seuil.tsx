@@ -36,7 +36,7 @@ function Contenu({ f }: { f: Finances }) {
       <Entete d={d} detail={[nomDeRubrique(f, d.rubrique), d.rubrique !== "avance" && d.beneficiaire && `payé à ${d.beneficiaire}`].filter(Boolean).join(" · ")} />
       <span className={`tag ${CLASSES[etat]}`} style={{ alignSelf: "flex-start" }}>{ETATS_DEPENSE[etat]}</span>
       {d.devise === "CDF" && <Equivalence d={d} ecritures={f.ecritures} />}
-      <h3>Circuit</h3>
+      <h2 className="petit">Circuit</h2>
       <EtapesDuCircuit piece haut avis={avis} decision={decision} derniere={{ nom: "Paiement par le comptable", fait: etat === "payee" }} />
       <SuiteDuCircuit avis={avis} decision={decision} />
       {!decision && <Fractionnement f={f} d={d} />}
@@ -53,7 +53,7 @@ function Contenu({ f }: { f: Finances }) {
       {financements.length > 0 && (
         <>
           <h2>Demandes de financement ({financements.length})</h2>
-          <div className="cote">{financements.map((d) => <div className="card" key={d.id}><h3>{projets?.find((p) => p.id === d.projetId)?.nom ?? "Projet"}</h3><p className="num">{formatMontant(d.montant, d.devise)}</p><Financement d={d} ecritures={f.ecritures} seuils={seuils} avis={avisF?.find((x) => x.id === d.id)} decision={undefined} delegations={f.delegations} /></div>)}</div>
+          <div className="cote">{financements.map((d) => <div className="card" key={d.id}><h2 className="petit">{projets?.find((p) => p.id === d.projetId)?.nom ?? "Projet"}</h2><p className="num">{formatMontant(d.montant, d.devise)}</p><Financement d={d} ecritures={f.ecritures} seuils={seuils} avis={avisF?.find((x) => x.id === d.id)} decision={undefined} delegations={f.delegations} /></div>)}</div>
         </>
       )}
       <h2>Déjà décidées</h2>

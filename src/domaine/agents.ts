@@ -29,6 +29,9 @@ export interface Agent {
   creePar: string;
 }
 
+/** Numéro affiché d'un agent. La fiche garde « A-000001 » : les fiches plus anciennes restent lisibles sans reprise. */
+export const numeroDAgent = (matricule: string): string => `AG-${matricule}`;
+
 export type FicheAgent = Omit<Agent, "id" | "matricule" | "creePar">;
 
 export const AGENT_VIDE: FicheAgent = {

@@ -1,5 +1,6 @@
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { effacerAnnonce } from "../../src/composants/Annonce";
 import { ASSOCIATION_DE_DEPART } from "../../src/domaine/association";
 import { copiePublique } from "../../src/domaine/carte";
 import { etatDuMembre } from "../../src/domaine/cotisant";
@@ -18,6 +19,7 @@ export const membre = (o: Partial<Membre> = {}): Membre => ({
 });
 
 export function afficher(ecran: ReactNode, role: Role, o: Partial<Magasin> = {}) {
+  effacerAnnonce();
   const membres = o.membres ?? [membre()];
   const versements = o.versements ?? [];
   const tarifs = Object.fromEntries(CATEGORIES_DE_DEPART.map((c) => [c.id, c.tarifs]));

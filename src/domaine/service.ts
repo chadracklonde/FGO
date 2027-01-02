@@ -48,6 +48,9 @@ export function finDeValidite(delivreeLe: string, mois: number, finEngagement: s
   return finEngagement && finEngagement < validite ? finEngagement : validite;
 }
 
+/** Numéro affiché d'une carte de service. La carte et sa copie publique gardent « A-000001 ». */
+export const numeroDeService = (numero: string): string => `CS-${numero}`;
+
 export const copieService = (a: Agent, numero: string, photo: string, delivreeLe: string, expireLe: string): CopieService => ({
   numero, nom: nomComplet(a), photo, fonction: a.fonction, service: a.service, matricule: a.matricule, delivreeLe, expireLe, etat: "a_valider",
 });

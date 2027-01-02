@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { annoncer } from "../../composants/Annonce";
 import { Lien } from "../../composants/Route";
 import { aujourdhui } from "../../domaine/mois";
 import { peutVoirBeneficiaires, peutVoirChiffresSociaux } from "../../domaine/roles";
@@ -78,13 +79,14 @@ function Nouveau({ fini }: { fini: (texte?: string) => void }) {
   const message = useMessage();
   // Le super administrateur n'ouvre pas de dossier sensible.
   const ouvre = u.role !== "superadmin";
-  const { s, lier } = useChamps({ nom: "", situation: SITUATIONS[0]!, type: "enfant", motif: "", tuteur: "" }, message.effacer);
+  const { s, lier } = useChamps({ nom: "", situation: "", type: "enfant", motif: "", tuteur: "" }, message.effacer);
   const [coche, setCoche] = useState(false);
   const orphelin = s.situation === "Orphelin";
   const sensible = ouvre && (coche || orphelin);
   function enregistrer() {
     if (message.refuser([
       ...(s.nom.trim() ? [] : ["Indiquez les noms."]),
+      ...(sensible || s.situation ? [] : ["Choisissez la situation."]),
       ...(sensible && !s.motif.trim() ? ["Écrivez le motif."] : []),
       ...(!ouvre && orphelin ? ["Un dossier d'enfant s'ouvre par la Chargée Genre ou le Directeur exécutif."] : []),
     ])) return;
@@ -94,10 +96,10 @@ function Nouveau({ fini }: { fini: (texte?: string) => void }) {
   }
   return (
     <div className="card">
-      <h3>Nouveau bénéficiaire</h3>
+      <h2 className="petit">Nouveau bénéficiaire</h2>
       <div className="g2 large">
         <label className="f">Noms<input maxLength={300} autoComplete="off" {...lier("nom")} /></label>
-        <label className="f">Situation<select {...lier("situation")}>{SITUATIONS.map((x) => <option key={x}>{x}</option>)}</select></label>
+        <label className="f">Situation<select {...lier("situation")}><option value="">Choisir</option>{SITUATIONS.map((x) => <option key={x}>{x}</option>)}</select></label>
       </div>
       {ouvre && <label className="ck"><input type="checkbox" checked={sensible} disabled={orphelin} onChange={(e) => setCoche(e.target.checked)} />Dossier sensible (enfant ou famille) : réservé à la Chargée Genre et au Directeur exécutif</label>}
       {sensible && (
@@ -143,11 +145,12 @@ function SaisieAssociation({ avant, fini }: { avant: AssociationFeminine | undef
     const membres = lireEntier(s.membres);
     if (message.refuser([...(s.nom.trim() ? [] : ["Indiquez le nom."]), ...(membres === null ? ["Le nombre de membres est à corriger."] : [])])) return;
     enregistrerAssociationFeminine(u, { nom: s.nom.trim(), membres: membres!, activite: s.activite.trim(), referente: s.referente.trim(), telephone: s.telephone.trim(), active }, avant);
+    annoncer(avant ? "Association modifiée." : "Association enregistrée.");
     fini();
   }
   return (
     <div className="card">
-      <h3>{avant ? "Modifier l'association" : "Nouvelle association féminine"}</h3>
+      <h2 className="petit">{avant ? "Modifier l'association" : "Nouvelle association féminine"}</h2>
       <div className="g2 large">
         <label className="f">Nom de l'association<input maxLength={300} {...lier("nom")} /></label>
         <label className="f">Membres<input inputMode="numeric" {...lier("membres")} /></label>

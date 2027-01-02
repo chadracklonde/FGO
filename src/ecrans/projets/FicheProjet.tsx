@@ -129,7 +129,7 @@ function Budget({ p }: { p: Projet }) {
   const [lignes, setLignes] = useState(() => p.budget.map((l) => ({ libelle: l.libelle, montant: texteDe(l.cents) })));
   if (!peutTenirProjets(u)) return (
     <div className="card">
-      <h3>Budget prévisionnel</h3>
+      <h2 className="petit">Budget prévisionnel</h2>
       {!p.budget.length && <p>Aucune ligne.</p>}
       {p.budget.map((l, i) => <Ligne key={i} nom={l.libelle}><span className="num">{formatUsd(l.cents)}</span></Ligne>)}
       <Ligne nom={<b>Total prévu</b>}><b className="num">{formatUsd(totalPrevu(p.budget))}</b></Ligne>
@@ -145,7 +145,7 @@ function Budget({ p }: { p: Projet }) {
   }
   return (
     <div className="card">
-      <h3>Budget prévisionnel</h3>
+      <h2 className="petit">Budget prévisionnel</h2>
       {lignes.map((l, i) => (
         <div className="g2 large" key={i}>
           <label className="f">Ligne {i + 1}<input maxLength={300} value={l.libelle} onChange={(e) => poser(i, { libelle: e.target.value })} /></label>
@@ -176,7 +176,7 @@ function Activites({ p, liste, validations }: { p: Projet; liste: Activite[]; va
           const etat = etatActivite(a, v);
           return (
             <div className="card" key={a.id}>
-              <div className="mt"><h3>{a.titre}</h3><EtatDeValidation etat={etat} /></div>
+              <div className="mt"><h2 className="petit">{a.titre}</h2><EtatDeValidation etat={etat} /></div>
               <p className="note">{[formatDate(a.date), a.lieu, a.parNom].filter(Boolean).join(", ")}</p>
               {a.compteRendu && <p>{a.compteRendu}</p>}
               {etat !== "a_valider" && <SuiteDeValidation v={v} />}
@@ -204,7 +204,7 @@ function SaisieActivite({ projetId, avant, fini }: { projetId: string; avant: Ac
   }
   return (
     <div className="card">
-      <h3>{avant ? "Corriger l'activité" : "Nouvelle activité"}</h3>
+      <h2 className="petit">{avant ? "Corriger l'activité" : "Nouvelle activité"}</h2>
       <label className="f">Activité réalisée<input maxLength={300} {...lier("titre")} /></label>
       <div className="g2 large">
         <label className="f">Date<input type="date" max={jour} {...lier("date")} /></label>
@@ -232,7 +232,7 @@ function Indicateurs({ p, liste, mesures }: { p: Projet; liste: Indicateur[]; me
   return (
     <div className="cote">
       <div className="card">
-        <h3>Indicateurs et résultats</h3>
+        <h2 className="petit">Indicateurs et résultats</h2>
         {!liste.length && <p>Aucun indicateur.</p>}
         {liste.map((i) => (
           <div className="ligne8" key={i.id}>
@@ -244,7 +244,7 @@ function Indicateurs({ p, liste, mesures }: { p: Projet; liste: Indicateur[]; me
       </div>
       {tient && (
         <div className="card">
-          <h3>Nouvel indicateur</h3>
+          <h2 className="petit">Nouvel indicateur</h2>
           <label className="f">Indicateur<input maxLength={300} {...lier("nom")} /></label>
           <div className="g2 large">
             <label className="f">Cible<input inputMode="numeric" {...lier("cible")} /></label>
@@ -299,7 +299,7 @@ function Depenses({ p, payees }: { p: Projet; payees: Payees | null }) {
   const nom = nomDeFichier(`depenses ${p.nom}`, [periode.de, periode.a].filter(Boolean).join(" ")).replace(/html$/, "csv");
   return (
     <div className="card">
-      <h3>Dépenses imputées au projet</h3>
+      <h2 className="petit">Dépenses imputées au projet</h2>
       <div className="g2 large">
         <label className="f">Du<input type="date" max={periode.a || undefined} value={periode.de} onChange={(e) => setPeriode({ ...periode, de: e.target.value })} /></label>
         <label className="f">Au<input type="date" min={periode.de || undefined} value={periode.a} onChange={(e) => setPeriode({ ...periode, a: e.target.value })} /></label>
@@ -345,11 +345,11 @@ function Financements({ p }: { p: Projet }) {
     <div className="cote">
       <div className="col">
         {!siennes.length && <div className="card">Aucune demande de financement.</div>}
-        {siennes.map((d) => <div className="card" key={d.id}><h3 className="num">{formatMontant(d.montant, d.devise)}</h3><Financement d={d} seuils={seuils} avis={avis.find((x) => x.id === d.id)} decision={decisions.find((x) => x.id === d.id)} delegations={delegations} /></div>)}
+        {siennes.map((d) => <div className="card" key={d.id}><h2 className="petit num">{formatMontant(d.montant, d.devise)}</h2><Financement d={d} seuils={seuils} avis={avis.find((x) => x.id === d.id)} decision={decisions.find((x) => x.id === d.id)} delegations={delegations} /></div>)}
       </div>
       {peutTenirProjets(u) && (
         <div className="card">
-          <h3>Demander un financement</h3>
+          <h2 className="petit">Demander un financement</h2>
           <div className="g2 large">
             <label className="f">Montant demandé<input inputMode="decimal" {...lier("montant")} /></label>
             <label className="f">Devise<select {...lier("devise")}><option value="USD">Dollars</option><option value="CDF">Francs</option></select></label>
@@ -382,7 +382,7 @@ function Technique({ p, payees, chiffres }: { p: Projet; payees: Payees | null; 
     <div className="cote">
       {peutTenirProjets(u) && (
         <div className="card">
-          <h3>Rapport technique</h3>
+          <h2 className="petit">Rapport technique</h2>
           <label className="f">Période<select {...lier("periode")}>{periodes.map((x) => <option key={x.nom}>{x.nom}</option>)}</select></label>
           <label className="f">Résultats et difficultés<textarea maxLength={4000} rows={6} {...lier("texte")} /></label>
           <Chiffrage r={{ chiffres, texte: "" }} />

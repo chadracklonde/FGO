@@ -53,7 +53,7 @@ function Contenu({ d }: { d: DonneesDesDons }) {
       {liste.length > nombre && <button type="button" className="btn s" onClick={() => setNombre(nombre + PAR_PAGE)}>Afficher la suite ({liste.length - nombre})</button>}
       {reserves.length > 0 && (
         <div className="card">
-          <h3>Dons réservés à un projet</h3>
+          <h2 className="petit">Dons réservés à un projet</h2>
           {reserves.map((x) => (
             <div className="ligne8" key={x.id}>
               <div className="mt"><b>{d.nomDuProjet(x)}</b><span className="num">{numeroDeDon(x)}</span></div>

@@ -1,10 +1,12 @@
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { FournisseurDAide } from "./composants/Aide";
+import { Attente, lent } from "./composants/Lent";
 import { Mention } from "./composants/Mention";
+import { Coquille } from "./composants/Coquille";
 import { useRoute } from "./composants/Route";
 import { codeDuLien } from "./domaine/publique";
-import type { Utilisateur } from "./domaine/roles";
+import { peutRegler, peutVoirMembres, type Utilisateur } from "./domaine/roles";
 import { codeDeService } from "./domaine/service";
 import { ouvrirSession } from "./donnees/assistance";
 import { auth } from "./donnees/firebase";
@@ -13,75 +15,78 @@ import { envoyerSignaux } from "./donnees/signaux";
 import { FournisseurDeTaches } from "./donnees/taches";
 import { suivreUtilisateur } from "./donnees/utilisateurs";
 import { Accueil } from "./ecrans/Accueil";
-import { Adhesion } from "./ecrans/Adhesion";
 import { Connexion } from "./ecrans/Connexion";
-import { Cartes } from "./ecrans/Cartes";
-import { Compte } from "./ecrans/Compte";
-import { Cotisations } from "./ecrans/Cotisations";
-import { Encaisser } from "./ecrans/Encaisser";
-import { Fiche } from "./ecrans/Fiche";
-import { FicheImprimee } from "./ecrans/FicheImprimee";
-import { Forum } from "./ecrans/Forum";
-import { Import } from "./ecrans/Import";
-import { Impression } from "./ecrans/Impression";
-import { ModifierFiche } from "./ecrans/ModifierFiche";
-import { Membres } from "./ecrans/Membres";
-import { Messages } from "./ecrans/Messages";
-import { MotDePasseOublie } from "./ecrans/MotDePasseOublie";
-import { Refusees } from "./ecrans/Refusees";
-import { Bulletin } from "./ecrans/agents/Bulletin";
-import { CarteService } from "./ecrans/agents/CarteService";
-import { FicheAgent } from "./ecrans/agents/Fiche";
-import { ListeAgents } from "./ecrans/agents/Liste";
-import { PaieDuMois } from "./ecrans/agents/Paie";
-import { AApprouver } from "./ecrans/finances/AApprouver";
-import { Budget } from "./ecrans/finances/Budget";
-import { Caisses } from "./ecrans/finances/Caisses";
-import { Comptes } from "./ecrans/finances/Comptes";
-import { EtatsAnnuels } from "./ecrans/finances/Etats";
-import { Operations } from "./ecrans/finances/Operations";
-import { SaisieDepense } from "./ecrans/finances/SaisieDepense";
-import { Appareils } from "./ecrans/parametres/Appareils";
-import { Categories } from "./ecrans/parametres/Categories";
-import { Devises } from "./ecrans/parametres/Devises";
-import { Identite } from "./ecrans/parametres/Identite";
-import { Journal } from "./ecrans/parametres/Journal";
-import { Modeles } from "./ecrans/parametres/Modeles";
-import { PagePublique } from "./ecrans/parametres/PagePublique";
-import { Sauvegarde } from "./ecrans/parametres/Sauvegarde";
-import { Signature } from "./ecrans/parametres/Signature";
-import { Suppression } from "./ecrans/parametres/Suppression";
-import { Controle } from "./ecrans/controle/Controle";
-import { Seuil } from "./ecrans/controle/Seuil";
-import { Conseil } from "./ecrans/conseil/Conseil";
-import { Decisions } from "./ecrans/conseil/Decisions";
-import { Delegations } from "./ecrans/conseil/Delegations";
-import { FicheProjet } from "./ecrans/projets/FicheProjet";
-import { Projets } from "./ecrans/projets/Projets";
-import { ActivitesSociales } from "./ecrans/social/Activites";
-import { Beneficiaires } from "./ecrans/social/Beneficiaires";
-import { Dossiers } from "./ecrans/social/Dossiers";
-import { FicheBeneficiaire } from "./ecrans/social/FicheBeneficiaire";
-import { RapportsSociaux } from "./ecrans/social/RapportsSociaux";
-import { SaisieAide } from "./ecrans/social/SaisieAide";
-import { Communication } from "./ecrans/Communication";
-import { FicheDonateur } from "./ecrans/dons/FicheDonateur";
-import { NouveauDon } from "./ecrans/dons/NouveauDon";
-import { EcranDuRecu } from "./ecrans/dons/Recu";
-import { RegistreDesDons } from "./ecrans/dons/Registre";
-import { Biens } from "./ecrans/inventaire/Biens";
-import { Etiquettes } from "./ecrans/inventaire/Etiquettes";
-import { FicheBien } from "./ecrans/inventaire/FicheBien";
-import { Archives } from "./ecrans/courrier/Archives";
-import { Registre } from "./ecrans/courrier/Registre";
-import { Rapprochements } from "./ecrans/finances/Rapprochements";
-import { Utilisateurs } from "./ecrans/parametres/Utilisateurs";
-import { Tableau } from "./ecrans/Tableau";
-import { TicketDeCaisse } from "./ecrans/TicketDeCaisse";
-import { Souches } from "./ecrans/Souches";
-import { VerificationCarte, VerificationRecu } from "./ecrans/Verification";
-import { VerificationService } from "./ecrans/VerificationService";
-import { Versements } from "./ecrans/Versements";
+
+// Chaque écran se charge à sa première ouverture. Le cache hors ligne les contient tous.
+const Adhesion = lent(() => import("./ecrans/Adhesion").then((m) => m.Adhesion));
+const Cartes = lent(() => import("./ecrans/Cartes").then((m) => m.Cartes));
+const Compte = lent(() => import("./ecrans/Compte").then((m) => m.Compte));
+const Cotisations = lent(() => import("./ecrans/Cotisations").then((m) => m.Cotisations));
+const Encaisser = lent(() => import("./ecrans/Encaisser").then((m) => m.Encaisser));
+const Fiche = lent(() => import("./ecrans/Fiche").then((m) => m.Fiche));
+const FicheImprimee = lent(() => import("./ecrans/FicheImprimee").then((m) => m.FicheImprimee));
+const Forum = lent(() => import("./ecrans/Forum").then((m) => m.Forum));
+const Import = lent(() => import("./ecrans/Import").then((m) => m.Import));
+const Impression = lent(() => import("./ecrans/Impression").then((m) => m.Impression));
+const ModifierFiche = lent(() => import("./ecrans/ModifierFiche").then((m) => m.ModifierFiche));
+const Membres = lent(() => import("./ecrans/Membres").then((m) => m.Membres));
+const Messages = lent(() => import("./ecrans/Messages").then((m) => m.Messages));
+const MotDePasseOublie = lent(() => import("./ecrans/MotDePasseOublie").then((m) => m.MotDePasseOublie));
+const Refusees = lent(() => import("./ecrans/Refusees").then((m) => m.Refusees));
+const Bulletin = lent(() => import("./ecrans/agents/Bulletin").then((m) => m.Bulletin));
+const CarteService = lent(() => import("./ecrans/agents/CarteService").then((m) => m.CarteService));
+const FicheAgent = lent(() => import("./ecrans/agents/Fiche").then((m) => m.FicheAgent));
+const ListeAgents = lent(() => import("./ecrans/agents/Liste").then((m) => m.ListeAgents));
+const PaieDuMois = lent(() => import("./ecrans/agents/Paie").then((m) => m.PaieDuMois));
+const AApprouver = lent(() => import("./ecrans/finances/AApprouver").then((m) => m.AApprouver));
+const Budget = lent(() => import("./ecrans/finances/Budget").then((m) => m.Budget));
+const Caisses = lent(() => import("./ecrans/finances/Caisses").then((m) => m.Caisses));
+const Comptes = lent(() => import("./ecrans/finances/Comptes").then((m) => m.Comptes));
+const EtatsAnnuels = lent(() => import("./ecrans/finances/Etats").then((m) => m.EtatsAnnuels));
+const Operations = lent(() => import("./ecrans/finances/Operations").then((m) => m.Operations));
+const SaisieDepense = lent(() => import("./ecrans/finances/SaisieDepense").then((m) => m.SaisieDepense));
+const Appareils = lent(() => import("./ecrans/parametres/Appareils").then((m) => m.Appareils));
+const Categories = lent(() => import("./ecrans/parametres/Categories").then((m) => m.Categories));
+const Devises = lent(() => import("./ecrans/parametres/Devises").then((m) => m.Devises));
+const Identite = lent(() => import("./ecrans/parametres/Identite").then((m) => m.Identite));
+const Journal = lent(() => import("./ecrans/parametres/Journal").then((m) => m.Journal));
+const Modeles = lent(() => import("./ecrans/parametres/Modeles").then((m) => m.Modeles));
+const PagePublique = lent(() => import("./ecrans/parametres/PagePublique").then((m) => m.PagePublique));
+const Sauvegarde = lent(() => import("./ecrans/parametres/Sauvegarde").then((m) => m.Sauvegarde));
+const Signature = lent(() => import("./ecrans/parametres/Signature").then((m) => m.Signature));
+const Suppression = lent(() => import("./ecrans/parametres/Suppression").then((m) => m.Suppression));
+const Controle = lent(() => import("./ecrans/controle/Controle").then((m) => m.Controle));
+const Seuil = lent(() => import("./ecrans/controle/Seuil").then((m) => m.Seuil));
+const Conseil = lent(() => import("./ecrans/conseil/Conseil").then((m) => m.Conseil));
+const Decisions = lent(() => import("./ecrans/conseil/Decisions").then((m) => m.Decisions));
+const Delegations = lent(() => import("./ecrans/conseil/Delegations").then((m) => m.Delegations));
+const FicheProjet = lent(() => import("./ecrans/projets/FicheProjet").then((m) => m.FicheProjet));
+const Projets = lent(() => import("./ecrans/projets/Projets").then((m) => m.Projets));
+const ActivitesSociales = lent(() => import("./ecrans/social/Activites").then((m) => m.ActivitesSociales));
+const Beneficiaires = lent(() => import("./ecrans/social/Beneficiaires").then((m) => m.Beneficiaires));
+const Dossiers = lent(() => import("./ecrans/social/Dossiers").then((m) => m.Dossiers));
+const FicheBeneficiaire = lent(() => import("./ecrans/social/FicheBeneficiaire").then((m) => m.FicheBeneficiaire));
+const RapportsSociaux = lent(() => import("./ecrans/social/RapportsSociaux").then((m) => m.RapportsSociaux));
+const SaisieAide = lent(() => import("./ecrans/social/SaisieAide").then((m) => m.SaisieAide));
+const Communication = lent(() => import("./ecrans/Communication").then((m) => m.Communication));
+const FicheDonateur = lent(() => import("./ecrans/dons/FicheDonateur").then((m) => m.FicheDonateur));
+const NouveauDon = lent(() => import("./ecrans/dons/NouveauDon").then((m) => m.NouveauDon));
+const EcranDuRecu = lent(() => import("./ecrans/dons/Recu").then((m) => m.EcranDuRecu));
+const RegistreDesDons = lent(() => import("./ecrans/dons/Registre").then((m) => m.RegistreDesDons));
+const Biens = lent(() => import("./ecrans/inventaire/Biens").then((m) => m.Biens));
+const Etiquettes = lent(() => import("./ecrans/inventaire/Etiquettes").then((m) => m.Etiquettes));
+const FicheBien = lent(() => import("./ecrans/inventaire/FicheBien").then((m) => m.FicheBien));
+const Archives = lent(() => import("./ecrans/courrier/Archives").then((m) => m.Archives));
+const Registre = lent(() => import("./ecrans/courrier/Registre").then((m) => m.Registre));
+const Rapprochements = lent(() => import("./ecrans/finances/Rapprochements").then((m) => m.Rapprochements));
+const Utilisateurs = lent(() => import("./ecrans/parametres/Utilisateurs").then((m) => m.Utilisateurs));
+const Tableau = lent(() => import("./ecrans/Tableau").then((m) => m.Tableau));
+const TicketDeCaisse = lent(() => import("./ecrans/TicketDeCaisse").then((m) => m.TicketDeCaisse));
+const Souches = lent(() => import("./ecrans/Souches").then((m) => m.Souches));
+const VerificationCarte = lent(() => import("./ecrans/Verification").then((m) => m.VerificationCarte));
+const VerificationRecu = lent(() => import("./ecrans/Verification").then((m) => m.VerificationRecu));
+const VerificationService = lent(() => import("./ecrans/VerificationService").then((m) => m.VerificationService));
+const Versements = lent(() => import("./ecrans/Versements").then((m) => m.Versements));
 
 /** Prévient le relais d'e-mails quand une saisie est arrivée au serveur, ou au retour d'internet. */
 function Signaux() {
@@ -91,8 +96,14 @@ function Signaux() {
   return null;
 }
 
+/** Écrans des membres : sans ce contrôle, un rôle sans accès y verrait une liste vide. */
+const DES_MEMBRES: Record<string, string> = { "/membres": "Membres", "/fiche": "Fiche du membre", "/cotisations": "Cotisations et retards", "/versements": "Versements" };
+
 function Ecran() {
   const { chemin, parametres } = useRoute();
+  const { utilisateur: u } = useMagasin();
+  if (DES_MEMBRES[chemin] && !peutVoirMembres(u) && !peutRegler(u))
+    return <Coquille titre={DES_MEMBRES[chemin]} chemin={chemin}><div className="card">Votre rôle ne donne pas accès à cet écran.</div></Coquille>;
   if (chemin === "/membres") return <Membres />;
   if (chemin === "/fiche") return <Fiche key={parametres.get("membre")} membreId={parametres.get("membre")} />;
   if (chemin === "/modifier-fiche") return <ModifierFiche key={parametres.get("membre")} membreId={parametres.get("membre")} />;
@@ -162,7 +173,9 @@ function Ecran() {
   return <Accueil />;
 }
 
-export function App() {
+export const App = () => <Suspense fallback={<Attente />}><Aiguillage /></Suspense>;
+
+function Aiguillage() {
   const { chemin } = useRoute();
   const service = codeDeService(chemin);
   if (service !== null) return <VerificationService key={service} code={service} />;
@@ -222,7 +235,7 @@ function Prive() {
   return (
     <FournisseurDeDonnees key={utilisateur.uid} utilisateur={utilisateur}>
       <Signaux />
-      <FournisseurDeTaches><Ecran /></FournisseurDeTaches>
+      <FournisseurDeTaches><Suspense fallback={<Attente />}><Ecran /></Suspense></FournisseurDeTaches>
     </FournisseurDeDonnees>
   );
 }

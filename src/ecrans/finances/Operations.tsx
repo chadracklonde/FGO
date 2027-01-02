@@ -28,6 +28,8 @@ function Contenu({ f }: { f: Finances }) {
   const [compte, setCompte] = useState("");
   const [rubrique, setRubrique] = useState("");
   const [saisie, setSaisie] = useState(false);
+  const [filtres, setFiltres] = useState(false);
+  const choisis = [type, compte, rubrique].filter(Boolean).length;
   const [message, setMessage] = useState("");
   const aImprimer = useRef<HTMLDivElement>(null);
 
@@ -67,7 +69,8 @@ function Contenu({ f }: { f: Finances }) {
   return (
     <>
       <div className="card">
-        <div className="filtres">
+        <button type="button" className="btn s mobile" aria-expanded={filtres} onClick={() => setFiltres(!filtres)}>{filtres ? "Masquer les filtres" : `Filtrer : ${nomDePeriode(periode)}${choisis ? `, ${choisis} filtre${choisis > 1 ? "s" : ""} de plus` : ""}`}</button>
+        <div className={`filtres ${filtres ? "" : "replies"}`}>
           <label className="f">Période<select value={periode} onChange={(e) => setPeriode(e.target.value)}>{periodes.map((p) => <option key={p} value={p}>{nomDePeriode(p)}</option>)}</select></label>
           <label className="f">Type<select value={type} onChange={(e) => setType(e.target.value as Sens)}><option value="">Recettes et dépenses</option><option value="recette">Recettes</option><option value="depense">Dépenses</option></select></label>
           <label className="f">Compte<select value={compte} onChange={(e) => setCompte(e.target.value)}><option value="">Tous</option><OptionsDeCompte comptes={f.comptes.map((c) => c.id)} /></select></label>
@@ -142,7 +145,7 @@ function Recette({ f, fini }: { f: Finances; fini: () => void }) {
     <div className="card">
       <h2>Nouvelle recette</h2>
       <p className="note">Les cotisations arrivent ici à l'encaissement. Un don s'enregistre dans Dons, avec son reçu. Ce formulaire sert aux autres recettes.</p>
-      {!rubriques.length && <div className="al warn">Aucune rubrique de recette. Le comptable les crée dans <Lien a="/finances/caisses">Caisses</Lien>, sous « Rubriques ».</div>}
+      {!rubriques.length && <div className="al warn">Aucune rubrique de recette pour l'instant. Elles se créent seules dès que la comptabilité ouvre la plateforme avec internet. La liste se règle dans <Lien a="/finances/caisses">Caisses</Lien>, sous « Rubriques ».</div>}
       <div className="g2 large">
         <label className="f">Rubrique<select aria-label="Rubrique de la recette" value={rubrique} onChange={(e) => setRubrique(e.target.value)}>{rubriques.map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}</select></label>
         <label className="f">Compte<select aria-label="Compte de la recette" value={compte} onChange={(e) => setCompte(e.target.value as CompteId)}><OptionsDeCompte comptes={comptesActifs(f)} /></select></label>

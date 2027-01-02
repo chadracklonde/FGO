@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CANAUX, controlerEnvoi, destinataires, GROUPES, lienDEnvoi, limiteSms, MODELES, numeroInternational, remplir, type Canal, type Envoi, type GenreDEnvoi, type GroupeDeMembres } from "../domaine/envois";
+import { CANAUX, controlerEnvoi, destinataires, GROUPES, lienDEnvoi, MODELES, nombreDeSms, numeroInternational, remplir, type Canal, type Envoi, type GenreDEnvoi, type GroupeDeMembres } from "../domaine/envois";
 import { nomComplet, numeroDeFiche } from "../domaine/membre";
 import { formatUsd } from "../domaine/montants";
 import { peutEnvoyer, peutVoirEnvois } from "../domaine/roles";
@@ -23,7 +23,7 @@ export function Communication() {
         <>
           {peutEnvoyer(u) ? <Preparer envois={envois} /> : <div className="al info">Le comptable et le secrétaire administratif envoient les messages. Votre rôle consulte les envois.</div>}
           <div className="card">
-            <h3>Envois récents</h3>
+            <h2 className="petit">Envois récents</h2>
             {!envois.length && <p>Aucun envoi.</p>}
             {[...envois].sort((a, b) => b.le - a.le).map((e) => (
               <div className="ligne8" key={e.id}>
@@ -87,13 +87,13 @@ function Preparer({ envois }: { envois: Envoi[] }) {
       </div>
       <div className="col">
         <div className="card">
-          <h3>Aperçu</h3>
+          <h2 className="petit">Aperçu</h2>
           <div className="bulle" style={{ whiteSpace: "pre-wrap" }}>{exemple}</div>
-          <p className="note num">{exemple.length} caractères{exemple.length > limiteSms(exemple) ? ". Par SMS, ce texte sera facturé comme plusieurs messages." : "."}</p>
+          <p className="note num">Par SMS, ce texte part en {nombreDeSms(exemple)} SMS ({exemple.length} caractères).</p>
         </div>
         {envoi && (
           <div className="card">
-            <div className="mt"><h3>Envoi, une personne à la fois</h3><b className="num">{faits.length} sur {choisis.length} confirmé{faits.length > 1 ? "s" : ""}</b></div>
+            <div className="mt"><h2 className="petit">Envoi, une personne à la fois</h2><b className="num">{faits.length} sur {choisis.length} confirmé{faits.length > 1 ? "s" : ""}</b></div>
             <div className="al info">Le message part de votre téléphone et de votre numéro, avec votre propre forfait, pas de la plateforme. Envoyez-le vous-même, puis confirmez-le ici. Si la personne n'est pas sur WhatsApp, envoyez-lui le même message par SMS.</div>
             {choisis.map((l) => <Destinataire key={`${envoi.ids.sms}${l.m.id}`} nom={nomComplet(l.m)} telephoneDeLaFiche={l.m.telephone} texte={pour(l, envoi.texte)} fait={faits.includes(l.m.id)} telephone={telephone}
               confirmer={(canal) => { const { ids, ...e } = envoi; confirmerEnvoi(u, { ...e, id: ids[canal], canal }, faitsPar(canal), l.m.id); }} />)}

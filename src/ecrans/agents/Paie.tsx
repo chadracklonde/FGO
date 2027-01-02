@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { annoncer } from "../../composants/Annonce";
 import { NotesAssistance } from "../../composants/Assistance";
 import { ActionsDuCircuit, Equivalence, EtapesDuCircuit, SuiteDuCircuit, texteDesSeuils, useSeuils } from "../../composants/Circuit";
 import { Liste } from "../../composants/Liste";
@@ -55,7 +56,7 @@ function Contenu({ a, f, r }: { a: Agents; f: Finances; r: ReglagesRetenues }) {
       {aPreparer ? <Preparation key={`${mois}_${rang}_${Object.keys(proposees).join()}`} a={a} f={f} r={r} mois={mois} rang={rang} proposees={proposees} restes={restes} />
         : !listes.length && <div className="card"><h2>Paie de {nomLong(mois).toLowerCase()}</h2><p>{peutGererPaie(u) ? "Aucun agent en poste n'a de rémunération pour ce mois. Saisissez-la sur sa fiche." : "La liste de ce mois n'est pas encore préparée."}</p></div>}
       <div className="card">
-        <h3>Avances en cours</h3>
+        <h2 className="petit">Avances en cours</h2>
         {!enCours.length && <p>Aucune avance en cours.</p>}
         <div>{enCours.map((x) => { const agent = a.agents.find((y) => y.id === x.agentId); return <div className="dl" key={x.id}><span>{agent && nomComplet(agent)}, {formatMontant(x.montant, x.devise)} du {formatDate(x.date)}</span><span className="num">reste {formatMontant(restes.get(x.id)!, x.devise)}</span></div>; })}</div>
         {peutGererPaie(u) && <p className="note">Une avance se demande sur la fiche de l'agent.</p>}
@@ -99,7 +100,7 @@ function Preparation({ a, f, r, mois, rang, proposees, restes }: { a: Agents; f:
     const motifs = controlerPaie({ lignes, totaux });
     if (motifs.length) return setErreur(motifs.join(" "));
     if (cents === null || (taux !== null && !t.confirme)) return setErreur("Saisissez et confirmez le taux du jour.");
-    agir(u, peutGererPaie, () => envoyerPaie(u, mois, rang, lignes, taux));
+    agir(u, peutGererPaie, () => { envoyerPaie(u, mois, rang, lignes, taux); annoncer("Liste envoyée. Elle attend l'approbation."); });
   }
 
   return (
@@ -150,7 +151,7 @@ function Ajuster({ a, r, mois, agentId, l, restes, garder, fermer }: { a: Agents
 
   return (
     <div className="card">
-      <h3>Retenues et avance : {l.nom}</h3>
+      <h2 className="petit">Retenues et avance : {l.nom}</h2>
       <div className="trois">
         {avances.map((x) => <label className="f" key={x.id}>Avance à déduire{avances.length > 1 && ` (du ${formatDate(x.date)})`}<input inputMode="decimal" value={av[x.id]} onChange={(e) => { setAv({ ...av, [x.id]: e.target.value }); setErreur(""); }} /></label>)}
         <label className="f">IRPP<input inputMode="decimal" value={irpp} onChange={(e) => { setIrpp(e.target.value); setErreur(""); }} /></label>
@@ -245,6 +246,7 @@ function Paiement({ f, p }: { f: Finances; p: Paie }) {
     if (!(t.taux > 0) || !t.confirme) return setErreur("Saisissez et confirmez le taux du jour.");
     if (DEVISES.some((d) => p.totaux[d] > 0 && disponible(comptes[d]) < p.totaux[d])) return setErreur("Solde insuffisant sur ce compte.");
     payerPaie(u, p, { comptes, taux: t.taux, date });
+    annoncer("Paiement de la liste enregistré.");
   }
 
   if (!ouvert) return <div className="row"><button type="button" className="btn" onClick={() => setOuvert(true)}>Marquer la liste payée</button></div>;

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { appareilsNonSynchronises, comptesARapprocher, controlerComptage, ecartDuComptage, obstaclesALaCloture, souchesARegler, type Comptage } from "../../src/domaine/cloture";
+import { anneeAClore, appareilsNonSynchronises, comptesARapprocher, controlerComptage, ecartDuComptage, obstaclesALaCloture, souchesARegler, type Comptage } from "../../src/domaine/cloture";
 import { lireComptes } from "../../src/domaine/comptes";
 import type { LigneDuLivre } from "../../src/domaine/livre";
 
@@ -67,4 +67,13 @@ test("contrôle d'un rapprochement : zéro est une somme valable, un écart s'ex
   expect(controlerComptage(s, "2028-01-05", 100)).toEqual(["Expliquez l'écart."]);
   expect(controlerComptage({ ...s, piece: null }, "2028-01-05", 0)).toHaveLength(1);
   expect(controlerComptage({ ...s, date: "2028-01-06", montant: null }, "2028-01-05", 0)).toHaveLength(2);
+});
+
+test("aucune clôture proposée pour une année d'avant la mise en service, sauf si elle a des écritures", () => {
+  const non = () => false;
+  expect(anneeAClore([2027], non, 2027, "2027-01-01")).toBe(2027);
+  expect(anneeAClore([], non, 2027, "")).toBe(2026);
+  expect(anneeAClore([2026, 2027], non, 2027, "2027-01-01")).toBe(2026);
+  expect(anneeAClore([2027, 2028], non, 2028, "2027-01-01")).toBe(2027);
+  expect(anneeAClore([2027, 2028], (a) => a === 2027, 2028, "2027-01-01")).toBe(2028);
 });

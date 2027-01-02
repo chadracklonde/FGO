@@ -75,7 +75,7 @@ function Contenu({ d, x }: { d: DonneesDesDons; x: Donateur }) {
       />
       {reserves.map((y) => (
         <div className="card" key={y.id}>
-          <h3>Emploi du don réservé {numeroDeDon(y)}</h3>
+          <h2 className="petit">Emploi du don réservé {numeroDeDon(y)}</h2>
           <div>
             <Ligne nom="Projet">{d.nomDuProjet(y)}</Ligne>
             <Ligne nom="Reçu">{formatUsd(y.cents)}</Ligne>

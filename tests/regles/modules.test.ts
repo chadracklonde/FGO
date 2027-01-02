@@ -48,7 +48,7 @@ test("seul le chargé des projets crée et modifie un projet", async () => {
   const p = (await lire<Projet>("projets")).find((x) => x.nom === "Scolarité")!;
   enregistrerProjet(comme(env, "projets"), { ...projet, etat: "termine", bilan: "Atteint" }, p); await ok();
   enregistrerProjet(comme(env, "admin"), projet, p); await ok();
-  await lisent("projets", TOUS.filter((x) => x !== "secretaire"));
+  await lisent("projets", TOUS.filter((x) => !["secretaire", "ca", "lecteur"].includes(x)));
 });
 
 test("le Directeur exécutif valide les activités, le secrétaire général en son absence ; une activité renvoyée repart corrigée", async () => {
@@ -235,7 +235,7 @@ test("le Président lit des chiffres, sans pouvoir les écrire", async () => {
   await refuse(setDoc(doc(en(env, "genre"), "statistiques_sociales/2026"), { ...s, nom: "Exemple", le: serverTimestamp() }));
   comme(env, "president");
   await refuse(publierStatistiques(s));
-  await lisent("statistiques_sociales", [...SOCIAL, "president", "tresorier", "sg", "ca", "lecteur"]);
+  await lisent("statistiques_sociales", [...SOCIAL, "president", "tresorier", "sg"]);
 });
 
 // --- Conseil

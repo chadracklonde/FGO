@@ -45,11 +45,24 @@ export function numeroInternational(telephone: string): string | null {
   return /^\d{11,15}$/.test(n) ? n : null;
 }
 
+/** Forme gardée sur la fiche : « +243 810 000 001 ». Un numéro étranger ou incomplet reste comme il a été saisi. */
+export function telephoneMisEnForme(telephone: string): string {
+  const n = /[/;,]/.test(telephone) ? null : numeroInternational(telephone);
+  const rdc = n && /^243(\d{3})(\d{3})(\d{3})$/.exec(n);
+  return rdc ? `+243 ${rdc[1]} ${rdc[2]} ${rdc[3]}` : telephone.trim();
+}
+
 export const lienDEnvoi = (canal: Canal, numero: string, texte: string): string =>
   canal === "whatsapp" ? `https://wa.me/${numero}?text=${encodeURIComponent(texte)}` : `sms:+${numero}?body=${encodeURIComponent(texte)}`;
 
 /** Un signe hors de l'alphabet des SMS (ç, ê, ô) réduit chaque SMS à 70 caractères. */
 export const limiteSms = (texte: string): number => (/^[\w\s@£$¥èéùìòÇØøÅåÄÖÑÜäöñüàßÆæÉ!"#%&'()*+,\-./:;<=>?¡§¿]*$/.test(texte) ? 160 : 70);
+
+/** Nombre de SMS facturés. Un long texte est coupé en morceaux un peu plus courts : 153 caractères, ou 67. */
+export function nombreDeSms(texte: string): number {
+  const limite = limiteSms(texte);
+  return texte.length <= limite ? 1 : Math.ceil(texte.length / (limite === 160 ? 153 : 67));
+}
 
 const TEXTE_MAX = 1000;
 export const controlerEnvoi = (texte: string): string[] => (!texte.trim() ? ["Écrivez le message."] : texte.length > TEXTE_MAX ? [`Le message dépasse ${TEXTE_MAX} caractères.`] : texte.includes("…") ? ["Complétez le texte à la place des « … »."] : []);

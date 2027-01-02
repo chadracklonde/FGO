@@ -152,7 +152,7 @@ function Formulaire({ m }: { m: Membre }) {
     <>
       <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
         <div><h2>{nomComplet(m)}</h2><span className="note num">{m.numero} / {m.annee}</span></div>
-        <Lien a={`/fiche?membre=${m.id}`}>Retour à la fiche</Lien>
+        <Lien a={`/fiche?membre=${m.id}`} className="lien">Retour à la fiche</Lien>
       </div>
       <div className={`al ${fiche || exempte ? "ok" : "warn"}`}>
         {adhesion ? `Vous modifiez la fiche${exempte ? ", l'adhésion et les exemptions" : " et l'adhésion"}.` : fiche ? "Vous modifiez la fiche. L'adhésion et les exemptions sont réservées à d'autres rôles." : exempte ? "Vous consultez la fiche et décidez des exemptions de cotisation." : "Lecture seule : ce rôle ne modifie pas les fiches."}

@@ -59,7 +59,7 @@ function Saisie({ d, fini }: { d: DonneesDesDons; fini: (x: ReturnType<typeof en
   return (
     <>
       <div className="card">
-        <h3>Donateur</h3>
+        <h2 className="petit">Donateur</h2>
         <Puces nom="Donateur" actif={qui} choisir={(x) => { setQui(x); message.effacer(); }} choix={[["enregistre", "Enregistré"], ["nouveau", "Nouveau"], ["anonyme", "Anonyme"]]} />
         {qui === "enregistre" && <label className="f">Donateur enregistré<select {...lier("donateurId")}><option value="">Choisir</option>{donateurs.map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</select></label>}
         {qui === "nouveau" && (
@@ -73,7 +73,7 @@ function Saisie({ d, fini }: { d: DonneesDesDons; fini: (x: ReturnType<typeof en
         {qui === "anonyme" && <p className="note">Aucun nom ni contact n'est enregistré. Le reçu porte « Donateur anonyme ».</p>}
       </div>
       <div className="card">
-        <h3>Don</h3>
+        <h2 className="petit">Don</h2>
         <Puces nom="Nature du don" actif={nature} choisir={(x) => { setNature(x); message.effacer(); }} choix={[["argent", "Argent"], ["nature", "En nature"]]} />
         <div className="g2 large">
           <label className="f">Date<input type="date" max={jour} {...lier("date")} /></label>

@@ -41,7 +41,7 @@ test("chaque profil ne voit que ses groupes, même si une autre liste est là", 
     secretaire: ["membres", "recus", "agents", "biens"],
     charge_projets: ["projets"],
     chargee_genre: ["projets", "beneficiaires"],
-    ca_lecture: ["membres", "recus", "projets"],
+    ca_lecture: ["membres", "recus"],
     admin_technique: [],
   };
   for (const r of Object.keys(LIBELLES) as Role[]) {
@@ -79,7 +79,7 @@ test("moins de deux caractères : ni résultat ni lecture", () => {
 test("seules les listes utiles au profil et au numéro sont lues, jamais les dossiers sensibles", () => {
   expect(listesPour(u("secretaire"), "exemple")).toEqual(["agents", "biens", "sorties", "decisions_sorties", "decisions_finances"]);
   expect(listesPour(u("charge_projets"), "exemple")).toEqual(["projets"]);
-  expect(listesPour(u("ca_lecture"), "exemple")).toEqual(["projets"]);
+  expect(listesPour(u("ca_lecture"), "exemple")).toEqual([]);
   expect(listesPour(u("directeur"), "DON-A-000004")).toEqual(["dons", "decisions_finances"]);
   expect(listesPour(u("directeur"), "+243 900 000 111")).toEqual([]);
   expect(listesPour(u("directeur"), "000042")).toContain("dons");

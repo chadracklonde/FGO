@@ -10,6 +10,7 @@ import { formatDate } from "../../domaine/mois";
 import { ecartDeTaux, equivalentCents, formatCdf, formatMontant, formatUsd } from "../../domaine/montants";
 import { etatDemande, type Cible } from "../../domaine/operations";
 import { peutSaisirFinances, peutVoirFinances, type Utilisateur } from "../../domaine/roles";
+import { RUBRIQUES_DE_DEPART } from "../../domaine/rubriques";
 import type { Devise } from "../../domaine/types";
 import { dernierTaux } from "../../domaine/versement";
 import { agir } from "../../donnees/assistance";
@@ -31,7 +32,7 @@ export function CadreFinances({ titre, chemin, ouvert = peutVoirFinances, childr
   );
 }
 
-export const nomDeRubrique = (f: Pick<Finances, "rubriques">, id: string | null) => f.rubriques.find((r) => r.id === id)?.nom ?? id ?? "";
+export const nomDeRubrique = (f: Pick<Finances, "rubriques">, id: string | null) => f.rubriques.find((r) => r.id === id)?.nom ?? RUBRIQUES_DE_DEPART.find((r) => r.id === id)?.nom ?? id ?? "";
 
 export const depensesEtats = (f: Finances) => {
   const payees = new Set(f.ecritures.map((e) => e.id));

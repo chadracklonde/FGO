@@ -26,8 +26,16 @@ export function reprendreAUn(uid: string, remiseLe: number): void {
   localStorage.setItem(vue, String(remiseLe));
 }
 
-/** Réserve en ligne une nouvelle série pour cet appareil. */
-export async function enregistrerAppareil(uid: string): Promise<{ serie: string }> {
+const demandes = new Map<string, Promise<{ serie: string }>>();
+
+/** Réserve en ligne une nouvelle série pour cet appareil. Deux appels rapprochés partagent la même demande. */
+export function enregistrerAppareil(uid: string): Promise<{ serie: string }> {
+  const d = demandes.get(uid) ?? reserverSerie(uid).finally(() => demandes.delete(uid));
+  demandes.set(uid, d);
+  return d;
+}
+
+async function reserverSerie(uid: string): Promise<{ serie: string }> {
   const deja = lireAppareil(uid);
   if (deja) return deja;
   const serie = await runTransaction(db, async (t) => {

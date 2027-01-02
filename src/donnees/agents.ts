@@ -1,5 +1,5 @@
 import { doc, getDoc, serverTimestamp, type WriteBatch } from "firebase/firestore";
-import { ajouterConditions, type Agent, type Conditions, type Conge, type FicheAgent } from "../domaine/agents";
+import { ajouterConditions, type Agent, type Conditions, type Conge, type FicheAgent, numeroDAgent } from "../domaine/agents";
 import type { Utilisateur } from "../domaine/roles";
 import { prochainNumero } from "./appareil";
 import { ecrireEnLigne, envoyerLot, nouvelId } from "./envoi";
@@ -14,7 +14,7 @@ export function creerAgent(u: Utilisateur, f: FicheAgent, o: { photo: string | n
   const trace = { uid: u.uid, action: "agent créé", objet: `agents/${id}`, resume: "", donnees: f, image: o.photo };
   void envoyerLot(trace, (lot) => {
     const matricule = prochainNumero(lot, u.uid, "agent", id);
-    trace.resume = `Agent ${matricule}`;
+    trace.resume = `Agent ${numeroDAgent(matricule)}`;
     a = { id, matricule, ...f, creePar: u.uid };
     const { id: _, ...champs } = a;
     lot.set(doc(db, "agents", id), champs);
@@ -29,7 +29,7 @@ export function modifierAgent(u: Utilisateur, avant: Agent, champs: Partial<Fich
   const change = (Object.keys(champs) as (keyof FicheAgent)[]).filter((k) => champs[k] !== avant[k]);
   if (!change.length && !images.photo && !images.contrat) return;
   void envoyerLot(
-    { uid: u.uid, action: "agent modifié", objet: `agents/${avant.id}`, resume: `Modification de l'agent ${avant.matricule}`, ...(change.length && { avant: Object.fromEntries(change.map((k) => [k, avant[k]])) }) },
+    { uid: u.uid, action: "agent modifié", objet: `agents/${avant.id}`, resume: `Modification de l'agent ${numeroDAgent(avant.matricule)}`, ...(change.length && { avant: Object.fromEntries(change.map((k) => [k, avant[k]])) }) },
     (lot) => {
       if (change.length) lot.update(doc(db, "agents", avant.id), Object.fromEntries(change.map((k) => [k, champs[k]])));
       if (images.photo) poserImage(lot, "photos_agents", avant.id, images.photo);
@@ -39,7 +39,7 @@ export function modifierAgent(u: Utilisateur, avant: Agent, champs: Partial<Fich
 }
 
 export function fixerConditions(u: Utilisateur, a: Pick<Agent, "id" | "matricule">, liste: Conditions[], nouvelles: Conditions): void {
-  void envoyerLot({ uid: u.uid, action: "conditions de paie modifiées", objet: `remunerations/${a.id}`, resume: `Conditions de l'agent ${a.matricule}` }, (lot) =>
+  void envoyerLot({ uid: u.uid, action: "conditions de paie modifiées", objet: `remunerations/${a.id}`, resume: `Conditions de l'agent ${numeroDAgent(a.matricule)}` }, (lot) =>
     lot.set(doc(db, "remunerations", a.id), { conditions: ajouterConditions(liste, nouvelles) }));
 }
 
@@ -53,7 +53,7 @@ export const lierCompte = (uid: string, compte: string, agentId: string | null):
 
 export function noterConge(u: Utilisateur, a: Pick<Agent, "id" | "matricule">, c: Pick<Conge, "de" | "a" | "motif">): void {
   const id = nouvelId();
-  void envoyerLot({ uid: u.uid, action: "congé noté", objet: `conges/${id}`, resume: `Congé de l'agent ${a.matricule}`, donnees: c }, (lot) =>
+  void envoyerLot({ uid: u.uid, action: "congé noté", objet: `conges/${id}`, resume: `Congé de l'agent ${numeroDAgent(a.matricule)}`, donnees: c }, (lot) =>
     lot.set(doc(db, "conges", id), { agentId: a.id, de: c.de, a: c.a, motif: c.motif.trim(), par: u.uid, le: serverTimestamp() }));
 }
 

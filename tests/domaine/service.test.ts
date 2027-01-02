@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { AGENT_VIDE, type Agent } from "../../src/domaine/agents";
-import { codeDeService, contenuPublic, controlerImpression, copieRetiree, copieService, finDeValidite, lireReglagesAgents, manquesDeLaCarte, verdict, type CopieService } from "../../src/domaine/service";
+import { AGENT_VIDE, numeroDAgent, type Agent } from "../../src/domaine/agents";
+import { codeDeService, contenuPublic, controlerImpression, copieRetiree, copieService, finDeValidite, lireReglagesAgents, manquesDeLaCarte, numeroDeService, verdict, type CopieService } from "../../src/domaine/service";
 
 const a: Agent = { ...AGENT_VIDE, id: "a", matricule: "A-000001", nom: "essai", prenom: "Nadine", fonction: "Secrétaire", service: "Administration", adresse: "Avenue fictive 12", telephone: "000", dateNaissance: "1994-05-14", lieuNaissance: "Ville-Exemple", debut: "2026-01-01", creePar: "u" };
 const copie = copieService(a, "A-000007", "data:photo", "2027-01-05", "2028-01-05");
@@ -53,4 +53,8 @@ test("le support d'impression est à choisir", () => {
   expect(controlerImpression(null)).toHaveLength(1);
   expect(controlerImpression("pvc")).toEqual([]);
   expect(controlerImpression("a4")).toEqual([]);
+});
+
+test("agents et cartes de service ont leur préfixe ; la valeur gardée ne change pas", () => {
+  expect([numeroDAgent("A-000001"), numeroDeService("A-000001")]).toEqual(["AG-A-000001", "CS-A-000001"]);
 });

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { numeroDAgent } from "../../domaine/agents";
 import { Coquille } from "../../composants/Coquille";
 import { aller } from "../../composants/Route";
 import type { Agent } from "../../domaine/agents";
@@ -27,7 +28,7 @@ export const ChoisirAgent = ({ a, chemin }: { a: Agents; chemin: string }) => (
   <div className="card">
     <h2>Choisissez un agent</h2>
     {a.agents.length ? (
-      <label className="f">Agent<select value="" onChange={(e) => aller(`${chemin}?agent=${e.target.value}`)}><option value="">Choisir</option>{parNom(a.agents).map((x) => <option key={x.id} value={x.id}>{nomComplet(x)} · {x.matricule}</option>)}</select></label>
+      <label className="f">Agent<select value="" onChange={(e) => aller(`${chemin}?agent=${e.target.value}`)}><option value="">Choisir</option>{parNom(a.agents).map((x) => <option key={x.id} value={x.id}>{nomComplet(x)} · {numeroDAgent(x.matricule)}</option>)}</select></label>
     ) : <p>Aucun agent n'est encore enregistré.</p>}
   </div>
 );

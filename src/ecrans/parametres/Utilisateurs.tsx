@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useAction } from "../../composants/action";
 import { useRoute } from "../../composants/Route";
 import type { Compte } from "../../domaine/administration";
@@ -10,7 +10,7 @@ import { envoyerLien } from "../../donnees/compte";
 import { useMagasin } from "../../donnees/magasin";
 import { creerCompte, modifierCompte } from "../../donnees/utilisateurs";
 import { nomComplet } from "../../domaine/membre";
-import type { Agent } from "../../domaine/agents";
+import { numeroDAgent, type Agent } from "../../domaine/agents";
 import { lierCompte } from "../../donnees/agents";
 import { useAnnuaireAJour } from "../messagerie/annuaire";
 import { Cadre } from "./Cadre";
@@ -27,7 +27,7 @@ const DROITS: Record<Role, [string, string, string]> = {
   secretaire: ["fiches en écriture, cotisations en lecture", "aucun", "aucun"],
   charge_projets: ["aucun", "dépenses de ses projets, en lecture", "aucun"],
   chargee_genre: ["aucun", "suite des aides, en lecture", "aucun"],
-  ca_lecture: ["lecture", "lecture, rémunérations en total", "aucun"],
+  ca_lecture: ["lecture", "lecture", "aucun"],
   admin_technique: ["aucun", "aucun", "comptes, paramètres, appareils, journal, sauvegarde"],
   superadmin: ["tous les droits et la suppression, avec un motif", "tous les droits et la suppression, au nom d'une personne pour décider", "écriture"],
 };
@@ -39,6 +39,9 @@ function Comptes() {
   useAnnuaireAJour();
   const [choix, setChoix] = useState(parametres.get("compte"));
   const [nouveau, setNouveau] = useState(false);
+  const fiche = useRef<HTMLDivElement>(null);
+  // Sur téléphone, la fiche est sous la liste : elle est amenée dans la vue.
+  const montrer = () => setTimeout(() => fiche.current?.scrollIntoView?.({ block: "start", behavior: "smooth" }));
   const comptes = [...(liste ?? [])].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
   const choisi = comptes.find((c) => c.id === choix) ?? comptes[0];
   return (
@@ -48,14 +51,14 @@ function Comptes() {
         {erreur && <div className="al bad">La liste des comptes n'a pas pu être lue.</div>}
         {!liste && !erreur && <p>Chargement des comptes…</p>}
         {comptes.map((c) => (
-          <button key={c.id} type="button" className={`ligne ${c === choisi && !nouveau ? "on" : ""}`} aria-pressed={c === choisi} onClick={() => { setChoix(c.id); setNouveau(false); }}>
+          <button key={c.id} type="button" className={`ligne ${c === choisi && !nouveau ? "on" : ""}`} aria-pressed={c === choisi} onClick={() => { setChoix(c.id); setNouveau(false); montrer(); }}>
             <span><b>{c.nom}</b><br /><span className="note">{c.role ? LIBELLES[lireRole(c.role)!] : "Sans rôle"}{c.remplacantJusquau && c.remplacantJusquau >= aujourdhui() && " · remplaçant du comptable"}</span></span>
             <span className={`tag ${c.actif ? (c.role ? "ok" : "warn") : ""}`}>{c.actif ? (c.role ? "actif" : "sans accès") : "désactivé"}</span>
           </button>
         ))}
-        {peutRegler(u) && <button type="button" className="btn s" onClick={() => setNouveau(true)}>Créer un compte</button>}
+        {peutRegler(u) && <button type="button" className="btn s" onClick={() => { setNouveau(true); montrer(); }}>Créer un compte</button>}
       </div>
-      {nouveau ? <Nouveau fermer={() => setNouveau(false)} /> : choisi && <Detail key={choisi.id} c={choisi} />}
+      <div ref={fiche} style={{ scrollMarginTop: 12 }}>{nouveau ? <Nouveau fermer={() => setNouveau(false)} /> : choisi && <Detail key={choisi.id} c={choisi} />}</div>
     </div>
   );
 }
@@ -152,7 +155,7 @@ function AgentDuCompte({ compte }: { compte: string }) {
       <label className="f">Agent qui se sert de ce compte
         <select disabled={attente} value={liens.find((x) => x.id === compte)?.agentId ?? ""} onChange={(e) => void lancer(() => lierCompte(u.uid, compte, e.target.value || null), "Lien enregistré.")}>
           <option value="">Aucun</option>
-          {[...agents].sort((a, b) => nomComplet(a).localeCompare(nomComplet(b), "fr")).map((a) => <option key={a.id} value={a.id}>{nomComplet(a)} · {a.matricule}</option>)}
+          {[...agents].sort((a, b) => nomComplet(a).localeCompare(nomComplet(b), "fr")).map((a) => <option key={a.id} value={a.id}>{nomComplet(a)} · {numeroDAgent(a.matricule)}</option>)}
         </select>
       </label>
       <p className="note">À tenir à jour : une personne n'approuve pas seule la liste de paie où elle figure.</p>

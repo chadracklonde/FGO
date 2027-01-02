@@ -62,6 +62,13 @@ export function appareilsNonSynchronises(appareils: AppareilEnregistre[], annee:
   return appareils.filter((a) => !a.retire && Math.max(a.vu ?? 0, a.creeLe) < finDAnnee).map((a) => `${a.nom ?? "Appareil"} (${a.id})`);
 }
 
+/** Année à clore : la plus ancienne encore ouverte, sinon la dernière terminée. Jamais une année d'avant la mise en service, sauf si elle a des écritures. */
+export function anneeAClore(annees: number[], close: (a: number) => boolean, courante: number, miseEnService: string): number {
+  const ouverte = [...annees].sort((a, b) => a - b).find((a) => a < courante && !close(a));
+  if (ouverte) return ouverte;
+  return close(courante - 1) || (miseEnService && courante - 1 < Number(miseEnService.slice(0, 4))) ? courante : courante - 1;
+}
+
 /** Points qui bloquent la clôture ; liste vide si l'année peut être close. */
 export function obstaclesALaCloture(d: {
   annee: number;

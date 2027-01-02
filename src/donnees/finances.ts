@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, serverTimestamp } from "firebase/firestore";
+import { collection, doc, getDocs, limit, query, serverTimestamp } from "firebase/firestore";
 import { versionDuBudget, type AvisDuTresorier, type Budget } from "../domaine/budget";
 import type { Qualite } from "../domaine/circuit";
 import type { SaisieComptage } from "../domaine/cloture";
@@ -12,14 +12,20 @@ import { db } from "./firebase";
 import { signaler } from "./signaux";
 
 /** Ajoute les rubriques de départ qui manquent, sans toucher aux autres. Comptable, en ligne. */
-export async function initialiserRubriques(uid: string): Promise<void> {
+export async function initialiserRubriques(uid: string, automatique?: string): Promise<void> {
   exigerConnexion();
   const deja = new Set((await getDocs(collection(db, "rubriques"))).docs.map((d) => d.id));
   const manquantes = RUBRIQUES_DE_DEPART.filter((r) => !deja.has(r.id));
   if (!manquantes.length) return;
-  await ecrireEnLigne({ uid, action: "rubriques de départ créées", objet: "rubriques" }, (lot) => {
+  await ecrireEnLigne({ uid, action: "rubriques de départ créées", objet: "rubriques", ...(automatique && { automatique }) }, (lot) => {
     for (const { id, ...r } of manquantes) lot.set(doc(db, "rubriques", id), r);
   });
+}
+
+/** À la première ouverture par la comptabilité, sans rien demander. Une seule lecture quand les rubriques existent déjà. */
+export async function preparerRubriques(uid: string): Promise<void> {
+  if (!(await getDocs(query(collection(db, "rubriques"), limit(1)))).empty) return;
+  await initialiserRubriques(uid, "Première ouverture des finances");
 }
 
 export const enregistrerRubrique = (uid: string, avant: Rubrique | null, { id, ...r }: Rubrique): Promise<void> =>

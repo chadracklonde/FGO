@@ -44,7 +44,7 @@ function Contenu({ b, d }: { b: Beneficiaire; d: Social }) {
             <Ligne nom="Téléphone">{b.telephone || "Non indiqué"}</Ligne>
             <Ligne nom="Association">{association?.nom ?? "Aucune"}</Ligne>
             <Ligne nom="Fiche de membre">{b.membreId || "Aucune"}</Ligne>
-            <h3>Besoins</h3>
+            <h2 className="petit">Besoins</h2>
             <p>{b.besoins || "Non indiqués."}</p>
             <button type="button" className="btn s" onClick={() => setCorrige(true)}>Modifier la fiche</button>
           </div>
@@ -52,7 +52,7 @@ function Contenu({ b, d }: { b: Beneficiaire; d: Social }) {
       </div>
       <div className="col">
         <div className="card">
-          <h3>Aides</h3>
+          <h2 className="petit">Aides</h2>
           {message.affiche}
           {!aides.length && <p>Aucune aide.</p>}
           {aides.map((a) => {
@@ -89,7 +89,7 @@ function Suivis({ b }: { b: Beneficiaire }) {
   }
   return (
     <div className="card">
-      <h3>Accompagnement</h3>
+      <h2 className="petit">Accompagnement</h2>
       {liste.filter((s) => s.beneficiaireId === b.id).sort((x, y) => y.date.localeCompare(x.date) || y.le - x.le).map((s) => <Ligne key={s.id} nom={formatDate(s.date)}>{s.note}<br /><span className="note">{s.parNom}</span></Ligne>)}
       <label className="f">Nouvelle note de suivi<textarea maxLength={4000} value={note} onChange={(e) => { setNote(e.target.value); message.effacer(); }} /></label>
       {message.affiche}

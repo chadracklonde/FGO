@@ -56,7 +56,7 @@ const nombre = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 /** Texte d'une case : « dû 5 », « reste 2,50 » ; les centimes nuls s'omettent dans une grille serrée. */
 export function texteDeCase(c: CaseDeMois, court = false): string {
   const reste = court ? nombre(c.resteCents).replace(",00", "") : nombre(c.resteCents);
-  return { paye: "payé", reste: `reste ${reste}`, du: `dû ${reste}`, rien: "0", avenir: "" }[c.cle];
+  return { paye: "payé", reste: `reste ${reste}`, du: `dû ${reste}`, rien: "non dû", avenir: "" }[c.cle];
 }
 
 /** Fichier CSV lisible par un tableur réglé en français. */

@@ -38,7 +38,7 @@ function Contenu({ actes, validations, delegations }: { actes: Acte[]; validatio
         {!liste.length && <div className="card">Aucune décision stratégique.</div>}
         {liste.map(({ a, v, etat }) => (
           <div className="card" key={a.id}>
-            <div className="mt"><h3>{a.titre}</h3><span className={`tag ${CLASSES_ACTE[etat]}`}>{ETATS[etat]}</span></div>
+            <div className="mt"><h2 className="petit">{a.titre}</h2><span className={`tag ${CLASSES_ACTE[etat]}`}>{ETATS[etat]}</span></div>
             <p className="note num">{a.numero}, soumise le {formatDate(a.date)} par {a.parNom}{a.pv && `, ${a.pv}`}.</p>
             {a.texte && <p>{a.texte}</p>}
             <SuiteDeValidation v={v} />

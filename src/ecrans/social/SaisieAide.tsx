@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { annoncer } from "../../composants/Annonce";
 import { texteDesSeuils, useSeuils } from "../../composants/Circuit";
 import { aller } from "../../composants/Route";
 import { auDessus } from "../../domaine/circuit";
@@ -33,6 +34,7 @@ function Formulaire({ d, depart }: { d: Social; depart: string }) {
     if (message.refuser(controlerAide(saisie))) return;
     enregistrerAide(u, { ...saisie, montant: montant!, numero: b!.numero, detail: s.detail.trim(), devise, projetId: s.projetId || null }, enDon ? null : piece);
     aller(`/beneficiaires/fiche?beneficiaire=${b!.id}`);
+    annoncer(enDon ? "Aide enregistrée." : "Aide enregistrée. Le comptable demande la dépense, puis l'aide se remet après approbation.");
   }
   return (
     <div className="card">

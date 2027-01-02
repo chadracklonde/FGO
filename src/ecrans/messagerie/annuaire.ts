@@ -6,6 +6,9 @@ import { useListe } from "../../donnees/administration";
 import { useMagasin } from "../../donnees/magasin";
 import { actualiserAnnuaire } from "../../donnees/messagerie";
 
+/** Dernière mise à jour lancée : les lectures qui suivent ne la relancent pas. */
+let derniere = "";
+
 /** Recopie les comptes dans l'annuaire quand un administrateur ouvre la messagerie ou les utilisateurs. Sans effet pour les autres. */
 export function useAnnuaireAJour(): void {
   const { utilisateur: u, enLigne } = useMagasin();
@@ -16,6 +19,8 @@ export function useAnnuaireAJour(): void {
   const cle = JSON.stringify(ecarts);
   useEffect(() => {
     // En cas d'échec, l'ouverture suivante recommence.
-    if (enLigne && cle !== "[]") void actualiserAnnuaire(u.uid, JSON.parse(cle) as Personne[]).catch(() => {});
+    if (!enLigne || cle === "[]" || derniere) return;
+    derniere = cle;
+    void actualiserAnnuaire(u.uid, JSON.parse(cle) as Personne[]).catch(() => {}).finally(() => { derniere = ""; });
   }, [u.uid, enLigne, cle]);
 }

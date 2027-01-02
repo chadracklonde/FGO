@@ -23,7 +23,9 @@ export function Souches() {
   const d = useMagasin();
   const u = d.utilisateur;
   const toutes = lireSouches(d).filter((s) => voitToutesLesSouches(u) || s.par === u.uid);
-  const [filtre, setFiltre] = useState<EtatSouche>("a_verifier");
+  const [voulu, setFiltre] = useState<EtatSouche | null>(null);
+  // Tant que la personne n'a pas choisi, l'écran s'ouvre sur la première liste qui contient une souche.
+  const filtre = voulu ?? FILTRES.find(([k]) => k !== "verifie" && toutes.some((s) => s.etat === k))?.[0] ?? "a_verifier";
   const [choix, setChoix] = useState<string | null>(null);
   const lignes = toutes.filter((s) => s.etat === filtre);
   const choisie = toutes.find((s) => s.recuId === choix) ?? lignes[0];
@@ -154,7 +156,7 @@ function Photographier({ enregistrer }: { enregistrer: (image: string) => void }
       {photo && (
         <>
           <img className="souche grande" src={photo} alt="Photo de la souche" />
-          <label className="ck"><input type="checkbox" checked={lisible} onChange={(e) => { setLisible(e.target.checked); setErreur(""); }} /><span>La photo est lisible</span></label>
+          <label className="ck fort"><input type="checkbox" checked={lisible} onChange={(e) => { setLisible(e.target.checked); setErreur(""); }} /><span>La photo est lisible</span></label>
           <button type="button" className="btn" onClick={() => (lisible ? enregistrer(photo) : setErreur("Cochez la lisibilité de la photo."))}>Enregistrer la photo</button>
         </>
       )}

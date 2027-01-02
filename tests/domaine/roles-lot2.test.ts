@@ -53,9 +53,15 @@ test("un ancien compte du conseil en modification lit seulement", () => {
   expect(r.lireRole("ca_ecriture")).toBe("ca_lecture");
 });
 
-test("tableau de bord : le secrétaire voit la partie Membres", () => {
+test("tableau de bord : le secrétaire voit la partie Membres, le conseil rien", () => {
   expect(r.partieDuTableau(u("secretaire"))).toBe("membres");
-  expect(r.partieDuTableau(u("ca_lecture"))).toBe("tout");
+  expect(r.partieDuTableau(u("ca_lecture"))).toBeNull();
+});
+
+test("le conseil lit les membres, les finances et les actes ; ni projets ni bénéficiaires", () => {
+  const c = u("ca_lecture");
+  expect([r.peutVoirMembres(c), r.peutVoirFinances(c), r.peutVoirConseil(c)]).toEqual([true, true, true]);
+  expect([r.peutVoirProjets(c), r.peutVoirChiffresSociaux(c), r.peutVoirBeneficiaires(c)]).toEqual([false, false, false]);
 });
 
 test("un compte inactif ou un remplaçant n'obtient aucun de ces droits", () => {

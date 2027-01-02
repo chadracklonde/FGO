@@ -1,6 +1,7 @@
 import { collection, doc, serverTimestamp, type WriteBatch } from "firebase/firestore";
 import type { ActionPermise, Delegation, Qualite, SaisieDelegation } from "../domaine/circuit";
 import type { CibleDeControle } from "../domaine/controle";
+import { formatDate } from "../domaine/mois";
 import type { Utilisateur } from "../domaine/roles";
 import { parPaquets } from "../domaine/suppression";
 import { assistanceDe, auNom } from "./assistance";
@@ -52,7 +53,7 @@ export function decider(u: Utilisateur, o: ObjetDuCircuit, approuve: boolean, mo
 /** Délégation expresse du Président au secrétaire général. La saisie a été contrôlée par `controlerDelegation`. */
 export function accorderDelegation(u: Utilisateur, s: SaisieDelegation, pourNom: string): Promise<void> {
   const d = doc(collection(db, "delegations"));
-  return ecrireEnLigne({ uid: u.uid, action: "délégation accordée", objet: `delegations/${d.id}`, detail: `Du ${s.de} au ${s.a}` }, (lot, lien) =>
+  return ecrireEnLigne({ uid: u.uid, action: "délégation accordée", objet: `delegations/${d.id}`, detail: `Du ${formatDate(s.de)} au ${formatDate(s.a)}` }, (lot, lien) =>
     lot.set(d, {
       pour: s.pour, pourNom, prerogatives: s.prerogatives, plafondCents: s.plafondCents, de: s.de, a: s.a, motif: s.motif.trim(), par: u.uid, parNom: auNom(u).nom,
       // « pour » nomme ici le délégataire : la personne assistée va dans « president ».

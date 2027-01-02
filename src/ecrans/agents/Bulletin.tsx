@@ -22,7 +22,7 @@ function Contenu({ a, paieId, agentId }: { a: Agents; paieId: string | null; age
   const ref = useRef<HTMLDivElement>(null);
   const paie = a.paies.find((p) => p.id === paieId);
   const agent = a.agents.find((x) => x.id === agentId);
-  if (!paie || !agent || !(agent.id in paie.lignes)) return <div className="card"><p>Ce bulletin n'existe pas.</p><Lien a="/agents/paie">Retour à la paie</Lien></div>;
+  if (!paie || !agent || !(agent.id in paie.lignes)) return <div className="card"><p>Ce bulletin n'existe pas.</p><Lien a="/agents/paie" className="lien">Retour à la paie</Lien></div>;
   if (!f || !r) return <p role="status">Chargement des finances…</p>;
 
   const refusee = a.refus_paies.some((x) => x.id === paie.id);
@@ -33,7 +33,7 @@ function Contenu({ a, paieId, agentId }: { a: Agents; paieId: string | null; age
     <>
       <div className="card">
         {refusee ? <div className="al bad">Cette liste a été refusée.</div> : !paiements.length && <div className="al warn">Cette paie n'est pas encore payée.</div>}
-        <div className="row"><button type="button" className="btn" disabled={refusee} onClick={() => imprimer(ref.current!, "size:A4;margin:0")}>Imprimer (A4)</button><Lien a="/agents/paie">Retour à la paie</Lien></div>
+        <div className="row"><button type="button" className="btn" disabled={refusee} onClick={() => imprimer(ref.current!, "size:A4;margin:0")}>Imprimer (A4)</button><Lien a="/agents/paie" className="lien">Retour à la paie</Lien></div>
       </div>
       <div ref={ref} className="apercu-a4"><BulletinImprime association={association} agent={agent} paie={paie} paiements={paiements} restes={{ USD: reste("USD"), CDF: reste("CDF") }} affiliation={r.affiliation} provisoire={!r.valide} /></div>
       <p className="note">L'agent signe le document imprimé.</p>

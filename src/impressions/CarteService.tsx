@@ -1,4 +1,5 @@
 import "@fontsource-variable/archivo/standard.css";
+import { numeroDAgent } from "../domaine/agents";
 import { CodeQr, lienService } from "../composants/CodeQr";
 import { Logo } from "../composants/Logo";
 import type { Agent } from "../domaine/agents";
@@ -32,7 +33,7 @@ export interface DonneesService {
 export function CarteDeServiceImprimee(c: DonneesService) {
   const a = c.association;
   const [premier, ...suite] = a.nom.toUpperCase().split(" ");
-  const lignes = [["Lieu de naissance", c.agent.lieuNaissance], ["Date de naissance", c.agent.dateNaissance ? formatDate(c.agent.dateNaissance) : ""], ["Service", c.service], ["Matricule", c.matricule]];
+  const lignes = [["Lieu de naissance", c.agent.lieuNaissance], ["Date de naissance", c.agent.dateNaissance ? formatDate(c.agent.dateNaissance) : ""], ["Service", c.service], ["Matricule", numeroDAgent(c.matricule)]];
   const telephone = c.telephonePerte || a.telephone;
   return (
     <div className="carte-faces service">

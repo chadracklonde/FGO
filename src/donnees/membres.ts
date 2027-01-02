@@ -1,5 +1,6 @@
 import { deleteField, doc, getDoc, onSnapshot } from "firebase/firestore";
 import { copieModifiee, type CartePublique } from "../domaine/carte";
+import { telephoneMisEnForme } from "../domaine/envois";
 import { adhesionALInscription, changerStatut, numeroDeFiche, premierMoisApresAdhesion, type Membre, type SaisieFiche } from "../domaine/membre";
 import { aujourdhui, moisDe } from "../domaine/mois";
 import { tarifDuMois } from "../domaine/tarifs";
@@ -41,6 +42,7 @@ export function creerMembre(uid: string, f: SaisieFiche, categorie: Categorie, p
       nom: f.nom.trim(),
       postnom: f.postnom.trim(),
       prenom: f.prenom.trim(),
+      telephone: telephoneMisEnForme(f.telephone),
       annee: Number((ancien ? dateAdhesion : jour).slice(0, 4)),
       dateNaissance: dateNaissance || null,
       dateAdhesion: dateAdhesion || null,
@@ -65,7 +67,9 @@ export interface SuiteDeModification {
 
 /** Modifie seulement les champs changés ; le journal garde les anciennes valeurs, et la copie publique suit. */
 export function modifierMembre(uid: string, m: Membre, champs: Partial<Omit<Membre, "id" | "numero" | "creePar">>, { photo, carte }: SuiteDeModification = {}): void {
-  const change = Object.entries(champs).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(m[k as keyof Membre]));
+  // Le numéro n'est remis en forme que s'il change : une modification sans rapport ne le touche pas.
+  const saisis = champs.telephone !== undefined && champs.telephone !== m.telephone ? { ...champs, telephone: telephoneMisEnForme(champs.telephone) } : champs;
+  const change = Object.entries(saisis).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(m[k as keyof Membre]));
   if (!change.length && !photo) return;
   const exemption = champs.exemptions && (champs.exemptions.length > (m.exemptions ?? []).length ? "exemption accordée" : "exemption retirée");
   void envoyerLot(
@@ -83,7 +87,7 @@ export function modifierMembre(uid: string, m: Membre, champs: Partial<Omit<Memb
       if (photo) lot.set(doc(db, "photos", m.id), { image: photo });
       if (!carte) return;
       // Carte d'un membre suspendu : plus valable. Personne devenue mineure : la page perd photo, historique et reste à payer.
-      const { ecrire, retirer } = copieModifiee(carte.avant, carte.apres, m, { ...m, ...champs }, aujourdhui());
+      const { ecrire, retirer } = copieModifiee(carte.avant, carte.apres, m, { ...m, ...saisis }, aujourdhui());
       const maj = { ...ecrire, ...Object.fromEntries(retirer.map((k) => [k, deleteField()])) };
       if (Object.keys(maj).length) lot.update(doc(db, "cartes", carte.code), maj);
     },

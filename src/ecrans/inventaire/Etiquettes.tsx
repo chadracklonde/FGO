@@ -50,13 +50,13 @@ function Contenu({ d, depart, taille }: { d: Parc; depart: string[] | null; tail
     <div className="cote">
       <div className="col">
         <div className="card">
-          <h3>Mode d'impression</h3>
+          <h2 className="petit">Mode d'impression</h2>
           <Puces nom="Mode d'impression" actif={mode} choisir={setMode} choix={[["a4", "Feuille A4, 40 étiquettes"], ["une", "Imprimante d'étiquettes"]]} />
           <p className="note">{a4 ? "4 colonnes et 10 rangées de 52,5 × 29,7 mm, à découper." : "Une étiquette par bien. La fondation n'a pas encore d'imprimante d'étiquettes : la feuille A4 sert d'abord."}</p>
           {!a4 && <ReglerLaTaille key={`${taille.largeur}x${taille.hauteur}`} t={taille} />}
         </div>
         <div className="card">
-          <div className="mt"><h3>Biens</h3><strong className="num">{liste.length} coché{liste.length > 1 ? "s" : ""}</strong></div>
+          <div className="mt"><h2 className="petit">Biens</h2><strong className="num">{liste.length} coché{liste.length > 1 ? "s" : ""}</strong></div>
           <label className="f">Rechercher<input type="search" placeholder="Bien ou numéro" value={q} onChange={(e) => setQ(e.target.value)} /></label>
           <div className="row" style={{ gap: 8 }}>
             <button type="button" className="chip" onClick={() => { setChoisis([...new Set([...choisis, ...montres.map((b) => b.id)])]); message.effacer(); }}>Tout cocher</button>
@@ -78,14 +78,14 @@ function Contenu({ d, depart, taille }: { d: Parc; depart: string[] | null; tail
       </div>
       {a4 ? (
         <div className="card">
-          <h3>Aperçu à l'échelle : feuille A4</h3>
+          <h2 className="petit">Aperçu à l'échelle : feuille A4</h2>
           <p className="note">{pages.length > 1 ? `${pages.length} feuilles, la première est montrée.` : "1 feuille."} Imprimer en « taille réelle » (100 %), sans ajustement à la page.</p>
           <div className="apercu-etiquettes"><FeuilleDEtiquettes cases={pages[0] ?? Array.from({ length: CASES_PAR_FEUILLE }, () => null)} logo={logo} premiere={premiere} choisir={setPremiere} /></div>
           <p className="note">Les traits en pointillé sont des repères de découpe. Les cases hachurées sont considérées comme déjà utilisées. Les numéros de case ne s'impriment pas.</p>
         </div>
       ) : liste.length > 0 && (
         <div className="card">
-          <h3>Aperçu : étiquette de {taille.largeur} × {taille.hauteur} mm</h3>
+          <h2 className="petit">Aperçu : étiquette de {taille.largeur} × {taille.hauteur} mm</h2>
           <span className="note">Agrandie</span>
           <div className="apercu-etiquettes une" style={{ "--l": taille.largeur } as React.CSSProperties}><EtiquetteSeule b={liste[k]!} logo={logo} taille={taille} /></div>
           <div className="row"><button type="button" className="btn s" disabled={k === 0} onClick={() => setRang(k - 1)}>Précédente</button><span className="num">{k + 1} sur {liste.length}</span><button type="button" className="btn s" disabled={k === liste.length - 1} onClick={() => setRang(k + 1)}>Suivante</button></div>

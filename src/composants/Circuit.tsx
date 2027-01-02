@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAbsence } from "./Absence";
+import { annoncer } from "./Annonce";
 import { actionPermise, controlerMotif, SEUILS_DE_DEPART, lireSeuils, tauxEcarte, titreDuCircuit, type ActionPermise, type Avis, type DecisionDuCircuit, type Delegation, type Seuils } from "../domaine/circuit";
 import { aujourdhui, formatDate } from "../domaine/mois";
 import { formatCdf, formatMontant, formatUsd } from "../domaine/montants";
@@ -96,6 +97,7 @@ export function ActionsDuCircuit(d: DemandeEnCircuit) {
       else decider(u, d.objet, oui, texte, p);
       setTexte("");
       setTransmettre(false);
+      annoncer(avis ? `Avis ${oui ? "favorable" : "défavorable"} enregistré. La demande passe au Président.` : oui ? "Approbation enregistrée." : "Rejet enregistré.");
     });
   }
 

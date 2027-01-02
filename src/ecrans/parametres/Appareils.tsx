@@ -16,8 +16,14 @@ function Liste() {
   const { liste, erreur } = useListe<AppareilEnregistre>("appareils");
   const { liste: comptes } = useListe<Compte>("utilisateurs");
   const [confirme, setConfirme] = useState("");
+  const [tous, setTous] = useState(false);
   const { lancer, attente, avis } = useAction();
   const appareils = [...(liste ?? [])].sort((a, b) => Number(!!a.retire) - Number(!!b.retire) || (b.vu ?? b.creeLe) - (a.vu ?? a.creeLe));
+
+  const series = appareils.map((a) => ({ a, fiche: dernierNumero(d.membres.map((m) => m.numero), a.id), recu: dernierNumero(d.versements.map((v) => v.numero), a.id) }));
+  const sert = (x: (typeof series)[number]) => !!x.fiche || !!x.recu || x.a.id === d.serie;
+  const vides = series.filter((x) => !sert(x)).length;
+  const utiles = tous ? series : series.filter(sert);
 
   async function retirer(a: AppareilEnregistre) {
     if (confirme !== a.id) return setConfirme(a.id);
@@ -31,8 +37,7 @@ function Liste() {
       {erreur && <div className="al bad">La liste des appareils n'a pas pu être lue.</div>}
       {!liste && !erreur && <p>Chargement des appareils…</p>}
       <div className="grille">
-        {appareils.map((a) => {
-          const fiche = dernierNumero(d.membres.map((m) => m.numero), a.id);
+        {utiles.map(({ a, fiche, recu }) => {
           const m = d.membres.find((x) => x.numero === fiche);
           return (
             <div className="card" style={{ gap: 6 }} key={a.id}>
@@ -41,7 +46,7 @@ function Liste() {
                 <div className="dl"><span>Utilisateur</span><span>{comptes?.find((c) => c.id === a.uid)?.nom ?? "…"}</span></div>
                 <div className="dl"><span>Appareil</span><span>{a.nom ?? "non précisé"}</span></div>
                 <div className="dl"><span>Dernière fiche</span><span className="num">{m ? numeroDeFiche(m) : "aucune"}</span></div>
-                <div className="dl"><span>Dernier reçu</span><span className="num">{dernierNumero(d.versements.map((v) => v.numero), a.id) ?? "aucun"}</span></div>
+                <div className="dl"><span>Dernier reçu</span><span className="num">{recu ?? "aucun"}</span></div>
                 <div className="dl"><span>Dernière synchronisation</span><span className="num">{a.vu ? formatInstant(a.vu) : "non signalée"}</span></div>
               </div>
               {!a.retire && <button type="button" className="btn s" disabled={attente} onClick={() => void retirer(a)}>{confirme === a.id ? "Confirmer le retrait" : "Retirer cet appareil"}</button>}
@@ -50,6 +55,7 @@ function Liste() {
           );
         })}
       </div>
+      {liste && vides > 0 && <button type="button" className="btn s" aria-expanded={tous} onClick={() => setTous(!tous)}>{tous ? "Masquer" : "Voir"} les appareils sans fiche ni reçu ({vides})</button>}
       <p className="note">Les appareils sont personnels. Une nouvelle installation reçoit en ligne une nouvelle lettre de série et télécharge toutes les données avant la première saisie. Deux appareils ne peuvent pas produire le même numéro. L'heure de synchronisation est donnée à une heure près.</p>
     </>
   );

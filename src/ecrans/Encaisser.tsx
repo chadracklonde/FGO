@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { Coquille } from "../composants/Coquille";
 import { partager } from "../composants/partage";
-import { Lien } from "../composants/Route";
+import { aller, Lien, useRetenue } from "../composants/Route";
+import { correspond } from "../domaine/recherche";
 import { carnetDejaUtilise } from "../domaine/carnet";
 import type { CarteMembre } from "../domaine/carte";
 import { statutDeCotisation } from "../domaine/cotisant";
@@ -49,9 +50,35 @@ export function Encaisser({ membreId }: { membreId: string | null }) {
       ) : membre ? (
         <Versement key={serie} m={membre} recommencer={() => { setSerie(serie + 1); scrollTo(0, 0); }} />
       ) : (
-        <div className="card"><h2>Choisissez le membre</h2><p>Ouvrez la liste, puis touchez « Encaisser » en face de son nom.</p><div className="row"><Lien a="/membres" className="btn">Chercher un membre</Lien></div></div>
+        <ChoisirMembre />
       )}
     </Coquille>
+  );
+}
+
+const AFFICHES = 20;
+
+function ChoisirMembre() {
+  const d = useMagasin();
+  const [texte, setTexte] = useState("");
+  const mois = moisDe(aujourdhui());
+  const trouves = texte.trim().length < 2 ? [] : d.membres.filter((m) => correspond(m, texte)).sort((a, b) => nomComplet(a).localeCompare(nomComplet(b), "fr"));
+  return (
+    <div className="card">
+      <h2>Choisissez le membre</h2>
+      <label className="f">Nom, numéro ou téléphone<input type="search" autoComplete="off" value={texte} onChange={(e) => setTexte(e.target.value)} /></label>
+      {texte.trim().length >= 2 && <p className="note" role="status">{trouves.length === 0 ? "Aucun membre trouvé." : trouves.length > AFFICHES ? `${trouves.length} membres trouvés, les ${AFFICHES} premiers sont affichés. Précisez le nom.` : `${trouves.length} membre${trouves.length > 1 ? "s trouvés" : " trouvé"}`}</p>}
+      {trouves.slice(0, AFFICHES).map((m) => {
+        const s = statutDeCotisation(m, d.etat(m), mois);
+        return (
+          <button type="button" className="ligne" key={m.id} onClick={() => aller(`/encaisser?membre=${m.id}`)}>
+            <span><b>{nomComplet(m)}</b><br /><span className="note num">{[numeroDeFiche(m), d.categorieDe(m)?.nom, m.telephone].filter(Boolean).join(" · ")}</span></span>
+            <span className={`tag ${COULEURS[s.cle]}`}>{s.texte}</span>
+          </button>
+        );
+      })}
+      <div className="row"><Lien a="/membres" className="chip">Ouvrir la liste des membres</Lien></div>
+    </div>
   );
 }
 
@@ -142,23 +169,25 @@ function Versement({ m, recommencer }: { m: Membre; recommencer: () => void }) {
     </>
   );
 
+  // Une fois le versement enregistré, la saisie se replie : ses montants d'avant ne doivent pas se lire comme un reste dû.
   const entete = (
     <>
-      <div className="card" style={{ gap: 8 }} role="group" aria-label="Nature du versement">
+      {!emis && <div className="card" style={{ gap: 8 }} role="group" aria-label="Nature du versement">
         <span className="etiquette">Nature du versement</span>
         <div className="row" style={{ gap: 8 }}>
           {(["adhesion", "cotisation"] as const).map((n) => (
-            <button key={n} type="button" disabled={!!emis} className={`chip ${nature === n ? "on" : ""}`} aria-pressed={nature === n} onClick={() => changer(setNature)(n)}>{n === "adhesion" ? "Adhésion" : "Cotisation"}</button>
+            <button key={n} type="button" className={`chip ${nature === n ? "on" : ""}`} aria-pressed={nature === n} onClick={() => changer(setNature)(n)}>{n === "adhesion" ? "Adhésion" : "Cotisation"}</button>
           ))}
         </div>
-      </div>
+      </div>}
       <div className="card">
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
           <span className="av" aria-hidden="true">{initiales(m)}</span>
           <div><h2>{nomComplet(m)}</h2><div className="note num">{numeroDeFiche(m)} · {categorie?.nom} · {formatUsd(cotisation)} par mois</div></div>
         </div>
-        <div className="row" style={{ justifyContent: "space-between" }}><span className={`tag ${COULEURS[statut.cle]}`}>{statut.texte}</span><Lien a="/membres">Changer de membre</Lien></div>
-        <div className="dl"><span>{estAdh ? "Reste dû sur l'adhésion" : `Dû au ${fin}`}</span><span className="num">{formatUsd(estAdh ? avant.adhesion.resteCents : avant.resteCents)}</span></div>
+        <div className="row" style={{ justifyContent: "space-between" }}>{emis ? null : <span className={`tag ${COULEURS[statut.cle]}`}>{statut.texte}</span>}{!emis && <Lien a="/encaisser" className="lien">Changer de membre</Lien>}</div>
+        {emis ? <div className="al ok" role="status">Versement enregistré : {somme}, reçu {emis.recu.numero}.</div>
+          : <div className="dl"><span>{estAdh ? "Reste dû sur l'adhésion" : `Dû au ${fin}`}</span><span className="num">{formatUsd(estAdh ? avant.adhesion.resteCents : avant.resteCents)}</span></div>}
       </div>
       {bloque && <div className="al warn">{estAdh ? "L'adhésion de ce membre est déjà payée. Choisissez « Cotisation »." : "L'adhésion de ce membre n'est pas encore payée. Les cotisations commencent le mois qui suit l'adhésion."}</div>}
     </>
@@ -169,7 +198,7 @@ function Versement({ m, recommencer }: { m: Membre; recommencer: () => void }) {
     <>
       {entete}
       <div className="grille encaissement">
-        <fieldset className="card zone-saisie" disabled={etape !== "saisie"}>
+        {!emis && <fieldset className="card zone-saisie" disabled={etape !== "saisie"}>
           <h2>Versement</h2>
           <div className="g2">
             <label className="f">Somme reçue<input inputMode="decimal" autoComplete="off" value={texte} onChange={(e) => changer(setTexte)(e.target.value)} /></label>
@@ -188,9 +217,9 @@ function Versement({ m, recommencer }: { m: Membre; recommencer: () => void }) {
             <label className="f">Caisse<select value={caisse} onChange={(e) => changer(setCaisse)(e.target.value as Caisse)}>{Object.entries(CAISSES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
           </div>
           <div className="al info">Équivalent : <strong className="num">{t <= 0 ? "saisissez le taux" : !valable ? "saisissez la somme" : devise === "USD" ? `${somme} = ${formatCdf((montant * t) / 100)}` : `${somme} = ${formatUsd(cents)}`}</strong></div>
-        </fieldset>
+        </fieldset>}
 
-        <div className="col zone-calcul">
+        {!emis && <div className="col zone-calcul">
           {estAdh ? (
             <div className="card">
               <h2>Adhésion</h2>
@@ -224,7 +253,7 @@ function Versement({ m, recommencer }: { m: Membre; recommencer: () => void }) {
               <div className="dl gros"><span>Reste dû après ce versement</span><span className="num">{formatUsd(resteCents)}</span></div>
             </div>
           )}
-        </div>
+        </div>}
 
         <div className="col zone-suite">
           {etape === "saisie" && (
@@ -301,6 +330,7 @@ function RecuDuCarnet({ emis, prochain, emettre, corriger, children }: {
   /** Ce qui est déjà enregistré : rien, le numéro seul, ou le numéro et la photo. */
   const [fait, setFait] = useState<"" | "numero" | "photo">("");
   const doublon = carnetDejaUtilise(d.carnets, carnet, emis?.recuId);
+  useRetenue(emis ? null : "Quitter sans enregistrer ce versement ?");
 
   async function photographier(fichier: File | undefined) {
     if (!fichier) return;
@@ -337,7 +367,7 @@ function RecuDuCarnet({ emis, prochain, emettre, corriger, children }: {
         </>
       )}
       {photo && <img className="souche" src={photo} alt="Photo de la souche" />}
-      {photo && fait !== "photo" && <label className="ck"><input type="checkbox" checked={lisible} onChange={(e) => { setLisible(e.target.checked); setMessage(null); }} /><span>La photo est lisible</span></label>}
+      {photo && fait !== "photo" && <label className="ck fort"><input type="checkbox" checked={lisible} onChange={(e) => { setLisible(e.target.checked); setMessage(null); }} /><span>La photo est lisible</span></label>}
       {(fait === "" || (fait === "numero" && photo)) && (
         <div className="row">
           <button type="button" className="btn" onClick={valider}>{photo ? "Valider le reçu du carnet" : "Enregistrer sans photo"}</button>

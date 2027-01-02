@@ -1,6 +1,7 @@
 import { ajouterMois, formatDate, nomLong } from "./mois";
 import { formatUsd } from "./montants";
 import type { Periode } from "./repartition";
+import { ETATS_PROJET, type EtatProjet } from "./projets";
 import { LIBELLES, type Role } from "./roles";
 
 /** Compte tel que l'administration technique le voit : il peut ne pas encore avoir de rôle. */
@@ -96,6 +97,7 @@ const CHAMPS: Record<string, string> = {
   etudes: "études", province: "province", nationalite: "nationalité", qualite: "qualité", adresse: "adresse", telephone: "téléphone", email: "e-mail", declarationLe: "date de déclaration",
   statut: "statut", categories: "catégories", situations: "situations", sansCotisation: "mois sans cotisation", exemptions: "exemption", adhesionCents: "montant d'adhésion", dateAdhesion: "date d'adhésion", reprises: "sommes d'avant la mise en service", sousTitre: "sigle", lieu: "ville", miseEnService: "mise en service",
   signataires: "signataires", seuilResteCdf: "petit reste toléré", publique: "page publique", active: "catégorie active", tarifs: "tarifs", actif: "compte actif", role: "rôle", remplacantJusquau: "remplaçant jusqu'au",
+  etat: "état", budget: "budget", lignes: "lignes du budget", ouverture: "solde de départ", ouvertLe: "ouvert le", taux: "taux", debut: "début", fin: "fin d'engagement", membreId: "fiche de membre liée",
 };
 
 const LISTES_LISIBLES = ["situations", "exemptions", "sansCotisation"];
@@ -107,12 +109,16 @@ function valeur(champ: string, v: unknown): string {
   if (champ === "situations") return (v as string[]).join(", ") || "vide";
   if (champ === "exemptions" || champ === "sansCotisation") return (v as Periode[]).map((p) => `${nomLong(p.de).toLowerCase()}${p.a ? ` à ${nomLong(p.a).toLowerCase()}` : " sans date de fin"}`).join(", ") || "vide";
   if (champ === "role") return v === "ca_ecriture" ? "Conseil d'administration, modification (rôle supprimé)" : LIBELLES[v as Role] ?? String(v);
+  if (champ === "etat") return ETATS_PROJET[v as EtatProjet]?.toLowerCase() ?? String(v).replaceAll("_", " ");
   return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDate(v) : String(v);
 }
 
+/** Champ sans libellé prévu : « seuilCents » devient « seuil cents ». */
+const enMots = (champ: string): string => champ.replace(/([A-Z])/g, " $1").replaceAll("_", " ").toLowerCase();
+
 export const decrireAvant = (avant: Record<string, unknown> | undefined): string =>
   Object.entries(avant ?? {})
-    .map(([k, v]) => (CHAMPS[k] ?? k) + (typeof v === "object" && v !== null && !LISTES_LISIBLES.includes(k) ? "" : `, ancienne valeur : ${valeur(k, v)}`))
+    .map(([k, v]) => (CHAMPS[k] ?? enMots(k)) + (typeof v === "object" && v !== null && !LISTES_LISIBLES.includes(k) ? "" : `, ancienne valeur : ${valeur(k, v)}`))
     .join(" ; ");
 
 export function dernierNumero(numeros: string[], serie: string): string | null {

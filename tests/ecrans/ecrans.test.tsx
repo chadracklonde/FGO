@@ -136,3 +136,61 @@ test("aucun ancien membre tant que la mise en service n'est pas réglée", () =>
   expect((screen.getByLabelText(/déjà enregistré avant la mise en service/) as HTMLInputElement).disabled).toBe(true);
   expect(screen.getByText(/L'administrateur technique doit d'abord régler la date de mise en service/)).toBeTruthy();
 });
+
+test("choisir le membre : par nom, numéro ou téléphone, sans passer par la liste", async () => {
+  afficher(<Encaisser membreId={null} />, "comptable", { membres: [membre(), membre({ id: "m2", nom: "Démo", numero: "A-000002", telephone: "+243 900 000 222" })] });
+  const champ = screen.getByLabelText("Nom, numéro ou téléphone");
+  for (const t of ["demo nadine", "000002", "0900 000 222"]) {
+    await userEvent.clear(champ);
+    await userEvent.type(champ, t);
+    expect([t, screen.getAllByRole("button", { name: /A-00000/ }).length]).toEqual([t, 1]);
+  }
+  await cliquer(/A-000002/);
+  expect(location.pathname + location.search).toBe("/encaisser?membre=m2");
+});
+
+test("changer de devise vide toujours le montant : 2 500 francs ne deviennent pas 2 500 dollars", async () => {
+  afficher(<Encaisser membreId="m1" />, "comptable", { membres: [ancien()] });
+  await cliquer("CDF");
+  await saisir("2500");
+  const somme = () => (screen.getByLabelText("Somme reçue") as HTMLInputElement).value;
+  expect(somme()).toBe("2500");
+  await cliquer("USD");
+  expect(somme()).toBe("");
+  await userEvent.type(screen.getByLabelText("Somme reçue"), "5");
+  await cliquer("CDF");
+  expect(somme()).toBe("");
+});
+
+test("le taux est exigé même pour un versement en dollars", async () => {
+  afficher(<Encaisser membreId="m1" />, "comptable", { membres: [ancien()] });
+  await userEvent.type(screen.getByLabelText("Somme reçue"), "5");
+  await cliquer("Enregistrer le versement");
+  expect(screen.getByRole("alert").textContent).toBe("Saisissez la somme reçue et le taux.");
+  expect(screen.queryByText("Voulez-vous un reçu électronique ?")).toBeNull();
+});
+
+test("après l'enregistrement, l'ancien formulaire ne laisse plus croire que rien n'est payé", async () => {
+  afficher(<Encaisser membreId="m1" />, "comptable");
+  await saisir("5");
+  await userEvent.click(screen.getByLabelText(/Je confirme ce taux/));
+  await cliquer("Enregistrer le versement");
+  await cliquer("Oui, reçu électronique");
+  expect(screen.queryByText("Déjà versé")).toBeNull();
+  expect(screen.queryByText("Reste dû sur l'adhésion")).toBeNull();
+  screen.getByText(/^Versement enregistré : 5,00 \$, reçu A-000001/);
+});
+
+test("quitter l'étape du carnet pose la question", async () => {
+  const question = vi.spyOn(window, "confirm").mockReturnValue(false);
+  history.replaceState(null, "", "/encaisser?membre=m1");
+  afficher(<Encaisser membreId="m1" />, "comptable", { membres: [ancien()] });
+  await saisir("5");
+  await userEvent.click(screen.getByLabelText(/Je confirme ce taux/));
+  await cliquer("Enregistrer le versement");
+  await cliquer("Non, reçu du carnet");
+  await userEvent.click(screen.getByRole("link", { name: "Changer de membre" }));
+  expect(question).toHaveBeenCalledTimes(1);
+  expect(location.pathname + location.search).toBe("/encaisser?membre=m1");
+  question.mockRestore();
+});

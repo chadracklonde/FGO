@@ -209,7 +209,7 @@ Sur les écrans 60 et 62, le Directeur exécutif valide ou renvoie chaque activi
 
 | N° | Écran | État |
 |---|---|---|
-| 86 | Recherche unique : la barre en haut de chaque écran | maquetté, à valider |
-| 87 | Recherche : résultats groupés, profil large | maquetté, à valider |
-| 88 | Recherche : résultats selon un profil restreint | maquetté, à valider |
-| 89 | Recherche : vide, aucun résultat, hors connexion | maquetté, à valider |
+| 86 | Recherche unique : la barre en haut de chaque écran | validé, construit |
+| 87 | Recherche : résultats groupés, profil large | validé, construit |
+| 88 | Recherche : résultats selon un profil restreint | validé, construit |
+| 89 | Recherche : vide, aucun résultat, hors connexion | validé, construit |

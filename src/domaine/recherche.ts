@@ -10,6 +10,13 @@ export function memePersonne(a: string, b: string): boolean {
   return x.length > 0 && y.length > 0 && (x.every((m) => y.includes(m)) || y.every((m) => x.includes(m)));
 }
 
+/** Numéro saisi avec ou sans indicatif, avec ou sans le 0 de départ. `mini` : chiffres à partir desquels on compare. */
+export function telephoneContient(telephone: string, texte: string, mini = 3): boolean {
+  const chiffres = texte.replace(/[\s+.()-]/g, "");
+  if (!/^\d+$/.test(chiffres) || chiffres.length < mini) return false;
+  return telephone.replace(/\D/g, "").includes(chiffres.replace(/^(00)?243(?=\d{9}$)|^0(?=[1-9])/, ""));
+}
+
 export interface Filtres {
   texte: string;
   categorieId: string;
@@ -21,12 +28,10 @@ export interface Filtres {
 /** Cherche par nom (accents indifférents), numéro ou téléphone, puis applique les filtres. */
 export function filtrerMembres<T extends { m: Membre; categorieId: string; cotisation: StatutCotisation }>(liste: T[], f: Filtres): T[] {
   const mots = simplifier(f.texte).split(/\s+/).filter(Boolean);
-  const chiffres = f.texte.replace(/[\s+]/g, "");
   return liste.filter(({ m, categorieId, cotisation }) => {
     const texte = simplifier(`${nomComplet(m)} ${numeroDeFiche(m)}`);
-    const parTelephone = /^\d{3,}$/.test(chiffres) && m.telephone.replace(/\D/g, "").includes(chiffres);
     return (
-      (parTelephone || mots.every((x) => texte.includes(x))) &&
+      (telephoneContient(m.telephone, f.texte) || mots.every((x) => texte.includes(x))) &&
       (!f.categorieId || categorieId === f.categorieId) &&
       (!f.situation || m.situations.includes(f.situation)) &&
       (!f.statut || m.statut === f.statut) &&

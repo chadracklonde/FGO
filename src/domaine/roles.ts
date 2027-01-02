@@ -149,6 +149,8 @@ export const peutTenirProjets = (u: Utilisateur): boolean => parmi(u, "superadmi
 /** Noms des bénéficiaires et associations. Le Président et le conseil n'en voient que des chiffres. */
 export const peutVoirBeneficiaires = (u: Utilisateur): boolean => parmi(u, "superadmin", "chargee_genre", "directeur");
 export const peutVoirChiffresSociaux = (u: Utilisateur): boolean => peutVoirBeneficiaires(u) || parmi(u, "president", "tresorier", "secretaire_general", "ca_lecture");
+/** La recherche ne montre les bénéficiaires qu'à ces deux profils, pas au super administrateur. */
+export const peutChercherBeneficiaires = (u: Utilisateur): boolean => parmi(u, "chargee_genre", "directeur");
 /** Dossiers d'enfants et de familles : fermés au super administrateur aussi. */
 export const peutVoirDossiersSensibles = (u: Utilisateur): boolean => parmi(u, "chargee_genre", "directeur");
 

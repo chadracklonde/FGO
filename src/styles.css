@@ -88,6 +88,12 @@ a.btn.s,a.btn.s:hover{color:#083a4c}
 .cadre{display:flex;flex:1;align-items:stretch}
 .page{flex:1;min-width:0;display:flex;flex-direction:column}
 .contenu{padding:14px;display:flex;flex-direction:column;gap:14px;flex:1}
+.barre-cherche{display:flex;gap:8px;align-items:center;background:#fff;border-bottom:1px solid #d3dfdc;padding:8px 14px}
+.barre-cherche input{flex:1;min-width:0;max-width:640px}
+.barre-cherche .btn{flex:none;min-height:44px;padding:8px 14px}
+.entete-recherche{min-width:0;overflow-wrap:anywhere}.entete-recherche:focus{outline:none}
+.res{display:flex;flex-direction:column;border-bottom:1px solid #e6eeec;padding:9px 2px;text-decoration:none;color:#10242c;min-height:52px;overflow-wrap:anywhere}
+.res:hover{color:#10242c;background:#f1f7f3}
 .side{display:none}
 .side .enseigne{display:flex;gap:10px;align-items:center;padding:4px 6px 14px;font-family:Figtree,sans-serif;line-height:1.2}
 .side .enseigne span{background:#fff;border-radius:8px;padding:5px;display:flex}
@@ -127,6 +133,7 @@ fieldset:disabled{opacity:.75}
 .top{display:flex;gap:10px;padding:14px 28px}.top>div{display:block}.top .sync{padding:5px 12px}
 .top h1{font-size:24px}
 .contenu{padding:22px 28px;gap:18px}
+.barre-cherche{padding:8px 28px}
 .g3.fixe{display:grid}
 .g2.large{display:grid}
 .filtres{display:grid;grid-template-columns:2fr 1fr 1fr 1fr}

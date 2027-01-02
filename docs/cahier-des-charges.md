@@ -1,6 +1,6 @@
 # Hub FGO : cahier des charges
 
-Version 3.1, 1er janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
+Version 3.2, 2 janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
 
 Cette version reprend tout le document sur la base des orientations du Président du conseil d'administration. En cas de contradiction avec ce qui était décidé ou construit, les orientations du Président l'emportent ; la section 13 donne la liste des points remplacés. Les décisions prises ensuite sur les comptes d'administration sont à la section 8.
 
@@ -456,6 +456,16 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 - L'e-mail part quand l'appareil de l'auteur est connecté. Il ne reprend pas le contenu du message ni de montant.
 - Envoi par un relais Google Apps Script depuis un compte de la fondation, sans frais. Un compte Google ordinaire écrit à 100 destinataires par jour, un compte Google Workspace à 1 500 ([quotas](https://developers.google.com/apps-script/guides/services/quotas)). À essayer avant de s'y engager.
 
+### Recherche unique
+
+- Une barre en haut de chaque écran, sur ordinateur comme sur téléphone, cherche un nom ou un numéro. La recherche part à la validation (touche Entrée ou « Chercher »), jamais pendant la frappe, et demande au moins deux caractères. Les accents et l'ordre des mots ne comptent pas.
+- Les résultats sont groupés : membres, cartes, reçus de cotisation et d'adhésion, reçus de don, donateurs, agents, biens, projets, bénéficiaires. Chaque ligne ouvre son écran. Un groupe montre dix lignes, puis la suite à la demande.
+- Un membre se trouve aussi par son téléphone, avec ou sans indicatif.
+- La recherche n'ouvre aucun droit : chaque groupe suit le droit de l'écran correspondant. Le groupe « Cartes » est réservé aux profils qui ont l'écran des cartes. Le Chargé des projets garde la barre et n'y trouve que les projets. L'administrateur technique, qui n'a aucune de ces listes, n'a pas la barre.
+- Les bénéficiaires ne sont montrés qu'au Directeur exécutif et à la Chargée genre, pas au super administrateur. Les dossiers sensibles des enfants et des familles ne sont jamais cherchés, pour aucun profil.
+- « Fermer » rend l'écran en cours avec la saisie commencée. Le bouton Retour de l'appareil revient aux résultats.
+- Hors connexion, ou si le serveur ne répond pas après dix secondes, la recherche porte sur ce qui est déjà enregistré sur l'appareil, avec un avertissement (écrans 86 à 89). Son coût en lectures est à la section 9.1.
+
 ### Bouton d'assistance
 
 - Un bouton flottant, en bas à droite de tous les écrans et de la page de connexion, ouvre WhatsApp (lien wa.me) vers le numéro d'assistance avec un message préparé : profil et page en cours, ou seulement la page avant connexion. Aucun nom ni donnée sensible, aucun formulaire, aucun frais.
@@ -611,6 +621,20 @@ Pour éviter les conflits :
 | Comptes utilisateurs | 50 000 actifs par mois |
 
 Une petite association reste loin de ces limites. En cas de dépassement, le service concerné s'arrête jusqu'au renouvellement du quota, sans facture.
+
+Coût d'une recherche (section 6 quinquies). Les membres, les cartes et les reçus sont déjà suivis par l'application : les chercher ne coûte aucune lecture. Les autres listes se lisent à la validation, une lecture par fiche, sauf celles que l'accueil du profil suit déjà :
+
+| Profil | Listes lues par la première recherche |
+|---|---|
+| Directeur exécutif | dons, donateurs, agents, bénéficiaires |
+| Président, secrétaire général | dons, donateurs, agents |
+| Trésorier général, comptable, super administrateur | dons, donateurs, agents, biens et leurs sorties, projets |
+| Secrétaire administratif | agents |
+| Chargée genre | projets, bénéficiaires |
+| Membres du conseil | projets |
+| Chargé des projets | aucune |
+
+Exemple : avec 100 dons, 60 donateurs, 20 agents, 200 biens et 10 projets, la première recherche du comptable coûte environ 400 lectures, celle du Directeur exécutif 180 et une par bénéficiaire. Une autre recherche lancée depuis les résultats ne relit rien. Dans les 30 minutes qui suivent leur fermeture, seuls les changements se paient, avec au moins une lecture par liste ; au-delà, les listes se relisent ([facturation des écoutes](https://firebase.google.com/docs/firestore/pricing)). Un numéro DON-, INV- ou BEN- ne lit que son registre, et un numéro de téléphone entier ne lit rien.
 
 ### 9.2 Ce qui change sans Cloud Storage ni Cloud Functions
 

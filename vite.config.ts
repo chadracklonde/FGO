@@ -30,7 +30,7 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: { name: "unite", include: ["tests/**/*.test.{ts,tsx}"], exclude: ["tests/regles/**"], environment: "jsdom", env: { VITE_DOMAINE_COMPTES: "exemple.org" } },
+        test: { name: "unite", include: ["tests/**/*.test.{ts,tsx}"], exclude: ["tests/regles/**"], environment: "jsdom", env: { VITE_DOMAINE_COMPTES: "exemple.org", VITE_RELAIS_EMAIL: "" } },
       },
       {
         extends: true,

@@ -43,6 +43,13 @@ test("l'appareil signale sa présence, l'administration technique le retire, et 
   await refuse(deleteDoc(doc(en(env, "admin"), "appareils/A")));
 });
 
+test("l'adresse du relais d'e-mails ne se règle pas dans la base, même par le super administrateur", async () => {
+  const relais = { adresse: "https://script.google.com/macros/s/pirate/exec" };
+  await refuse(setDoc(doc(en(env, "technique"), "parametres/relais"), relais));
+  const db = en(env, "admin");
+  await refuse(lotTrace(db).set(doc(db, "parametres/relais"), relais).commit());
+});
+
 test("les deux administrateurs lisent tout ce que contient la sauvegarde, et elle laisse une trace", async () => {
   for (const uid of ["admin", "technique"]) {
   const db = en(env, uid);

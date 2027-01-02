@@ -2,11 +2,12 @@ import { useState, type FormEvent } from "react";
 import { BoutonAide } from "../composants/Aide";
 import { Logo } from "../composants/Logo";
 import { Mention } from "../composants/Mention";
-import { Lien } from "../composants/Route";
+import { Lien, retourInterne, useRoute } from "../composants/Route";
 import { adresseValide, ERREUR_ADRESSE, EXEMPLE_ADRESSE } from "../donnees/adresse";
 import { envoyerLien } from "../donnees/compte";
 
 export function MotDePasseOublie() {
+  const { parametres } = useRoute();
   const [mail, setMail] = useState("");
   const [erreur, setErreur] = useState("");
   const [envoye, setEnvoye] = useState("");
@@ -39,7 +40,7 @@ export function MotDePasseOublie() {
           {erreur && <div className="al bad" role="alert">{erreur}</div>}
           {envoye && <div className="al ok" role="status">Si un compte existe pour {envoye}, un e-mail vient d'être envoyé. Vérifiez la boîte.</div>}
           <button type="submit" className="btn" disabled={attente}>Envoyer le lien</button>
-          <Lien a="/">Retour à la connexion</Lien>
+          <Lien a={retourInterne(parametres.get("retour"))}>Retour à la connexion</Lien>
           <p className="note">Cette opération demande internet. Les comptes sont créés par l'administrateur technique.</p>
         </form>
       </main>

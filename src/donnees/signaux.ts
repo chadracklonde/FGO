@@ -1,4 +1,4 @@
-import { doc, getDoc, waitForPendingWrites } from "firebase/firestore";
+import { waitForPendingWrites } from "firebase/firestore";
 import { auth, db } from "./firebase";
 
 export type TypeDeSignal = "depense" | "annulation" | "annulation_finance" | "carte" | "carte_service" | "paie"
@@ -23,14 +23,19 @@ export function signaler(uid: string, type: TypeDeSignal, id: string): void {
 
 let enCours = false;
 
-/** Transmet les signaux au relais d'e-mails. Sans effet tant que `parametres/relais` n'a pas d'adresse. */
-export async function envoyerSignaux(uid: string): Promise<void> {
+/**
+ * Adresse du relais, fixée à la construction. Elle n'est pas un paramètre de la base : qui pourrait la changer
+ * recevrait le jeton de connexion de chaque personne. Le script Google est la seule destination acceptée.
+ */
+const RELAIS = (import.meta.env.VITE_RELAIS_EMAIL as string | undefined) ?? "";
+
+/** Transmet les signaux au relais d'e-mails. Sans effet si l'application a été construite sans relais. */
+export async function envoyerSignaux(uid: string, adresse = RELAIS): Promise<void> {
   if (enCours || !navigator.onLine || auth.currentUser?.uid !== uid || !signauxEnAttente(uid).length) return;
   enCours = true;
   try {
-    const adresse = (await getDoc(doc(db, "parametres", "relais"))).data()?.adresse;
     // Le jeton donne accès à la base au nom de la personne : il ne va nulle part ailleurs.
-    if (typeof adresse !== "string" || !adresse.startsWith("https://script.google.com/")) return garder(uid, []);
+    if (!adresse.startsWith("https://script.google.com/")) return garder(uid, []);
     await waitForPendingWrites(db);
     for (const s of signauxEnAttente(uid)) {
       const r = await fetch(adresse, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ jeton: await auth.currentUser.getIdToken(), ...s }) });

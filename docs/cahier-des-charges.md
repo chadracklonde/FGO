@@ -453,6 +453,11 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 
 - Envoi immédiat à qui doit agir : dépense à approuver (Directeur exécutif, puis Président après l'avis), sortie d'un bien à approuver (même ordre), annulation de reçu ou de don à approuver, compte spécial ou virement à approuver, carte à valider, budget à transmettre, à examiner ou à approuver, décision stratégique à valider, activité à valider.
 - Une fois par jour : un résumé des messages et des sujets non lus.
+- Chaque e-mail contient un lien vers l'écran où agir : dépenses à approuver, paie, budget, activité du projet, fiche du bien, carte, comptes spéciaux, décisions du conseil, messages ou forum. Si la personne n'est pas connectée, l'application demande son mot de passe, puis ouvre cet écran.
+- Le lien n'approuve rien à lui seul : la personne lit la demande et décide dans l'application, avec ses droits. L'adresse ne contient ni nom, ni montant, ni numéro de reçu, au plus l'identifiant technique de l'objet.
+- Le relais compose le lien lui-même, avec l'adresse de la plateforme réglée chez lui. Personne ne peut lui faire envoyer un autre lien.
+- L'adresse du relais est fixée à la construction de l'application. Aucun profil, même le super administrateur, ne peut la changer depuis l'application ou la base.
+- Sans e-mail aujourd'hui, à voir seulement dans « À faire » et « Pour information » : dépense ou paie approuvée à payer, aide à demander ou à remettre, budget renvoyé à corriger, reçu manuel à vérifier, souche à photographier, opération à vérifier par le Trésorier général, fiche ou carte à préparer, décision rendue sur sa propre demande, délégation accordée. Le secrétaire général qui agit par délégation du Président ne reçoit pas les e-mails destinés au Président.
 - L'e-mail part quand l'appareil de l'auteur est connecté. Il ne reprend pas le contenu du message ni de montant.
 - Envoi par un relais Google Apps Script depuis un compte de la fondation, sans frais. Un compte Google ordinaire écrit à 100 destinataires par jour, un compte Google Workspace à 1 500 ([quotas](https://developers.google.com/apps-script/guides/services/quotas)). À essayer avant de s'y engager.
 

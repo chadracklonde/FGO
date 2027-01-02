@@ -349,6 +349,8 @@ service cloud.firestore {
             && request.resource.data.hauteur is number && request.resource.data.hauteur >= 20 && request.resource.data.hauteur <= 80
           : id == 'aide' ? regle() && request.resource.data.keys().hasOnly(['whatsapp']) && request.resource.data.whatsapp is string
             && request.resource.data.whatsapp.matches('^([+][1-9][0-9]{8,14})?$')
+          // L'adresse du relais d'e-mails est fixée à la construction : il reçoit le jeton de chaque personne.
+          : id == 'relais' ? false
           : id == 'remise' ? administre() && trace() : regle())
         && (!('miseEnService' in request.resource.data) || request.resource.data.miseEnService == '' || dateValide(request.resource.data.miseEnService));
     }

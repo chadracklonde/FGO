@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { BoutonAide } from "../composants/Aide";
 import { Logo } from "../composants/Logo";
 import { Mention } from "../composants/Mention";
-import { Lien } from "../composants/Route";
+import { Lien, useRoute } from "../composants/Route";
 import { adresseValide, ERREUR_ADRESSE } from "../donnees/adresse";
 import { auth } from "../donnees/firebase";
 
@@ -14,6 +14,9 @@ const MESSAGES: Record<string, string> = {
 };
 
 export function Connexion({ motif }: { motif?: string }) {
+  // L'écran demandé, par exemple depuis un e-mail, reste dans l'adresse : il s'ouvre après la connexion.
+  const { chemin, parametres } = useRoute();
+  const demande = parametres.size ? `${chemin}?${parametres}` : chemin;
   const [mail, setMail] = useState("");
   const [mdp, setMdp] = useState("");
   const [voir, setVoir] = useState(false);
@@ -57,6 +60,7 @@ export function Connexion({ motif }: { motif?: string }) {
             <Logo variante="complet" alt="Fondation Georges Okanda" className="embleme" />
             <form className="card" style={{ padding: 22 }} onSubmit={connecter} noValidate>
               <h2>Connexion</h2>
+              {demande !== "/" && <p className="note">L'écran demandé s'ouvrira après la connexion.</p>}
               {motif && <div className="al warn">{motif}</div>}
               <label className="f">
                 Adresse de la fondation
@@ -72,7 +76,7 @@ export function Connexion({ motif }: { motif?: string }) {
               </label>
               {erreur && <div className="al bad" role="alert">{erreur}</div>}
               <button type="submit" className="btn" disabled={attente}>Se connecter</button>
-              <Lien a="/mot-de-passe-oublie" className="chip lien">Mot de passe oublié</Lien>
+              <Lien a={demande === "/" ? "/mot-de-passe-oublie" : `/mot-de-passe-oublie?retour=${encodeURIComponent(demande)}`} className="chip lien">Mot de passe oublié</Lien>
             </form>
             <div className="al info">La première connexion sur un appareil demande internet. Ensuite, la saisie fonctionne hors ligne.</div>
           </div>

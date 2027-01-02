@@ -1,10 +1,11 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
-const relais = { adresse: "https://script.google.com/macros/s/essai/exec" as string | undefined };
+const ADRESSE = "https://script.google.com/macros/s/essai/exec";
 vi.mock("../../src/donnees/firebase", () => ({ db: {}, auth: { currentUser: { uid: "u", getIdToken: async () => "jeton" } } }));
-vi.mock("firebase/firestore", () => ({ doc: () => ({}), getDoc: async () => ({ data: () => relais }), waitForPendingWrites: async () => {} }));
-import { envoyerSignaux, signaler, signauxEnAttente } from "../../src/donnees/signaux";
+vi.mock("firebase/firestore", () => ({ waitForPendingWrites: async () => {} }));
+import { envoyerSignaux as envoyer, signaler, signauxEnAttente } from "../../src/donnees/signaux";
 
+const envoyerSignaux = (uid: string, adresse = ADRESSE) => envoyer(uid, adresse);
 const envoi = vi.fn();
 const repondre = (etat: string) => envoi.mockResolvedValue({ ok: true, json: async () => ({ etat }) });
 const connexion = (enLigne: boolean) => vi.spyOn(navigator, "onLine", "get").mockReturnValue(enLigne);
@@ -13,7 +14,6 @@ beforeEach(() => {
   localStorage.clear();
   envoi.mockReset();
   vi.stubGlobal("fetch", envoi);
-  relais.adresse = "https://script.google.com/macros/s/essai/exec";
   connexion(true);
 });
 
@@ -24,7 +24,7 @@ test("un signal part avec le jeton, puis quitte la file", async () => {
   await envoyerSignaux("u");
   expect(envoi).toHaveBeenCalledTimes(1);
   const [adresse, o] = envoi.mock.calls[0]!;
-  expect(adresse).toBe(relais.adresse);
+  expect(adresse).toBe(ADRESSE);
   // Un autre type de contenu demanderait une autorisation que le relais ne sait pas donner.
   expect(o.headers["Content-Type"]).toMatch(/^text\/plain/);
   expect(JSON.parse(o.body)).toEqual({ jeton: "jeton", type: "depense", id: "d1" });
@@ -47,19 +47,16 @@ test("hors ligne, relais en panne ou quota atteint : le signal attend", async ()
   expect(signauxEnAttente("u")).toEqual([]);
 });
 
-test("sans relais réglé, rien ne part et la file ne grossit pas", async () => {
-  relais.adresse = undefined;
+test("construite sans relais, l'application n'envoie rien et la file ne grossit pas", async () => {
   signaler("u", "message", "c1");
-  await envoyerSignaux("u");
+  await envoyer("u");
   expect(envoi).not.toHaveBeenCalled();
   expect(signauxEnAttente("u")).toEqual([]);
 });
 
 test("le jeton ne part que vers Google Apps Script, et pour la personne connectée", async () => {
-  relais.adresse = "https://script.google.com.exemple.org/exec";
   signaler("u", "message", "c1");
-  await envoyerSignaux("u");
-  relais.adresse = "https://script.google.com/macros/s/essai/exec";
+  await envoyerSignaux("u", "https://script.google.com.exemple.org/exec");
   signaler("autre", "message", "c1");
   await envoyerSignaux("autre");
   expect(envoi).not.toHaveBeenCalled();

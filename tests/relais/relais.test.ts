@@ -60,7 +60,7 @@ test("une dépense prévient qui peut l'approuver, sauf son auteur et les compte
   expect(signal("comptable", "depense", "d1")).toEqual({ etat: "envoye" });
   expect(destinataires()).toEqual(["directeur@exemple.org", "secretaire_general@exemple.org"]);
   expect(JSON.stringify(courriels)).not.toMatch(/Loyer|12345|123,45/);
-  expect(courriels[0]!.body).toContain("https://exemple.org");
+  expect(courriels[0]!.body).toContain("https://exemple.org/finances/approbations\n");
 });
 
 test("le même signal n'envoie rien la seconde fois ; une demande refaite écrit de nouveau", () => {
@@ -157,4 +157,62 @@ test("chaque étape prévient la personne qui doit agir, et elle seule", () => {
     expect(destinataires()).toEqual(roles.map((r) => `${r}@exemple.org`));
     expect(JSON.stringify(courriels)).not.toMatch(/Objet secret|Titre secret/);
   }
+});
+
+/** Adresses contenues dans les e-mails partis. */
+const liens = () => courriels.flatMap((c) => c.body.match(/https?:\S+/g) ?? []);
+const CAS: [type: string, chemin: string, donnees: Record<string, unknown>, lien: string][] = [
+  ["depense", "depenses/x1", {}, "/finances/approbations"], ["avis_depense", "avis_depenses/x1", {}, "/controle/seuil"],
+  ["paie", "paies/x1", {}, "/agents/paie"], ["avis_paie", "avis_paies/x1", {}, "/agents/paie"],
+  ["financement", "demandes_financement/x1", { projetId: "p1" }, "/projets/fiche?projet=p1"], ["avis_financement", "avis_financements/x1", {}, "/controle/seuil"],
+  ["sortie", "sorties/x1", { bienId: "b1" }, "/inventaire/bien?bien=b1"], ["avis_sortie", "avis_sorties/x1_2", {}, "/inventaire/bien?bien=x1"],
+  ["compte_special", "comptes_speciaux/x1", {}, "/finances/comptes"], ["virement", "virements/x1", {}, "/finances/comptes"],
+  ["budget", "budgets/x1", {}, "/finances/budget"], ["budget_transmis", "transmissions_budgets/x1", {}, "/finances/budget"], ["budget_avis", "avis_budgets/x1", {}, "/finances/budget"],
+  ["acte", "actes/x1", {}, "/conseil/decisions"], ["activite", "activites/x1", { projetId: "p1" }, "/projets/fiche?projet=p1"],
+  ["accompagnement", "accompagnements/x1", {}, "/beneficiaires/accompagnement"], ["formation", "formations/x1", {}, "/beneficiaires/formations"],
+  ["annulation", "annulations/x1", {}, "/versements"], ["annulation_finance", "demandes_finances/x1", {}, "/finances/approbations"],
+  ["carte", "cartes_membres/x1", { membreId: "m1" }, "/cartes?membre=m1"], ["carte_service", "cartes_service/x1", { agentId: "a1" }, "/agents/carte?agent=a1"],
+];
+const tous = () => { for (const r of ["president", "tresorier"]) base[`annuaire/${r}`] = { nom: r, email: `${r}@exemple.org`, role: r, actif: true }; };
+
+test.each(CAS)("%s : l'e-mail ouvre l'écran où agir, qui existe dans l'application", (type, chemin, donnees, lien) => {
+  tous();
+  base[chemin] = donnees;
+  expect(signal("comptable", type, chemin.split("/")[1]!)).toEqual({ etat: "envoye" });
+  expect(new Set(liens())).toEqual(new Set([`https://exemple.org${lien}`]));
+  expect(readFileSync("src/App.tsx", "utf8")).toContain(`"${lien.split("?")[0]}"`);
+});
+
+test("chaque type d'e-mail immédiat a son lien vérifié", () => {
+  const types = [...source.slice(source.indexOf("var IMMEDIATS"), source.indexOf("var QUOTIDIENS")).matchAll(/^ {2}(\w+): \{/gm)].map((m) => m[1]);
+  expect(CAS.map(([t]) => t).sort()).toEqual(types.sort());
+});
+
+test("personne ne peut faire envoyer un autre lien", () => {
+  base["activites/x1"] = { projetId: "https://pirate.test/" };
+  g.doPost({ postData: { contents: JSON.stringify({ jeton: jeton("comptable"), type: "activite", id: "x1", lien: "https://pirate.test", ecran: "https://pirate.test", adresse: "https://pirate.test" }) } });
+  expect(new Set(liens())).toEqual(new Set(["https://exemple.org/projets"]));
+});
+
+test.each(["", "http://exemple.org", "https://exemple.org@pirate.test", "https://exemple.org/autre?x=", "javascript:alert(1)"])("adresse de l'application mal réglée (%s) : l'e-mail part sans lien", (adresse) => {
+  proprietes.set("ADRESSE_APPLICATION", adresse);
+  expect(signal("comptable", "depense", "d1")).toEqual({ etat: "envoye" });
+  expect(liens()).toEqual([]);
+  expect(courriels[0]!.body).toContain("Ouvrez l'application");
+});
+
+test("une barre à la fin de l'adresse ne casse pas le lien", () => {
+  proprietes.set("ADRESSE_APPLICATION", "https://exemple.org/");
+  signal("comptable", "depense", "d1");
+  expect(liens()[0]).toBe("https://exemple.org/finances/approbations");
+});
+
+test("le résumé ouvre la messagerie ou le forum, selon ce qui reste à lire", () => {
+  signal("comptable", "message", "c1");
+  signal("comptable", "sujet", "s1");
+  g.resumer();
+  const de = (qui: string) => courriels.find((c) => c.to.startsWith(qui))!.body;
+  expect(de("directeur")).toContain("https://exemple.org/messages\n");
+  expect(de("directeur")).toContain("https://exemple.org/forum\n");
+  expect(de("secretaire_general")).not.toContain("/messages");
 });

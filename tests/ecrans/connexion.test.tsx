@@ -1,11 +1,13 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { retourInterne } from "../../src/composants/Route";
+import { MotDePasseOublie } from "../../src/ecrans/MotDePasseOublie";
 import { Connexion } from "../../src/ecrans/Connexion";
 
 const entrer = vi.hoisted(() => vi.fn());
 vi.mock("firebase/auth", () => ({ signInWithEmailAndPassword: entrer }));
-vi.mock("../../src/donnees/firebase", () => ({ auth: {} }));
+vi.mock("../../src/donnees/firebase", () => ({ auth: {}, db: {} }));
 beforeEach(() => { entrer.mockReset().mockResolvedValue(undefined); });
 afterEach(cleanup);
 
@@ -45,4 +47,20 @@ test("le formulaire contrôle l'adresse, affiche le motif et connecte", async ()
   await userEvent.type(adresse, "demo@exemple.org");
   await userEvent.click(screen.getByRole("button", { name: "Se connecter" }));
   expect(entrer).toHaveBeenCalledWith({}, "demo@exemple.org", "exemple123");
+});
+
+test("un lien reçu par e-mail garde sa destination pendant la connexion, même après « Mot de passe oublié »", async () => {
+  history.replaceState(null, "", "/projets/fiche?projet=p1");
+  const { unmount } = render(<Connexion />);
+  screen.getByText("L'écran demandé s'ouvrira après la connexion.");
+  await userEvent.click(screen.getByRole("link", { name: "Mot de passe oublié" }));
+  unmount();
+  render(<MotDePasseOublie />);
+  await userEvent.click(screen.getByRole("link", { name: "Retour à la connexion" }));
+  expect(location.pathname + location.search).toBe("/projets/fiche?projet=p1");
+  history.replaceState(null, "", "/");
+});
+
+test.each([null, "", "https://pirate.test", "//pirate.test", "/\\pirate.test", "javascript:alert(1)"])("une destination étrangère (%s) ramène à l'accueil", (r) => {
+  expect(retourInterne(r)).toBe("/");
 });

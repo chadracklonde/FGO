@@ -1,10 +1,10 @@
-import { arrayUnion, doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { arrayUnion, doc, getDoc, runTransaction, serverTimestamp, setDoc, type WriteBatch } from "firebase/firestore";
 import { formatDate } from "../domaine/mois";
 import type { Utilisateur } from "../domaine/roles";
-import { NATURES, numeroDeBeneficiaire, numeroDeDossier, type Accompagnement, type ActiviteSociale, type Aide, type AssociationFeminine, type Beneficiaire, type DossierSensible, type Formation, type StatistiquesSociales } from "../domaine/social";
+import { NATURES, numeroDeBeneficiaire, numeroDeDossier, type Accompagnement, type ActiviteSociale, type Aide, type AssociationFeminine, type Beneficiaire, type DossierInscrit, type DossierSensible, type Formation, type StatistiquesSociales } from "../domaine/social";
 import { prochainNumero } from "./appareil";
 import { auNom } from "./assistance";
-import { ecrireEnLigne, envoyerLot, nouvelId } from "./envoi";
+import { envoyerLot, exigerConnexion, inscrire, nouvelId } from "./envoi";
 import { db } from "./firebase";
 import { signaler } from "./signaux";
 
@@ -80,31 +80,43 @@ export function validerActiviteSociale(u: Utilisateur, genre: ActiviteSociale, x
     lot.set(doc(db, "validations_sociales", x.id), { genre, valide, motif: motif.trim(), rang: x.rang, ...signe(u), ...lien }));
 }
 
-// --- Dossiers d'enfants et de familles : jamais de contenu dans la liste des envois ni au journal, seulement le numéro.
+// --- Dossiers d'enfants et de familles. Une transaction lit et écrit au serveur sans rien garder sur l'appareil :
+// ni copie locale, ni file d'attente. Le journal ne cite que le numéro.
 
-export function ouvrirDossier(u: Utilisateur, d: Pick<DossierSensible, "type" | "nom" | "motif" | "tuteur" | "ouvertLe">): void {
+async function enDirect(u: Utilisateur, action: string, d: { id: string; numero?: string }, remplir: (lot: WriteBatch) => string | void): Promise<void> {
+  exigerConnexion();
+  await runTransaction(db, async (t) => {
+    const numero = remplir(t as unknown as WriteBatch) ?? d.numero!;
+    inscrire(t, nouvelId(), { uid: u.uid, action, objet: `dossiers_sensibles/${d.id}`, detail: `Dossier ${numeroDeDossier({ numero })}` });
+  }, { maxAttempts: 1 });
+}
+const chemins = (id: string) => [doc(db, "dossiers_sensibles", id), doc(db, "registre_dossiers", id)] as const;
+
+export function creerDossier(u: Utilisateur, d: Pick<DossierSensible, "type" | "nom" | "motif" | "tuteur" | "ouvertLe">): Promise<void> {
   const id = nouvelId();
-  const trace = { uid: u.uid, action: "dossier sensible créé", objet: `dossiers_sensibles/${id}`, resume: "Dossier sensible" };
-  void envoyerLot(trace, (lot) => {
+  const [dossier, registre] = chemins(id);
+  return enDirect(u, "dossier sensible créé", { id }, (lot) => {
     const numero = prochainNumero(lot, u.uid, "dossier", id);
-    trace.resume = `Dossier ${numeroDeDossier({ numero })}`;
-    lot.set(doc(db, "dossiers_sensibles", id), { ...d, numero, closLe: null, notes: [], creePar: u.uid, creeLe: serverTimestamp() });
+    lot.set(dossier, { ...d, numero, closLe: null, notes: [], creePar: u.uid, creeLe: serverTimestamp() });
+    lot.set(registre, { numero, type: d.type, ouvertLe: d.ouvertLe, closLe: null });
+    return numero;
   });
 }
 
-/** Chaque ouverture d'un dossier s'inscrit au journal avant que le dossier s'affiche. */
-export const noterOuverture = (u: Utilisateur, d: Pick<DossierSensible, "id" | "numero">): Promise<void> =>
-  ecrireEnLigne({ uid: u.uid, action: "dossier sensible consulté", objet: `dossiers_sensibles/${d.id}`, detail: `Dossier ${numeroDeDossier(d)}` }, () => {});
-
-export function ajouterNoteSensible(u: Utilisateur, d: DossierSensible, date: string, texte: string): void {
-  void envoyerLot({ uid: u.uid, action: "note ajoutée à un dossier sensible", objet: `dossiers_sensibles/${d.id}`, resume: `Dossier ${numeroDeDossier(d)}` }, (lot) =>
-    lot.update(doc(db, "dossiers_sensibles", d.id), { notes: arrayUnion({ date, texte: texte.trim(), parNom: u.nom }) }));
+/** L'ouverture s'inscrit au journal, puis le dossier est lu. */
+export async function ouvrirDossier(u: Utilisateur, d: DossierInscrit): Promise<DossierSensible> {
+  await enDirect(u, "dossier sensible consulté", d, () => {});
+  const lu = await runTransaction(db, (t) => t.get(chemins(d.id)[0]));
+  if (!lu.exists()) throw new Error("Ce dossier n'existe plus.");
+  return { ...lu.data(), id: d.id } as DossierSensible;
 }
 
-export function cloreDossier(u: Utilisateur, d: DossierSensible, closLe: string | null): void {
-  void envoyerLot({ uid: u.uid, action: closLe ? "dossier sensible clos" : "dossier sensible rouvert", objet: `dossiers_sensibles/${d.id}`, resume: `Dossier ${numeroDeDossier(d)}` }, (lot) =>
-    lot.update(doc(db, "dossiers_sensibles", d.id), { closLe }));
-}
+export type NoteSensible = DossierSensible["notes"][number];
+export const ajouterNoteSensible = (u: Utilisateur, d: DossierInscrit, note: NoteSensible): Promise<void> =>
+  enDirect(u, "note ajoutée à un dossier sensible", d, (lot) => void lot.update(chemins(d.id)[0], { notes: arrayUnion(note) }));
+
+export const cloreDossier = (u: Utilisateur, d: DossierInscrit, closLe: string | null): Promise<void> =>
+  enDirect(u, closLe ? "dossier sensible clos" : "dossier sensible rouvert", d, (lot) => { for (const c of chemins(d.id)) lot.update(c, { closLe }); });
 
 /** Totaux sans nom pour le Président. Sans ligne de journal : ce sont des chiffres recopiés. */
 export const publierStatistiques = (s: StatistiquesSociales): Promise<void> => setDoc(doc(db, "statistiques_sociales", String(s.annee)), { ...s, le: serverTimestamp() });

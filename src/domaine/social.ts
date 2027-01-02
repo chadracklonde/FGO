@@ -99,6 +99,9 @@ export interface DossierSensible {
   creeLe: number;
 }
 
+/** Ce qui s'affiche d'un dossier avant son ouverture : ni nom, ni motif. */
+export type DossierInscrit = Pick<DossierSensible, "id" | "numero" | "type" | "ouvertLe" | "closLe">;
+
 /** Nombre entier saisi, vide compris comme zéro. */
 export const lireEntier = (t: string): number | null => (/^\d{0,6}$/.test(t.trim()) ? Number(t.trim()) : null);
 

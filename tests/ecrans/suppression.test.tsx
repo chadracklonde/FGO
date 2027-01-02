@@ -1,6 +1,7 @@
 import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ASSOCIATION_DE_DEPART } from "../../src/domaine/association";
 import { assistanceDe, motifDIntervention, ouvrirSession } from "../../src/donnees/assistance";
 import { Suppression } from "../../src/ecrans/parametres/Suppression";
 import { afficher } from "./outils";
@@ -40,4 +41,14 @@ test("la remise à zéro demande un motif et la phrase exacte", async () => {
   expect(faux.remettreAZero).toHaveBeenCalledOnce();
   expect(motifDIntervention("u1")).toBe("Fin des essais");
   expect(assistanceDe("u1")).toBeNull();
+});
+
+test("dès la mise en service, la remise à zéro est fermée et une suppression reste petite", async () => {
+  faux.rassembler.mockResolvedValue(Array.from({ length: 51 }, (_, i) => `versements/v${i}`));
+  afficher(<Suppression />, "superadmin", { association: { ...ASSOCIATION_DE_DEPART, miseEnService: "2026-01-01" } });
+  expect(screen.getByText(/Fermée depuis la mise en service/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Effacer toutes les données" })).toBeNull();
+  await cliquer(/^Choisir/);
+  expect(await screen.findByText(/Trop de documents dépendent/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Supprimer définitivement" })).toHaveProperty("disabled", true);
 });

@@ -1,11 +1,12 @@
 import { useState } from "react";
+import { useAction } from "../../composants/action";
 import { annoncer } from "../../composants/Annonce";
 import { Lien } from "../../composants/Route";
 import { aujourdhui } from "../../domaine/mois";
 import { peutVoirBeneficiaires, peutVoirChiffresSociaux } from "../../domaine/roles";
-import { lireEntier, numeroDeBeneficiaire, numeroDeDossier, SITUATIONS, type AssociationFeminine, type DossierSensible } from "../../domaine/social";
+import { lireEntier, numeroDeBeneficiaire, SITUATIONS, type AssociationFeminine, type DossierSensible } from "../../domaine/social";
 import { useMagasin } from "../../donnees/magasin";
-import { enregistrerAssociationFeminine, enregistrerBeneficiaire, ouvrirDossier } from "../../donnees/social";
+import { enregistrerAssociationFeminine, enregistrerBeneficiaire, creerDossier } from "../../donnees/social";
 import { Chiffres, leJour, Ligne, Puces, useChamps, useMessage } from "../modules/commun";
 import { CadreSocial, totaux, type Social } from "./commun";
 
@@ -48,24 +49,24 @@ function Personnes({ d }: { d: Social }) {
   const [nombre, setNombre] = useState(PAR_PAGE);
   const message = useMessage();
   const cherche = simplifier(q.trim());
-  const rows = [
-    ...d.beneficiaires.map((b) => ({ cle: b.id, nom: b.nom, numero: numeroDeBeneficiaire(b), situation: b.situation, association: d.associations.find((a) => a.id === b.associationId)?.nom ?? "", sensible: false, a: `/beneficiaires/fiche?beneficiaire=${b.id}` })),
-    ...(d.dossiers ?? []).filter((x) => !x.closLe).map((x) => ({ cle: x.id, nom: x.nom || "Sans nom", numero: numeroDeDossier(x), situation: x.type === "enfant" ? "Enfant" : "Famille", association: "", sensible: true, a: `/beneficiaires/dossiers` })),
-  ].filter((r) => !cherche || simplifier(`${r.nom} ${r.numero}`).includes(cherche)).sort((a, b) => a.nom.localeCompare(b.nom));
+  const suivis = d.dossiers?.filter((x) => !x.closLe).length ?? 0;
+  const rows = d.beneficiaires.map((b) => ({ cle: b.id, nom: b.nom, numero: numeroDeBeneficiaire(b), situation: b.situation, association: d.associations.find((a) => a.id === b.associationId)?.nom ?? ""}))
+    .filter((r) => !cherche || simplifier(`${r.nom} ${r.numero}`).includes(cherche)).sort((a, b) => a.nom.localeCompare(b.nom));
   return (
     <>
       <div className="card">
         <label className="f">Rechercher<input type="search" placeholder="Nom ou numéro" value={q} onChange={(e) => { setQ(e.target.value); setNombre(PAR_PAGE); }} /></label>
         <div className="mt"><b className="num">{rows.length} fiche{rows.length > 1 ? "s affichées" : " affichée"}</b>{!form && <button type="button" className="btn s" onClick={() => { setForm(true); message.effacer(); }}>Nouveau bénéficiaire</button>}</div>
         {message.affiche}
+        {d.dossiers && <div className="mt"><span className="note">Dossiers sensibles suivis : {suivis}. Ils ne sont pas dans cette liste.</span><Lien a="/beneficiaires/dossiers" className="chip">Dossiers sensibles</Lien></div>}
       </div>
       {form && <Nouveau fini={(texte) => { setForm(false); if (texte) message.ok(texte); }} />}
       <div className="card">
         {!rows.length && <p>Aucune fiche.</p>}
         {rows.slice(0, nombre).map((r) => (
           <div className="ligne8" key={r.cle}>
-            <div className="mt"><b>{r.nom}</b><span className={`tag ${r.sensible ? "bad" : ""}`}>{r.sensible ? "Dossier sensible" : "Ordinaire"}</span></div>
-            <div className="mt"><span className="note">{[r.numero, r.situation, r.association].filter(Boolean).join(", ")}</span><Lien a={r.a} className="chip" titre={`${r.sensible ? "Dossiers" : "Fiche"} : ${r.nom}`}>{r.sensible ? "Dossiers" : "Fiche"}</Lien></div>
+            <div className="mt"><b>{r.nom}</b><span className="tag">Ordinaire</span></div>
+            <div className="mt"><span className="note">{[r.numero, r.situation, r.association].filter(Boolean).join(", ")}</span><Lien a={`/beneficiaires/fiche?beneficiaire=${r.cle}`} className="chip" titre={`Fiche : ${r.nom}`}>Fiche</Lien></div>
           </div>
         ))}
         {rows.length > nombre && <button type="button" className="btn s" onClick={() => setNombre(nombre + PAR_PAGE)}>Afficher la suite ({rows.length - nombre})</button>}
@@ -77,6 +78,7 @@ function Personnes({ d }: { d: Social }) {
 function Nouveau({ fini }: { fini: (texte?: string) => void }) {
   const { utilisateur: u } = useMagasin();
   const message = useMessage();
+  const { lancer, attente, avis } = useAction();
   // Le super administrateur n'ouvre pas de dossier sensible.
   const ouvre = u.role !== "superadmin";
   const { s, lier } = useChamps({ nom: "", situation: "", type: "enfant", motif: "", tuteur: "" }, message.effacer);
@@ -90,9 +92,10 @@ function Nouveau({ fini }: { fini: (texte?: string) => void }) {
       ...(sensible && !s.motif.trim() ? ["Écrivez le motif."] : []),
       ...(!ouvre && orphelin ? ["Un dossier d'enfant s'ouvre par la Chargée Genre ou le Directeur exécutif."] : []),
     ])) return;
-    if (sensible) ouvrirDossier(u, { type: s.type as DossierSensible["type"], nom: s.nom.trim(), motif: s.motif.trim(), tuteur: s.tuteur.trim(), ouvertLe: aujourdhui() });
-    else enregistrerBeneficiaire(u, { nom: s.nom.trim(), situation: s.situation, dateNaissance: null, sexe: "", adresse: "", telephone: "", associationId: null, membreId: null, besoins: "" });
-    fini(sensible ? "Dossier sensible enregistré." : "Fiche enregistrée. Ouvrez-la pour la compléter.");
+    // Un dossier sensible s'enregistre au serveur, jamais sur l'appareil : la saisie reste à l'écran jusqu'à sa réponse.
+    if (sensible) return void lancer(() => creerDossier(u, { type: s.type as DossierSensible["type"], nom: s.nom.trim(), motif: s.motif.trim(), tuteur: s.tuteur.trim(), ouvertLe: aujourdhui() }), "").then((fait) => fait && fini("Dossier sensible enregistré."));
+    enregistrerBeneficiaire(u, { nom: s.nom.trim(), situation: s.situation, dateNaissance: null, sexe: "", adresse: "", telephone: "", associationId: null, membreId: null, besoins: "" });
+    fini("Fiche enregistrée. Ouvrez-la pour la compléter.");
   }
   return (
     <div className="card">
@@ -108,11 +111,13 @@ function Nouveau({ fini }: { fini: (texte?: string) => void }) {
             <label className="f">Dossier<select {...lier("type")}><option value="enfant">Enfant</option><option value="famille">Famille</option></select></label>
             <label className="f">Tuteur ou responsable<input maxLength={300} autoComplete="off" {...lier("tuteur")} /></label>
           </div>
+          <p className="note">L'enregistrement demande une connexion. Rien de ce dossier n'est gardé sur l'appareil.</p>
           <label className="f">Motif du suivi<textarea maxLength={4000} {...lier("motif")} /></label>
         </>
       )}
       {message.affiche}
-      <div className="row" style={{ gap: 8 }}><button type="button" className="btn" onClick={enregistrer}>Enregistrer</button><button type="button" className="btn s" onClick={() => fini()}>Renoncer</button></div>
+      {avis}
+      <div className="row" style={{ gap: 8 }}><button type="button" className="btn" disabled={attente} onClick={enregistrer}>Enregistrer</button><button type="button" className="btn s" onClick={() => fini()}>Renoncer</button></div>
     </div>
   );
 }

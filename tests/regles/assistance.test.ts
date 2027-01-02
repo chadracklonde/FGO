@@ -187,6 +187,29 @@ test("exemption : au nom du directeur, avec d'autres changements de la fiche s'i
   await refuse(updateDoc(doc(en(env, "secretaire"), "membres/m1"), { assistance: deleteField() }));
 });
 
+test("une modification qui change toute la fiche, sa photo et sa carte passe", async () => {
+  await semer(env, { ...APPAREILS, "membres/m1": ficheTest(), "parametres/association": { miseEnService: "2026-06-01" }, "categories/honneur": { nom: "Honneur", active: true }, [`cartes_membres/${code}`]: { membreId: "m1", active: true }, [`cartes/${code}`]: { numero: "A-000001", nom: "ESSAI", active: true } });
+  oublier();
+  const m = { id: "m1", ...ficheTest() } as unknown as Membre;
+  const mois = moisDe(aujourdhui());
+  modifierMembre(aider(env, "directeur").uid, m, {
+    nom: "AUTRE", postnom: "B", prenom: "C", telephone: "+243 900 000 001", adresse: "Rue fictive", email: "c@exemple.org", profession: "x", dateNaissance: "1990-01-01", situations: ["Autre"],
+    statut: "suspendu", sansCotisation: [...m.sansCotisation, { de: mois, a: null }], categories: [...m.categories, { categorieId: "honneur", depuis: ajouterMois(mois, 1) }],
+    exemptions: [{ de: mois, a: ajouterMois(mois, 2) }], ancien: true, dateAdhesion: "2026-01-10", adhesionCents: 300, reprises: [{ type: "adhesion", cents: 300, date: "2026-01-10" }], premierMoisDu: "2026-02",
+  }, { photo: image, carte: { code, avant: { numero: "A-000001", nom: "ESSAI", active: true }, apres: { numero: "A-000001", nom: "AUTRE", active: false } } });
+  await ok();
+  expect(await lire("membres/m1")).toMatchObject({ nom: "AUTRE", statut: "suspendu", ancien: true, pour: "directeur" });
+  expect(await lire(`cartes/${code}`)).toMatchObject({ nom: "AUTRE", active: false });
+  // Le retour du membre, avec une nouvelle catégorie et une adhésion corrigée.
+  const suspendu = { ...m, ...(await lire("membres/m1")) } as Membre;
+  modifierMembre(aider(env, "directeur").uid, suspendu, {
+    nom: "ESSAI", statut: "actif", sansCotisation: [{ de: mois, a: mois }], categories: [...m.categories, { categorieId: "honneur", depuis: ajouterMois(mois, 2) }],
+    exemptions: [], dateAdhesion: "2026-02-10", adhesionCents: 400, reprises: [{ type: "adhesion", cents: 400, date: "2026-02-10" }], premierMoisDu: "2026-03",
+  }, { photo: image });
+  await ok();
+  expect(await lire("membres/m1")).toMatchObject({ nom: "ESSAI", statut: "actif", adhesionCents: 400, exemptions: [] });
+});
+
 const saisie = { rubrique: "loyer", libelle: "Loyer", beneficiaire: "", montant: 20000, devise: "USD" as const, taux: 2800, tauxConfirme: true, date: "2026-12-01" };
 test("dépense : saisie et décidée au nom d'une personne, y compris ce que le super admin a saisi", async () => {
   saisirDepense(comme(env, "admin"), saisie, image); await non();

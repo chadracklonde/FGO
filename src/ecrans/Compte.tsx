@@ -3,7 +3,7 @@ import { Coquille, entreeDesParametres } from "../composants/Coquille";
 import { Lien } from "../composants/Route";
 import { formatDate, formatInstant } from "../domaine/mois";
 import { LIBELLES, peutVoirDossiersSensibles } from "../domaine/roles";
-import { changerMotDePasse, seDeconnecter } from "../donnees/compte";
+import { changerMotDePasse, envoyerAvantDeSortir, seDeconnecter } from "../donnees/compte";
 import { useMagasin } from "../donnees/magasin";
 
 const VIDE = { actuel: "", nouveau: "", confirmation: "" };
@@ -15,6 +15,13 @@ export function Compte() {
   const [attente, setAttente] = useState(false);
   const [alerte, setAlerte] = useState(false);
   const n = saisies.filter((s) => s.etat === "attente").length;
+
+  // Pour qui suit les enfants et les familles, la copie gardée sur l'appareil disparaît à la déconnexion.
+  const efface = peutVoirDossiersSensibles(u);
+  async function sortir() {
+    if (efface ? await envoyerAvantDeSortir(u.uid) : n) return setAlerte(true);
+    await seDeconnecter(efface ? u.uid : undefined);
+  }
 
   async function changer(e: FormEvent) {
     e.preventDefault();
@@ -64,11 +71,11 @@ export function Compte() {
             <p>{n ? `${n} saisie${n > 1 ? "s sont" : " est"} en attente d'envoi sur cet appareil.` : "Toutes les saisies de cet appareil sont envoyées."}</p>
             {alerte && n > 0 ? (
               <>
-                <div className="al warn">{n > 1 ? "Elles n'existent" : "Elle n'existe"} que sur cet appareil. Attendez l'envoi avant de vous déconnecter.</div>
-                <button type="button" className="btn s" onClick={() => void seDeconnecter()}>Se déconnecter quand même</button>
+                <div className="al warn">{n > 1 ? "Elles n'existent" : "Elle n'existe"} que sur cet appareil. Attendez l'envoi avant de vous déconnecter.{efface && " La copie gardée ici s'efface à la déconnexion : ce qui n'est pas envoyé sera perdu."}</div>
+                <button type="button" className="btn s" onClick={() => void seDeconnecter(efface ? u.uid : undefined)}>Se déconnecter quand même</button>
               </>
             ) : (
-              <button type="button" className="btn s" onClick={() => (n ? setAlerte(true) : void seDeconnecter(peutVoirDossiersSensibles(u)))}>Se déconnecter</button>
+              <button type="button" className="btn s" onClick={() => void sortir()}>Se déconnecter</button>
             )}
           </div>
         </div>

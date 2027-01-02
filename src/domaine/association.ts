@@ -66,6 +66,9 @@ export function titreDe(u: Pick<Utilisateur, "nom" | "role">, signataires: Assoc
 
 export const fonctionComplete = (s: { fonction: string; interim: boolean }): string => s.fonction + (s.interim ? " a.i." : "");
 
+/** Dès ce jour, plus de remise à zéro ni de suppression de masse, et la date ne change plus. Les règles font le même contrôle. */
+export const estEnService = (a: Pick<Association, "miseEnService">, jour: string): boolean => !!dateDeMiseEnService(a) && dateDeMiseEnService(a) <= jour;
+
 /** Date de mise en service, ou vide si elle manque ou si elle est mal saisie dans la console. */
 export function dateDeMiseEnService(a: Pick<Association, "miseEnService">): string {
   const d: unknown = a.miseEnService;

@@ -1,3 +1,4 @@
+import { ASSOCIATION_DE_DEPART } from "../../src/domaine/association";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -78,6 +79,12 @@ test("le super admin règle le sceau, pas la signature d'une autre personne", as
   afficher(<Signature />, "superadmin");
   expect(await screen.findByLabelText("Choisir une image, sceau")).toBeTruthy();
   expect(screen.queryByLabelText("Choisir une image, ma signature")).toBeNull();
+});
+
+test("identité : la date de mise en service atteinte ne change plus", () => {
+  afficher(<Identite />, "superadmin", { association: { ...ASSOCIATION_DE_DEPART, miseEnService: "2026-01-01" } });
+  expect(screen.getByLabelText("Date de mise en service")).toHaveProperty("disabled", true);
+  expect(screen.getByText(/la date ne change plus/)).toBeTruthy();
 });
 
 test("identité : mise en service et signataire sont enregistrés", async () => {

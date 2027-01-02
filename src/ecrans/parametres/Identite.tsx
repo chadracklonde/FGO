@@ -4,8 +4,8 @@ import { useNumeroDAide } from "../../composants/Aide";
 import { SITE } from "../../composants/CodeQr";
 import { Logo } from "../../composants/Logo";
 import { numeroDAide } from "../../domaine/aide";
-import { fonctionComplete, type Association } from "../../domaine/association";
-import { formatDate } from "../../domaine/mois";
+import { estEnService, fonctionComplete, type Association } from "../../domaine/association";
+import { aujourdhui, formatDate } from "../../domaine/mois";
 import { peutRegler } from "../../domaine/roles";
 import { reduireImage } from "../../donnees/images";
 import { useMagasin } from "../../donnees/magasin";
@@ -28,6 +28,7 @@ function Formulaire() {
   const { lancer, attente, avis, refuser, effacer } = useAction();
   const a = { ...association, ...f };
   const ecrit = peutRegler(u);
+  const enService = estEnService(association, aujourdhui());
   const poser = (x: Partial<Association>) => { setF({ ...f, ...x }); effacer(); };
 
   async function choisirLogo(fichier: File | undefined) {
@@ -72,8 +73,11 @@ function Formulaire() {
         <div className="col">
           <div className="card fort">
             <h2>Mise en service</h2>
-            <label className="f">Date de mise en service<input type="date" value={a.miseEnService} onChange={(e) => poser({ miseEnService: e.target.value })} /></label>
+            <label className="f">Date de mise en service<input type="date" disabled={enService} value={a.miseEnService} onChange={(e) => poser({ miseEnService: e.target.value })} /></label>
             <div className={`al ${a.miseEnService ? "ok" : "warn"}`}>{a.miseEnService ? `Les membres dont l'adhésion est antérieure au ${formatDate(a.miseEnService)} sont des anciens membres.` : "Date non réglée : aucun ancien membre ne peut être enregistré."}</div>
+            {enService ? <p className="note">La fondation est en service : la date ne change plus, et la remise à zéro est fermée.</p>
+              : estEnService(a, aujourdhui()) ? <div className="al warn">Cette date est déjà atteinte. Une fois enregistrée, elle ne pourra plus changer et la remise à zéro sera fermée. Effacez les essais avant.</div>
+                : <p className="note">À partir de cette date, la remise à zéro est fermée, une suppression se limite à quelques documents et la date ne change plus. Effacez les essais avant.</p>}
             <p className="note">Un ancien membre a une date d'adhésion antérieure à cette date. Lui seul peut avoir un montant d'adhésion différent du tarif. Réglage réservé aux administrateurs.</p>
           </div>
           <div className="card">

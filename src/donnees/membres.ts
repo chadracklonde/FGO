@@ -65,12 +65,18 @@ export interface SuiteDeModification {
   carte?: { code: string; avant: CartePublique; apres: CartePublique };
 }
 
-/** Modifie seulement les champs changés ; le journal garde les anciennes valeurs, et la copie publique suit. */
+/** Modifie seulement les champs changés ; le journal garde les anciennes valeurs, et la copie publique suit. Une exemption jointe à d'autres changements fait deux envois. */
 export function modifierMembre(uid: string, m: Membre, champs: Partial<Omit<Membre, "id" | "numero" | "creePar">>, { photo, carte }: SuiteDeModification = {}): void {
   // Le numéro n'est remis en forme que s'il change : une modification sans rapport ne le touche pas.
   const saisis = champs.telephone !== undefined && champs.telephone !== m.telephone ? { ...champs, telephone: telephoneMisEnForme(champs.telephone) } : champs;
   const change = Object.entries(saisis).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(m[k as keyof Membre]));
   if (!change.length && !photo) return;
+  // L'exemption part seule : avec toute la fiche, les règles dépasseraient leur limite de calcul et refuseraient l'envoi.
+  if (change.length > 1 && change.some(([k]) => k === "exemptions")) {
+    const { exemptions, ...reste } = champs;
+    modifierMembre(uid, m, { exemptions: exemptions! });
+    return modifierMembre(uid, { ...m, exemptions: exemptions! }, reste, { photo, carte });
+  }
   const exemption = champs.exemptions && (champs.exemptions.length > (m.exemptions ?? []).length ? "exemption accordée" : "exemption retirée");
   void envoyerLot(
     {

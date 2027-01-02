@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { aujourdhui } from "../../domaine/mois";
 import { peutVoirBeneficiaires, peutVoirChiffresSociaux, peutVoirDossiersSensibles, type Utilisateur } from "../../domaine/roles";
-import { sansLesRenvoyees, statistiquesSociales, type Accompagnement, type Aide, type AssociationFeminine, type Beneficiaire, type DossierSensible, type Formation, type StatistiquesSociales, type ValidationSociale } from "../../domaine/social";
+import { sansLesRenvoyees, statistiquesSociales, type Accompagnement, type Aide, type AssociationFeminine, type Beneficiaire, type DossierInscrit, type Formation, type StatistiquesSociales, type ValidationSociale } from "../../domaine/social";
 import { useListe } from "../../donnees/administration";
 import { useMagasin } from "../../donnees/magasin";
 import { publierStatistiques } from "../../donnees/social";
@@ -15,7 +15,7 @@ export interface Social {
   formations: Formation[];
   validations: ValidationSociale[];
   /** `null` pour qui n'a pas le droit de les lire : rien n'est demandé au serveur. */
-  dossiers: DossierSensible[] | null;
+  dossiers: DossierInscrit[] | null;
   statistiques: (StatistiquesSociales & { id: string })[];
 }
 
@@ -29,7 +29,7 @@ function useSocial(u: Utilisateur): Social | null {
   const { liste: accompagnements } = useListe<Accompagnement>(noms ? "accompagnements" : null);
   const { liste: formations } = useListe<Formation>(noms ? "formations" : null);
   const { liste: validations } = useListe<ValidationSociale>(noms ? "validations_sociales" : null);
-  const { liste: dossiers } = useListe<DossierSensible>(sensible ? "dossiers_sensibles" : null);
+  const { liste: dossiers } = useListe<DossierInscrit>(sensible ? "registre_dossiers" : null);
   if (!statistiques) return null;
   if (!noms) return { beneficiaires: [], associations: [], aides: [], accompagnements: [], formations: [], validations: [], dossiers: null, statistiques };
   return beneficiaires && associations && aides && accompagnements && formations && validations && (dossiers || !sensible)

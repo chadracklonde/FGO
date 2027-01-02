@@ -7,7 +7,7 @@ import { MotDePasseOublie } from "../../src/ecrans/MotDePasseOublie";
 import { Refusees } from "../../src/ecrans/Refusees";
 import { afficher, membre } from "./outils";
 
-const faux = vi.hoisted(() => ({ envoyerLien: vi.fn(), changerMotDePasse: vi.fn(), seDeconnecter: vi.fn(), renvoyerVersement: vi.fn(), renvoyerFiche: vi.fn(), abandonnerSaisie: vi.fn() }));
+const faux = vi.hoisted(() => ({ envoyerAvantDeSortir: vi.fn(), envoyerLien: vi.fn(), changerMotDePasse: vi.fn(), seDeconnecter: vi.fn(), renvoyerVersement: vi.fn(), renvoyerFiche: vi.fn(), abandonnerSaisie: vi.fn() }));
 vi.mock("../../src/donnees/compte", () => faux);
 vi.mock("../../src/donnees/reprise", () => faux);
 beforeEach(() => { Object.values(faux).forEach((f) => f.mockReset().mockResolvedValue(undefined)); });
@@ -55,6 +55,16 @@ test("se déconnecter avec des saisies en attente demande une confirmation", asy
   expect(faux.seDeconnecter).not.toHaveBeenCalled();
   await cliquer("Se déconnecter quand même");
   expect(faux.seDeconnecter).toHaveBeenCalledTimes(1);
+});
+
+test("la chargée genre : l'envoi est attendu, puis la perte annoncée avant d'effacer la copie", async () => {
+  faux.envoyerAvantDeSortir.mockResolvedValue(1);
+  afficher(<Compte />, "chargee_genre", { saisies: [{ ...refusee, etat: "attente" }] });
+  await userEvent.click(screen.getAllByRole("button", { name: "Se déconnecter" }).at(-1)!);
+  expect(screen.getByText(/ce qui n'est pas envoyé sera perdu/)).toBeTruthy();
+  expect(faux.seDeconnecter).not.toHaveBeenCalled();
+  await cliquer("Se déconnecter quand même");
+  expect(faux.seDeconnecter).toHaveBeenCalledWith("u1");
 });
 
 test("une saisie refusée se corrige puis se renvoie", async () => {

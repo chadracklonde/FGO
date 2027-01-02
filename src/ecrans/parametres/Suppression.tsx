@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useAction } from "../../composants/action";
 import { Lien } from "../../composants/Route";
+import { estEnService } from "../../domaine/association";
+import { aujourdhui, formatDate } from "../../domaine/mois";
 import { simplifier } from "../../domaine/recherche";
 import { peutSupprimer } from "../../domaine/roles";
-import { CONFIRMATION_REMISE, controlerRemise, GENRES, supprimableSeule, type Genre } from "../../domaine/suppression";
+import { CONFIRMATION_REMISE, controlerRemise, GENRES, PLAFOND_EN_SERVICE, supprimableSeule, type Genre } from "../../domaine/suppression";
 import { useListe } from "../../donnees/administration";
 import { definirMotif, useAssistance } from "../../donnees/assistance";
 import { useMagasin } from "../../donnees/magasin";
@@ -14,22 +16,29 @@ export const Suppression = () => <Cadre titre="Suppression" chemin="/parametres/
 
 function Contenu() {
   const [genre, setGenre] = useState(0);
+  const { association } = useMagasin();
+  const enService = estEnService(association, aujourdhui());
   return (
     <>
       <div className="al warn">Une suppression est définitive. Le journal garde son auteur, son motif et la liste des documents. Pour une erreur de gestion courante, préférez l'annulation.</div>
       <div className="card">
         <h2>Supprimer un élément</h2>
         <label className="f">Que supprimer ?<select value={genre} onChange={(e) => setGenre(Number(e.target.value))}>{GENRES.map((g, i) => <option key={g.nom} value={i}>{g.nom}</option>)}</select></label>
-        <Choisir key={genre} g={GENRES[genre]!} />
+        <Choisir key={genre} g={GENRES[genre]!} plafond={enService ? PLAFOND_EN_SERVICE : Infinity} />
       </div>
-      <Remise />
+      {enService ? (
+        <div className="card">
+          <h2>Remise à zéro</h2>
+          <p>Fermée depuis la mise en service, le {formatDate(association.miseEnService)} : les données sont réelles. Une suppression ne peut plus effacer que {PLAFOND_EN_SERVICE} documents à la fois.</p>
+        </div>
+      ) : <Remise />}
     </>
   );
 }
 
 const MONTRES = 20;
 
-function Choisir({ g }: { g: Genre }) {
+function Choisir({ g, plafond }: { g: Genre; plafond: number }) {
   const { utilisateur: u, enLigne } = useMagasin();
   const { liste } = useListe<Record<string, unknown> & { id: string }>(g.collection);
   const [q, setQ] = useState("");
@@ -55,8 +64,9 @@ function Choisir({ g }: { g: Genre }) {
         <div className="card sens">
           <h2 className="petit">{choix.nom}</h2>
           <p>{choix.chemins.length} document{choix.chemins.length > 1 ? "s seront supprimés" : " sera supprimé"}, pièces et décisions comprises.</p>
+          {choix.chemins.length > plafond && <div className="al bad">Trop de documents dépendent de cet élément. Depuis la mise en service, une suppression s'arrête à {plafond} documents. Annulez les opérations une par une.</div>}
           <div className="row">
-            <button type="button" className="btn" disabled={attente} onClick={() => void lancer(() => supprimer(u, choix.chemins[0]!, choix.nom, choix.chemins), `Supprimé : ${choix.nom}.`).then((fait) => { if (fait) setChoix(null); })}>Supprimer définitivement</button>
+            <button type="button" className="btn" disabled={attente || choix.chemins.length > plafond} onClick={() => void lancer(() => supprimer(u, choix.chemins[0]!, choix.nom, choix.chemins), `Supprimé : ${choix.nom}.`).then((fait) => { if (fait) setChoix(null); })}>Supprimer définitivement</button>
             <button type="button" className="chip" onClick={() => { setChoix(null); effacer(); }}>Renoncer</button>
           </div>
         </div>

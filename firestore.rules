@@ -13,7 +13,8 @@ service cloud.firestore {
 
   // L'ancien rôle « conseil d'administration, modification » ne donne plus que la lecture.
   function role() {
-    return moi().role == 'ca_ecriture' ? 'ca_lecture' : moi().role;
+    let r = moi().role;
+    return r == 'ca_ecriture' ? 'ca_lecture' : r;
   }
 
   function aRole(roles) {
@@ -36,8 +37,9 @@ service cloud.firestore {
   }
 
   function trace() {
+    let l = ligneDeTrace();
     return getAfter(/databases/(default)/documents/traces/$(request.auth.uid)).data.le == request.time
-      && ligneDeTrace().auteur == request.auth.uid && ligneDeTrace().date == request.time && ligneDeTrace().motif.size() > 0;
+      && l.auteur == request.auth.uid && l.date == request.time && l.motif.size() > 0;
   }
 
   function tracee() {
@@ -71,11 +73,13 @@ service cloud.firestore {
 
   // L'assistance part avec l'action : sa date empêche de reprendre une ancienne. Le rôle de la personne doit permettre l'action.
   function agitPour(d, roles) {
+    let a = assistance(d);
+    let c = compte(d.pour);
     return administre()
-      && assistance(d).par == request.auth.uid
-      && assistance(d).pour == d.pour
-      && assistance(d).le == request.time
-      && compte(d.pour).actif == true && compte(d.pour).role in roles;
+      && a.par == request.auth.uid
+      && a.pour == d.pour
+      && a.le == request.time
+      && c.actif == true && c.role in roles;
   }
 
   // Un acte qui porte un nom : chacun le fait pour soi ; le super admin, au nom d'une personne qui en a le droit.
@@ -120,8 +124,15 @@ service cloud.firestore {
 
   // Kindu est à UTC+2.
   function datePassee(d) {
+    let p = d.split('-');
     return dateValide(d)
-      && timestamp.date(int(d.split('-')[0]), int(d.split('-')[1]), int(d.split('-')[2])) <= request.time + duration.value(2, 'h');
+      && timestamp.date(int(p[0]), int(p[1]), int(p[2])) <= request.time + duration.value(2, 'h');
+  }
+
+  // Dès la date de mise en service, les données sont vraies : plus de remise à zéro ni de suppression de masse.
+  function enService() {
+    return exists(/databases/(default)/documents/parametres/association)
+      && datePassee(get(/databases/(default)/documents/parametres/association).data.get('miseEnService', ''));
   }
 
   // Le Directeur exécutif agit ; le secrétaire général agit en déclarant son absence.
@@ -351,7 +362,11 @@ service cloud.firestore {
             && request.resource.data.whatsapp.matches('^([+][1-9][0-9]{8,14})?$')
           // L'adresse du relais d'e-mails est fixée à la construction : il reçoit le jeton de chaque personne.
           : id == 'relais' ? false
-          : id == 'remise' ? administre() && trace() : regle())
+          : id == 'remise' ? administre() && trace() && !enService()
+          // Une fois atteinte, la date de mise en service ne change plus : la déplacer rouvrirait la remise à zéro.
+          : id == 'association' ? regle() && (resource == null || !datePassee(resource.data.get('miseEnService', ''))
+            || request.resource.data.get('miseEnService', '') == resource.data.miseEnService)
+          : regle())
         && (!('miseEnService' in request.resource.data) || request.resource.data.miseEnService == '' || dateValide(request.resource.data.miseEnService));
     }
 
@@ -423,7 +438,8 @@ service cloud.firestore {
         && request.resource.data.get('detail', '') is string && request.resource.data.get('detail', '').size() <= 300
         && (administre()
           ? request.resource.data.motif is string && request.resource.data.motif.size() > 0 && request.resource.data.motif.size() <= 200
-            && request.resource.data.get('supprime', []) is list && request.resource.data.get('supprime', []).size() <= 500
+            && (!('supprime' in request.resource.data)
+              || request.resource.data.supprime is list && request.resource.data.supprime.size() <= (enService() ? 50 : 500))
           : !request.resource.data.keys().hasAny(['motif', 'supprime']))
         && request.resource.data.auteur == request.auth.uid
         && request.resource.data.date == request.time;
@@ -512,21 +528,24 @@ service cloud.firestore {
         return liste[liste.size() - 1];
       }
 
-      function periodeAjoutee(avant, apres) {
+      function periodeAjoutee(avant, apres, min) {
+        let d = derniere(apres);
         return apres.size() == avant.size() + 1
-          && apres == avant.concat([derniere(apres)])
-          && derniere(apres).keys().hasOnly(['de', 'a'])
-          && moisValide(derniere(apres).de) && derniere(apres).de >= premierMoisPermis()
-          && (derniere(apres).a == null || moisValide(derniere(apres).a) && derniere(apres).a >= derniere(apres).de);
+          && apres == avant.concat([d])
+          && d.keys().hasOnly(['de', 'a'])
+          && moisValide(d.de) && d.de >= min
+          && (d.a == null || moisValide(d.a) && d.a >= d.de);
       }
 
-      function periodeFermee(avant, apres) {
+      function periodeFermee(avant, apres, min) {
+        let d = derniere(avant);
+        let fin = derniere(apres).a;
         return avant.size() > 0
-          && (derniere(avant).de >= premierMoisPermis() && apres == avant.removeAll([derniere(avant)])
+          && (d.de >= min && apres == avant.removeAll([d])
             || apres.size() == avant.size()
-              && apres == avant.removeAll([derniere(avant)]).concat([{'de': derniere(avant).de, 'a': derniere(apres).a}])
-              && moisValide(derniere(apres).a) && derniere(apres).a >= dernierMoisClos() && derniere(apres).a >= derniere(avant).de
-              && (derniere(avant).a == null || derniere(avant).a >= derniere(apres).a));
+              && apres == avant.removeAll([d]).concat([{'de': d.de, 'a': fin}])
+              && moisValide(fin) && fin >= dernierMoisClos() && fin >= d.de
+              && (d.a == null || d.a >= fin));
       }
 
       function sansPeriodeOuverte(liste) {
@@ -534,42 +553,62 @@ service cloud.firestore {
       }
 
       // Les mois sans cotisation ne changent qu'avec le statut : une exemption passe par le Directeur exécutif.
-      function statutCoherent() {
+      function statutCoherent(min) {
         let avant = resource.data;
         let apres = request.resource.data;
         return avant.statut == apres.statut || avant.statut != 'actif' && apres.statut != 'actif'
           ? apres.sansCotisation == avant.sansCotisation
           : apres.statut == 'actif'
-            ? periodeFermee(avant.sansCotisation, apres.sansCotisation)
+            ? periodeFermee(avant.sansCotisation, apres.sansCotisation, min)
               || apres.sansCotisation == avant.sansCotisation && sansPeriodeOuverte(avant.sansCotisation)
-            : periodeAjoutee(avant.sansCotisation, apres.sansCotisation) && derniere(apres.sansCotisation).a == null;
+            : periodeAjoutee(avant.sansCotisation, apres.sansCotisation, min) && derniere(apres.sansCotisation).a == null;
       }
 
       // Les catégories des mois passés restent. Un changement prévu se remplace ou s'annule.
-      function categoriesCoherentes(avant, apres) {
+      function categoriesCoherentes(avant, apres, min) {
         let n = apres.size() - 1;
+        let c = apres[n];
         return apres == avant
-          || n < avant.size() && n >= 0 && apres == avant[0:n + 1] && avant[n + 1].depuis >= premierMoisPermis()
+          || n < avant.size() && n >= 0 && apres == avant[0:n + 1] && avant[n + 1].depuis >= min
           || n <= avant.size()
-            && (n == 0 || apres[0:n] == avant[0:n] && avant[n - 1].depuis < apres[n].depuis)
-            && (n == avant.size() || avant[n].depuis >= premierMoisPermis())
-            && apres[n].keys().hasOnly(['categorieId', 'depuis'])
-            && moisValide(apres[n].depuis) && apres[n].depuis >= premierMoisPermis()
-            && exists(/databases/$(database)/documents/categories/$(apres[n].categorieId));
+            && (n == 0 || apres[0:n] == avant[0:n] && avant[n - 1].depuis < c.depuis)
+            && (n == avant.size() || avant[n].depuis >= min)
+            && c.keys().hasOnly(['categorieId', 'depuis'])
+            && moisValide(c.depuis) && c.depuis >= min
+            && exists(/databases/$(database)/documents/categories/$(c.categorieId));
       }
 
-      function exemptionCoherente() {
+      function exemptionCoherente(min) {
         let avant = resource.data.get('exemptions', []);
         let apres = request.resource.data.exemptions;
-        return periodeFermee(avant, apres)
-          || periodeAjoutee(avant, apres)
+        return periodeFermee(avant, apres, min)
+          || periodeAjoutee(avant, apres, min)
             && (avant.size() == 0 || derniere(avant).a != null && derniere(avant).a < derniere(apres).de);
       }
 
       // L'exemption vient du Directeur exécutif, ou du super admin en son nom.
-      function exemptionPermise() {
-        return !champsModifies().hasAny(['exemptions', 'pour', 'assistance'])
-          || champsModifies().hasAny(['exemptions']) && exemptionCoherente() && agitPour(request.resource.data, ['directeur']);
+      function exemptionPermise(change, min) {
+        return !change.hasAny(['exemptions', 'pour', 'assistance'])
+          || change.hasAny(['exemptions']) && exemptionCoherente(min) && agitPour(request.resource.data, ['directeur']);
+      }
+
+      // `change` et `min` se calculent une fois : les règles s'arrêtent à 1 000 opérations par document.
+      // Le type décide de la protection d'un mineur ; une fiche incomplète arrêterait les calculs de tous.
+      function modificationPermise(change, min) {
+        let m = request.resource.data;
+        return !change.hasAny(['numero', 'creePar', 'annee', 'type'])
+        && ficheValide(m)
+        && (!change.hasAny(['ancien', 'dateAdhesion', 'reprises'])
+          || m.ancien == false && m.reprises.size() == 0 && (!change.hasAny(['dateAdhesion']) || datePassee(m.dateAdhesion))
+          || avantMiseEnService(m))
+        && (editeFiches()
+            && exemptionPermise(change, min)
+            && statutCoherent(min)
+            && categoriesCoherentes(resource.data.categories, m.categories, min)
+            // Après la création, l'adhésion et le premier mois dû sont réservés au Directeur exécutif et au super administrateur.
+            && (!change.hasAny(['reprises', 'ancien', 'adhesionCents', 'dateAdhesion', 'premierMoisDu']) || moi().role == 'superadmin')
+          || aRole(['directeur']) && (change.hasOnly(['exemptions']) && exemptionCoherente(min)
+            || change.hasOnly(['reprises', 'ancien', 'adhesionCents', 'dateAdhesion', 'premierMoisDu'])));
       }
 
       allow read: if voitMembres();
@@ -584,21 +623,7 @@ service cloud.firestore {
         && (request.resource.data.reprises.size() == 0 && request.resource.data.ancien == false
           || avantMiseEnService(request.resource.data)
             && (adhesionDejaPayee(request.resource.data) || administre()));
-      // Le type décide de la protection d'un mineur ; une fiche incomplète arrêterait les calculs de tous.
-      allow update: if !champsModifies().hasAny(['numero', 'creePar', 'annee', 'type'])
-        && ficheValide(request.resource.data)
-        && (!champsModifies().hasAny(['ancien', 'dateAdhesion', 'reprises'])
-          || request.resource.data.ancien == false && request.resource.data.reprises.size() == 0
-          || avantMiseEnService(request.resource.data))
-        && (!champsModifies().hasAny(['dateAdhesion']) || datePassee(request.resource.data.dateAdhesion))
-        && (editeFiches()
-            && exemptionPermise()
-            && statutCoherent()
-            && categoriesCoherentes(resource.data.categories, request.resource.data.categories)
-            // Après la création, l'adhésion et le premier mois dû sont réservés au Directeur exécutif et au super administrateur.
-            && (!champsModifies().hasAny(['reprises', 'ancien', 'adhesionCents', 'dateAdhesion', 'premierMoisDu']) || administre())
-          || aRole(['directeur']) && (champsModifies().hasOnly(['exemptions']) && exemptionCoherente()
-            || champsModifies().hasOnly(['reprises', 'ancien', 'adhesionCents', 'dateAdhesion', 'premierMoisDu'])));
+      allow update: if modificationPermise(champsModifies(), premierMoisPermis());
     }
 
     match /photos/{membreId} {
@@ -1956,14 +1981,33 @@ service cloud.firestore {
           && datePassee(d.ouvertLe) && (d.closLe == null || datePassee(d.closLe))
           && d.notes is list && d.notes.size() <= 300;
       }
-      allow read: if aRole(['chargee_genre', 'directeur']);
+      function inscrit() {
+        return getAfter(chemin('registre_dossiers', id)).data;
+      }
+      // Un dossier se lit un par un, quand la personne l'ouvre. Jamais en liste.
+      allow get: if aRole(['chargee_genre', 'directeur']);
       allow create: if aRole(['chargee_genre', 'directeur']) && dossierValide(request.resource.data)
+        && request.resource.data.closLe == null && inscrit().numero == request.resource.data.numero
         && request.resource.data.creePar == request.auth.uid && request.resource.data.creeLe == request.time
         && numeroNouveau('dossier', request.resource.data.numero, id);
       // Les notes de suivi s'ajoutent, elles ne s'effacent pas.
       allow update: if aRole(['chargee_genre', 'directeur']) && dossierValide(request.resource.data)
         && champsModifies().hasOnly(['nom', 'motif', 'tuteur', 'closLe', 'notes'])
-        && request.resource.data.notes.hasAll(resource.data.notes);
+        && request.resource.data.notes.hasAll(resource.data.notes)
+        && inscrit().closLe == request.resource.data.closLe;
+    }
+
+    // Numéro, type et dates des dossiers, sans nom ni motif : de quoi les lister et les compter sans les ouvrir.
+    match /registre_dossiers/{id} {
+      function dossier() {
+        return getAfter(chemin('dossiers_sensibles', id)).data;
+      }
+      allow read: if aRole(['chargee_genre', 'directeur']);
+      allow create: if aRole(['chargee_genre', 'directeur'])
+        && request.resource.data.keys().hasOnly(['numero', 'type', 'ouvertLe', 'closLe'])
+        && request.resource.data.numero == dossier().numero && request.resource.data.type == dossier().type
+        && request.resource.data.ouvertLe == dossier().ouvertLe && request.resource.data.closLe == dossier().closLe;
+      allow update: if aRole(['chargee_genre', 'directeur']) && champsModifies().hasOnly(['closLe']) && request.resource.data.closLe == dossier().closLe;
     }
 
     // Chiffres sans noms, recopiés par l'application de la chargée genre ou du Directeur exécutif.

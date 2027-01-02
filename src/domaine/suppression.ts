@@ -97,6 +97,9 @@ const GARDEES = ["parametres", "categories", "rubriques", "utilisateurs", "annua
 /** Collections vidées par la remise à zéro. Les dossiers sensibles et les numéros suivent à part. */
 export const VIDEES: string[] = [...COLLECTIONS_SAUVEGARDEES.filter((c) => !GARDEES.includes(c)), "recus_publics", "cartes", "services_publics"];
 
+/** Documents qu'une suppression peut effacer d'un coup une fois la fondation en service. Le même plafond est dans les règles. */
+export const PLAFOND_EN_SERVICE = 50;
+
 export const CONFIRMATION_REMISE = "TOUT EFFACER";
 export const controlerRemise = (motif: string, phrase: string): string[] => [
   ...(motif.trim() ? [] : ["Écrivez le motif."]),

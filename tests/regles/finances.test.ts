@@ -8,7 +8,7 @@ import { lireComptes } from "../../src/domaine/comptes";
 import { RUBRIQUES_DE_DEPART } from "../../src/domaine/rubriques";
 import { prochainNumero } from "../../src/donnees/appareil";
 import { ecrireEnLigne } from "../../src/donnees/envoi";
-import { cloturer, enregistrerBudget, enregistrerComptage, enregistrerRubrique, initialiserRubriques, marquerEtats, reglerCompte } from "../../src/donnees/finances";
+import { cloturer, enregistrerBudget, enregistrerComptage, enregistrerRubrique, initialiserRubriques, marquerEtats, preparerRubriques, reglerCompte } from "../../src/donnees/finances";
 import { aider, APPAREILS, comme, oublier, refusees } from "./application";
 
 let env: RulesTestEnvironment;
@@ -119,4 +119,15 @@ test("états annuels : vérifiés par le Trésorier général après la clôture
   await refuse(marquerEtats(comme(env, "tresorier"), anneePassee, "verifies"));
   await refuse(marquerEtats(comme(env, "lecteur"), anneePassee, "signes"));
   await accepte(marquerEtats(comme(env, "comptable"), anneePassee, "signes"));
+});
+
+test("les rubriques de départ se créent à la première ouverture par la comptabilité, une seule fois", async () => {
+  await semer(env, APPAREILS);
+  oublier();
+  await refuse(preparerRubriques(comme(env, "directeur").uid));
+  await accepte(preparerRubriques(comme(env, "comptable").uid));
+  const lire = async () => (await getDocs(collection(en(env, "comptable"), "rubriques"))).docs.length;
+  expect(await lire()).toBe(RUBRIQUES_DE_DEPART.length);
+  await accepte(preparerRubriques(comme(env, "admin").uid));
+  expect(await lire()).toBe(RUBRIQUES_DE_DEPART.length);
 });

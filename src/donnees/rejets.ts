@@ -41,6 +41,9 @@ function ecrire(liste: Saisie[]) {
 
 export const lireSaisies = (uid: string): Saisie[] => toutes().filter((s) => s.uid === uid);
 
+/** Vrai si une saisie, de n'importe quel compte, n'existe encore que sur cet appareil. */
+export const resteAEnvoyer = (): boolean => toutes().some((s) => s.etat === "attente");
+
 export const ajouterSaisie = (s: Omit<Saisie, "creeLe" | "etat" | "motif">): void =>
   ecrire([...toutes(), { ...s, creeLe: new Date().toISOString(), etat: "attente" }]);
 

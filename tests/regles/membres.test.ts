@@ -211,11 +211,15 @@ test("sans date de mise en service valable, aucun ancien membre ; un nouveau mem
 });
 
 test("seule l'administration technique règle la mise en service, au bon format", async () => {
+  await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore() as never, "parametres/association"), { nom: "Essai" }));
   const regler = (uid: string, miseEnService: unknown) => updateDoc(doc(en(env, uid), "parametres/association"), { miseEnService });
   for (const uid of ["ca", "secretaire", "directeur", "comptable"]) await refuse(regler(uid, "2027-01-01"));
   await refuse(regler("technique", "01/01/2027"));
-  await accepte(regler("technique", "2027-01-01"));
+  await accepte(regler("technique", "2099-01-01"));
   await accepte(regler("technique", ""));
+  // Une date atteinte ne change plus.
+  await accepte(regler("technique", "2027-01-01"));
+  await refuse(regler("technique", ""));
 });
 
 test("une fiche modifiée reste complète, et son type ne change pas", async () => {

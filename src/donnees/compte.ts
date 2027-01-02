@@ -3,6 +3,7 @@ import { clearIndexedDbPersistence, terminate } from "firebase/firestore";
 import { aller } from "../composants/Route";
 import { exigerConnexion } from "./envoi";
 import { auth, db } from "./firebase";
+import { lireSaisies, resteAEnvoyer, retirerSaisie } from "./rejets";
 
 const code = (e: unknown) => (e as { code?: string }).code ?? "";
 
@@ -32,15 +33,44 @@ export async function changerMotDePasse(actuel: string, nouveau: string): Promis
   }
 }
 
-/** `effacer` : vide aussi la copie locale, pour qui lit les dossiers sensibles. Seulement quand plus aucune saisie n'attend. */
-export async function seDeconnecter(effacer = false): Promise<void> {
-  await signOut(auth);
-  if (!effacer) return aller("/");
-  try {
-    await terminate(db);
-    await clearIndexedDbPersistence(db);
-  } catch {
-    // Un autre onglet garde la base ouverte.
+const A_EFFACER = "fgo:effacer";
+
+/** Attend l'envoi des saisies, quelques secondes au plus, et rend le nombre de celles qui restent sur l'appareil. */
+export async function envoyerAvantDeSortir(uid: string): Promise<number> {
+  const reste = () => lireSaisies(uid).filter((s) => s.etat === "attente").length;
+  for (let i = 0; i < 40 && reste() && navigator.onLine; i++) await new Promise((r) => setTimeout(r, 200));
+  return reste();
+}
+
+/** `effacer` : compte dont la copie locale disparaît avec la session, pour qui suit les enfants et les familles. */
+export async function seDeconnecter(effacer?: string): Promise<void> {
+  if (!effacer) {
+    await signOut(auth);
+    return aller("/");
   }
+  // Écrit avant tout : si l'effacement échoue ou si la page se ferme, il reprend au prochain démarrage.
+  localStorage.setItem(A_EFFACER, "1");
+  localStorage.removeItem(`fgo:synchro:${effacer}`);
+  lireSaisies(effacer).filter((s) => s.etat === "attente").forEach((s) => retirerSaisie(s.id));
+  await signOut(auth);
+  await terminate(db).catch(() => {});
+  await effacerLaCopie();
   location.assign("/");
+}
+
+async function effacerLaCopie(): Promise<void> {
+  // Un autre compte de cet appareil a des saisies à envoyer : l'effacement attend qu'elles soient parties.
+  if (resteAEnvoyer()) return;
+  try {
+    await Promise.race([clearIndexedDbPersistence(db), new Promise((_, non) => setTimeout(non, 3000))]);
+    localStorage.removeItem(A_EFFACER);
+  } catch {
+    // Un autre onglet garde la base ouverte : il se recharge, et le prochain démarrage reprend.
+  }
+}
+
+/** Au démarrage, avant toute lecture. Les autres onglets se rechargent quand l'un d'eux efface la copie commune. */
+export async function reprendreLEffacement(): Promise<void> {
+  addEventListener("storage", (e) => { if (e.key === A_EFFACER && e.newValue) setTimeout(() => location.assign("/"), 1000); });
+  if (localStorage.getItem(A_EFFACER)) await effacerLaCopie();
 }

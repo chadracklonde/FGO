@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { aujourdhui } from "../domaine/mois";
 import { genresPour } from "../domaine/recherche-unique";
 import { ouvreSignature, partieDuTableau, peutEditerFiches, peutEncaisser, peutRegler, peutSaisirFinances, peutSupprimer, peutTenirDons, peutTenirInventaire, peutVoirActes, peutVoirAgents, peutVoirBeneficiaires, peutVoirCartes, peutVoirChiffresSociaux, peutVoirComptes, peutVoirConseil, peutVoirControle, peutVoirCourrier, peutVoirDevises, peutVoirDons, peutVoirEnvois, peutVoirInventaire, peutVoirDossiersSensibles, peutVoirFinances, peutVoirMembres, peutVoirPaie, peutVoirProjets, peutVoirSouches, type Utilisateur } from "../domaine/roles";
-import { seDeconnecter } from "../donnees/compte";
+import { envoyerAvantDeSortir, seDeconnecter } from "../donnees/compte";
 import { totalDesTaches, badges, texteDuBadge } from "../domaine/taches";
 import { useMagasin } from "../donnees/magasin";
 import { useTaches } from "../donnees/taches";
@@ -231,9 +231,14 @@ export function Coquille({ titre, chemin, synchro = true, children }: { titre: s
   const caches = duBas.filter((x) => !barre.includes(x)).reduce((t, x) => t + badge(x.a, true), 0);
 
   async function quitter() {
+    if (peutVoirDossiersSensibles(utilisateur)) {
+      const perdues = await envoyerAvantDeSortir(utilisateur.uid);
+      if (perdues && !confirm(`${perdues} saisie(s) n'ont pas pu être envoyées. La copie gardée sur cet appareil s'efface à la déconnexion : elles seront perdues. Se déconnecter ?`)) return;
+      return seDeconnecter(utilisateur.uid);
+    }
     const n = saisies.filter((s) => s.etat === "attente").length;
     if (n && !confirm(`${n} saisie(s) n'ont pas encore été envoyées. Elles partiront à votre prochaine connexion sur cet appareil. Se déconnecter ?`)) return;
-    await seDeconnecter(!n && peutVoirDossiersSensibles(utilisateur));
+    await seDeconnecter();
   }
 
   return (

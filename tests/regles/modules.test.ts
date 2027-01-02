@@ -8,13 +8,13 @@ import type { Acte, ProcesVerbal } from "../../src/domaine/conseil";
 import type { Courrier } from "../../src/domaine/courrier";
 import type { Activite, DemandeDeFinancement, Indicateur, Projet } from "../../src/domaine/projets";
 import type { Rapport } from "../../src/domaine/rapports";
-import type { Accompagnement, Aide, Beneficiaire, DossierSensible, StatistiquesSociales } from "../../src/domaine/social";
+import type { Accompagnement, Aide, Beneficiaire, DossierInscrit, DossierSensible, StatistiquesSociales } from "../../src/domaine/social";
 import { PARTS } from "../../src/donnees/administration";
 import { enregistrerActe, enregistrerPv, joindreCopie, validerActe } from "../../src/donnees/conseil";
 import { archiver, archiverCourrier, inscrireCourrier, marquerTraite } from "../../src/donnees/courrier";
 import { saisirDepense } from "../../src/donnees/depenses";
 import { ajouterMesure, demanderFinancement, enregistrerActivite, enregistrerIndicateur, enregistrerProjet, recevoirRapport, transmettreRapport, validerActivite, type SaisieProjet } from "../../src/donnees/projets";
-import { ajouterNoteSensible, ajouterSuivi, cloreDossier, enregistrerActiviteSociale, enregistrerAide, joindrePieceDAide, enregistrerAssociationFeminine, enregistrerBeneficiaire, noterOuverture, ouvrirDossier, publierStatistiques, remettreAide, validerActiviteSociale } from "../../src/donnees/social";
+import { ajouterNoteSensible, ajouterSuivi, cloreDossier, enregistrerActiviteSociale, enregistrerAide, joindrePieceDAide, enregistrerAssociationFeminine, enregistrerBeneficiaire, creerDossier, ouvrirDossier, publierStatistiques, remettreAide, validerActiviteSociale } from "../../src/donnees/social";
 import { aider, APPAREILS, comme, oublier, refusees } from "./application";
 import { aviser, objetDepense, trancher } from "./decisions";
 
@@ -209,22 +209,34 @@ test("le Directeur exécutif valide les activités de la chargée genre, et lui 
 
 test("dossiers sensibles : deux profils, ni le Président ni le super administrateur", async () => {
   const s = { type: "enfant" as const, nom: "Enfant fictif", motif: "Scolarité", tuteur: "", ouvertLe: date };
-  for (const uid of ["admin", "president", "sg", "projets"]) { ouvrirDossier(comme(env, uid), s); await non(); }
-  ouvrirDossier(aider(env, "genre"), s); await non();
-  ouvrirDossier(comme(env, "genre"), s); await ok();
-  const d = await dernier<DossierSensible>("dossiers_sensibles");
-  await lisent("dossiers_sensibles", ["genre", "directeur"]);
-  await noterOuverture(comme(env, "directeur"), d);
-  ajouterNoteSensible(comme(env, "directeur"), d, date, "Visite"); await ok();
-  ajouterNoteSensible(comme(env, "genre"), d, date, "Suite"); await ok();
+  for (const uid of ["admin", "president", "sg", "projets"]) await refuse(creerDossier(comme(env, uid), s));
+  await refuse(creerDossier(aider(env, "genre"), s));
+  await accepte(creerDossier(comme(env, "genre"), s));
+  const [d] = await lire<DossierInscrit>("registre_dossiers");
+  // Le registre donne de quoi lister et compter, sans nom ni motif. Un dossier ne se lit qu'un par un.
+  expect(d).toEqual({ id: d!.id, numero: d!.numero, type: "enfant", ouvertLe: date, closLe: null });
+  await lisent("registre_dossiers", ["genre", "directeur"]);
+  await lisent("dossiers_sensibles", []);
+  for (const uid of ["admin", "technique", "president", "sg", "ca"]) await refuse(getDoc(doc(en(env, uid), "dossiers_sensibles", d!.id)));
+  for (const uid of ["admin", "president"]) await refuse(ouvrirDossier(comme(env, uid), d!));
+  const directeur = comme(env, "directeur");
+  expect(await ouvrirDossier(directeur, d!)).toMatchObject({ nom: "Enfant fictif", motif: "Scolarité", notes: [] });
+  await accepte(ajouterNoteSensible(directeur, d!, { date, texte: "Visite", parNom: "directeur" }));
+  await accepte(ajouterNoteSensible(comme(env, "genre"), d!, { date, texte: "Suite", parNom: "genre" }));
   expect((await dernier<DossierSensible>("dossiers_sensibles")).notes).toHaveLength(2);
-  await refuse(updateDoc(doc(en(env, "genre"), "dossiers_sensibles", d.id), { notes: [] }));
-  cloreDossier(comme(env, "genre"), d, date); await ok();
+  const genre = en(env, "genre");
+  await refuse(updateDoc(doc(genre, "dossiers_sensibles", d!.id), { notes: [] }));
+  // Le registre et le dossier se closent ensemble.
+  await refuse(updateDoc(doc(genre, "dossiers_sensibles", d!.id), { closLe: date }));
+  await refuse(updateDoc(doc(genre, "registre_dossiers", d!.id), { closLe: date }));
+  await refuse(updateDoc(doc(genre, "registre_dossiers", d!.id), { nom: "Enfant fictif" }));
+  await accepte(cloreDossier(comme(env, "genre"), d!, date));
+  await accepte(cloreDossier(comme(env, "directeur"), d!, null));
   const admin = en(env, "admin");
-  await refuse(lotTrace(admin).update(doc(admin, "dossiers_sensibles", d.id), { closLe: null }).commit());
+  await refuse(lotTrace(admin).update(doc(admin, "dossiers_sensibles", d!.id), { closLe: null }).commit());
   // Le journal, lu par l'administration, ne cite que le numéro.
   const lignes = JSON.stringify((await lire<{ objet: string }>("journal")).filter((l) => l.objet.startsWith("dossiers_sensibles")));
-  expect(lignes).toContain(d.numero);
+  expect(lignes).toContain(d!.numero);
   for (const secret of ["Enfant fictif", "Scolarité", "Visite"]) expect(lignes).not.toContain(secret);
 });
 

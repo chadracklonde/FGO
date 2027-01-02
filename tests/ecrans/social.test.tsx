@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const faux = vi.hoisted(() => ({
   listes: {} as Record<string, unknown[]>, lues: [] as string[], enregistrerBeneficiaire: vi.fn(), ajouterSuivi: vi.fn(), enregistrerAssociationFeminine: vi.fn(), enregistrerAide: vi.fn(), remettreAide: vi.fn(), joindrePieceDAide: vi.fn(),
-  enregistrerActiviteSociale: vi.fn(), validerActiviteSociale: vi.fn(), ouvrirDossier: vi.fn(), noterOuverture: vi.fn(), ajouterNoteSensible: vi.fn(), cloreDossier: vi.fn(), publierStatistiques: vi.fn(), transmettreRapport: vi.fn(), recevoirRapport: vi.fn(), telecharger: vi.fn(),
+  enregistrerActiviteSociale: vi.fn(), validerActiviteSociale: vi.fn(), creerDossier: vi.fn(), ouvrirDossier: vi.fn(), ajouterNoteSensible: vi.fn(), cloreDossier: vi.fn(), publierStatistiques: vi.fn(), transmettreRapport: vi.fn(), recevoirRapport: vi.fn(), telecharger: vi.fn(),
 }));
 vi.mock("../../src/donnees/social", () => faux);
 vi.mock("../../src/donnees/projets", () => faux);
@@ -32,10 +32,11 @@ const clic = (nom: string | RegExp) => fireEvent.click(screen.getByRole("button"
 const ecrire = (nom: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(nom), { target: { value } });
 beforeEach(() => {
   Object.values(faux).forEach((f) => typeof f === "function" && (f as ReturnType<typeof vi.fn>).mockReset());
-  faux.noterOuverture.mockResolvedValue(undefined);
+  faux.ouvrirDossier.mockResolvedValue(dossier);
+  for (const f of [faux.creerDossier, faux.ajouterNoteSensible, faux.cloreDossier]) f.mockResolvedValue(undefined);
   faux.publierStatistiques.mockResolvedValue(undefined);
   faux.lues = [];
-  faux.listes = { beneficiaires: [beneficiaire], dossiers_sensibles: [dossier], statistiques_sociales: [{ id: String(annee), annee, personnes: 46, associations: 7, aides: 64, enfants: 14, familles: 4, dossiersOuverts: 9, femmesAccompagnees: 30, femmesFormees: 20, hommesFormes: 5, le: 1 }] };
+  faux.listes = { beneficiaires: [beneficiaire], registre_dossiers: [{ id: "s1", numero: "A-000001", type: "enfant", ouvertLe: jour, closLe: null }], statistiques_sociales: [{ id: String(annee), annee, personnes: 46, associations: 7, aides: 64, enfants: 14, familles: 4, dossiersOuverts: 9, femmesAccompagnees: 30, femmesFormees: 20, hommesFormes: 5, le: 1 }] };
 });
 afterEach(cleanup);
 
@@ -47,13 +48,12 @@ test("le président voit des totaux, sans lire un seul nom ni dossier", () => {
   expect(faux.lues.filter((x) => x !== "statistiques_sociales")).toEqual([]);
 });
 
-test("bénéficiaires et dossiers sensibles ont des numéros distincts, cherchables", () => {
+test("la liste des bénéficiaires renvoie aux dossiers sensibles sans les nommer", () => {
   afficher(<Beneficiaires />, "chargee_genre");
   expect(screen.getByText(/^BEN-A-000001/)).toBeTruthy();
-  expect(screen.getByText(/^DOS-A-000001/)).toBeTruthy();
-  ecrire("Rechercher", "dos-a");
-  expect(screen.queryByText("EXEMPLE Rose")).toBeNull();
-  expect(screen.getByText("Enfant fictif")).toBeTruthy();
+  expect(screen.getByText(/Dossiers sensibles suivis : 1/)).toBeTruthy();
+  expect(screen.queryByText(/Enfant fictif|DOS-/)).toBeNull();
+  expect(faux.lues).not.toContain("dossiers_sensibles");
 });
 
 test("le super administrateur tient les fiches ordinaires, jamais les dossiers sensibles", () => {
@@ -66,6 +66,7 @@ test("le super administrateur tient les fiches ordinaires, jamais les dossiers s
   vue = afficher(<Dossiers />, "superadmin");
   expect(screen.getByText(/Votre rôle ne donne pas accès/)).toBeTruthy();
   expect(faux.lues).not.toContain("dossiers_sensibles");
+  expect(faux.lues).not.toContain("registre_dossiers");
 });
 
 test("la chargée genre crée une fiche ordinaire ou un dossier sensible", () => {
@@ -87,7 +88,7 @@ test("la chargée genre crée une fiche ordinaire ou un dossier sensible", () =>
   expect(screen.getByRole("alert").textContent).toContain("Écrivez le motif.");
   ecrire("Motif du suivi", "Scolarité");
   clic("Enregistrer");
-  expect(faux.ouvrirDossier).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ type: "enfant", nom: "Enfant fictif B", motif: "Scolarité" }));
+  expect(faux.creerDossier).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ type: "enfant", nom: "Enfant fictif B", motif: "Scolarité" }));
   expect(faux.enregistrerBeneficiaire).toHaveBeenCalledTimes(1);
 });
 
@@ -100,9 +101,9 @@ test("les totaux du président se recopient sans nom quand ils changent", () => 
 
 test("un dossier sensible s'ouvre après son inscription au journal", async () => {
   let inscrire = () => {};
-  faux.noterOuverture.mockReturnValue(new Promise<void>((r) => { inscrire = r; }));
+  faux.ouvrirDossier.mockReturnValue(new Promise((r) => { inscrire = () => r(dossier); }));
   afficher(<Dossiers />, "directeur");
-  expect(screen.queryByText("Motif réservé")).toBeNull();
+  expect(screen.queryByText(/Motif réservé|Enfant fictif/)).toBeNull();
   clic(/^Ouvrir le dossier DOS-A-000001/);
   expect(screen.queryByText("Motif réservé")).toBeNull();
   inscrire();
@@ -111,7 +112,9 @@ test("un dossier sensible s'ouvre après son inscription au journal", async () =
   expect(screen.getByRole("alert").textContent).toContain("Écrivez la note.");
   ecrire("Nouvelle note", "Visite");
   clic("Ajouter la note");
-  expect(faux.ajouterNoteSensible.mock.calls[0]!.slice(2)).toEqual([jour, "Visite"]);
+  expect(faux.ajouterNoteSensible.mock.calls[0]![2]).toMatchObject({ date: jour, texte: "Visite" });
+  expect(await screen.findByText("Note ajoutée.")).toBeTruthy();
+  expect(screen.getByText("Visite")).toBeTruthy();
 });
 
 test("une aide annonce son circuit, et un don en nature ne crée aucune dépense", () => {

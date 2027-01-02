@@ -54,7 +54,7 @@ export async function remettreAZero(u: Utilisateur, avancer: (texte: string) => 
     avancer(`Suppression : ${total} éléments effacés`);
   };
   // Les dossiers d'enfants et de familles ne se lisent pas d'ici : leurs numéros donnent leurs identifiants.
-  await effacer((await getDocsFromServer(query(collection(db, "numeros"), where("type", "==", "dossier")))).docs.map((n) => `dossiers_sensibles/${n.data().pour as string}`));
+  await effacer((await getDocsFromServer(query(collection(db, "numeros"), where("type", "==", "dossier")))).docs.flatMap((n) => [`dossiers_sensibles/${n.data().pour as string}`, `registre_dossiers/${n.data().pour as string}`]));
   for (const nom of [...VIDEES, "numeros"])
     for (;;) {
       const { docs } = await getDocsFromServer(query(collection(db, nom), limit(PAR_PAQUET)));

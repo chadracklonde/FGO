@@ -6,6 +6,17 @@ Chaque écran est maquetté puis validé avant d'être construit. Les maquettes 
 
 Les écrans des lots 1 et 2 suivent les orientations du Président depuis le 1er janvier 2027 : profils, circuit d'approbation, seuil, budget. L'écran de suppression et de remise à zéro (Paramètres) a été construit sans maquette ; il reste à valider.
 
+Le 2 janvier 2027, les écrans ont été corrigés après relecture, sans nouvelle maquette. Ce qui change à l'œil :
+
+- téléphone : au plus quatre entrées en bas et un bouton « Menu » avec la liste complète ; boutons et cases plus grands ; texte d'au moins 14 points ;
+- Encaisser (19) : recherche du membre par nom ou numéro ; montant vidé au changement de devise ; taux exigé dans les deux devises ;
+- un message confirme chaque enregistrement, même quand l'écran change ;
+- import (18) : homonymes gardés, lignes prêtes et à corriger comptées, message clair pour un mauvais fichier ;
+- agents et cartes de service : numéros AG- et CS- ;
+- dossiers sensibles (61) : ni nom ni motif avant « Ouvrir le dossier » ; la liste des bénéficiaires n'en donne que le nombre ;
+- identité et suppression (Paramètres) : date de mise en service figée une fois atteinte, remise à zéro fermée ;
+- membres du conseil : sans tableau de bord, projets ni chiffres des bénéficiaires.
+
 ## Lot 1
 
 ### Accès et navigation

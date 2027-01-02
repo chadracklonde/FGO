@@ -1,6 +1,6 @@
 # Hub FGO : cahier des charges
 
-Version 3.2, 2 janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
+Version 3.3, 2 janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
 
 Cette version reprend tout le document sur la base des orientations du Président du conseil d'administration. En cas de contradiction avec ce qui était décidé ou construit, les orientations du Président l'emportent ; la section 13 donne la liste des points remplacés. Les décisions prises ensuite sur les comptes d'administration sont à la section 8.
 
@@ -104,7 +104,9 @@ Proposition : la catégorie fixe les montants, la situation sert à identifier l
 
 Fonctions : saisir, modifier, rechercher, filtrer par catégorie ou situation, imprimer la fiche selon le modèle, avec le logo.
 
-Reprise de l'existant (proposition) : importer la liste actuelle des adhérents (noms, montant, date d'adhésion) et compléter les fiches ensuite.
+Reprise de l'existant (proposition) : importer la liste actuelle des adhérents (noms, montant, date d'adhésion) et compléter les fiches ensuite. L'application montre les lignes prêtes et celles à corriger avant d'enregistrer. Deux personnes du même nom peuvent être gardées toutes les deux ; un doublon probable est signalé, pas retiré d'office. Un fichier illisible donne un message clair.
+
+À la saisie d'une fiche, aucune situation n'est cochée d'avance. Un téléphone saisi sans indicatif est mis en forme (+243).
 
 ## 5. Cotisations et reçus
 
@@ -232,6 +234,8 @@ Aucune dépense n'est payée avant son approbation par l'autorité compétente. 
 ### 6.3 Deux devises et taux de change
 
 - Chaque opération est saisie en dollars ou en francs.
+- Changer de devise vide le montant déjà saisi. Sinon 2 500 CDF pourraient passer pour 2 500 USD.
+- Le taux est exigé dans les deux devises, en dollars aussi : il donne l'équivalent de l'une dans l'autre.
 - À chaque enregistrement, l'application demande le taux (1 USD = x CDF). Le comptable, ou son remplaçant, le saisit.
 - Le taux est conservé avec l'opération. Un nouveau taux ne modifie aucune opération passée.
 
@@ -259,7 +263,7 @@ Il résume la situation de la fondation et son évolution.
 | Projets et programmes | projets en cours, activités à valider, nombre de bénéficiaires et indicateurs, sans noms |
 | Évolution | courbes mensuelles des membres, des recettes et des dépenses |
 
-- Le Président, le Trésorier général, les membres du conseil, le secrétaire général, le Directeur exécutif, le comptable et le super administrateur le consultent.
+- Le Président, le Trésorier général, le secrétaire général, le Directeur exécutif, le comptable et le super administrateur le consultent. Les membres du conseil n'ont pas cet écran.
 - Le secrétaire administratif voit la partie Membres.
 - Le chargé des projets et la chargée genre voient leurs propres chiffres dans leur module.
 - Il affiche la date de la dernière synchronisation, car les saisies faites hors ligne sur un autre appareil n'y figurent pas encore.
@@ -292,13 +296,14 @@ Module qu'on active dans les paramètres.
 - Le secrétaire administratif tient les fiches, les contrats, les congés et prépare les cartes de service. Il ne voit ni les rémunérations, ni les avances, ni les paies.
 - Le comptable lit les fiches et tient les rémunérations, les avances et la paie.
 - Le Président, le Trésorier général, le Directeur exécutif et le secrétaire général lisent l'ensemble.
-- Les membres du conseil voient le total des rémunérations dans le tableau de bord. Le détail est conservé à part des écritures : la dépense ne porte que le total du mois.
+- Le détail des rémunérations est conservé à part des écritures : la dépense ne porte que le total du mois. Les membres du conseil ne voient que cette dépense.
 
 La liste à payer approuvée vaut approbation de la dépense.
 
 ### Carte d'agent (carte de service)
 
 - Créée depuis la fiche de l'agent. Un formulaire complète ce que la carte demande : photo, fonction, service, matricule, date de délivrance et date de fin de validité.
+- Numéros : « AG- » pour les agents (AG-A-000001) et « CS- » pour les cartes de service (CS-A-000001). Les fiches et les cartes déjà créées gardent leurs chiffres, et leurs codes QR restent lisibles. Les numéros des membres ne changent pas.
 - Format vertical retenu (54 × 85,6 mm), pour salariés et bénévoles.
 - Recto : symbole et nom de la fondation, numéro de carte, photo, noms, fonction, lieu et date de naissance, service, matricule, adresse, code QR, date de délivrance, date de fin de validité, et signature, nom et titre de la personne qui a validé la carte.
 - Verso : logo complet, demande d'assistance au porteur, numéro à appeler si la carte est retrouvée, adresse et contacts de la fondation.
@@ -364,8 +369,10 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 
 - Seuls la chargée genre et le Directeur exécutif les lisent. Ils sont fermés à tous les autres profils, y compris le Président et les deux profils d'administration.
 - Le Président voit des chiffres, sans noms.
-- Ils ne contiennent pas de photo. Chaque ouverture est inscrite au journal, avec le numéro du dossier seulement, et demande une connexion.
-- La copie gardée sur l'appareil s'efface quand la personne se déconnecte, si plus aucune saisie n'attend et si l'application n'est pas ouverte dans un autre onglet.
+- Avant « Ouvrir le dossier », l'écran montre seulement le numéro, enfant ou famille, et les dates. Le nom et le motif n'apparaissent pas, et la recherche ne les trouve pas.
+- Ils ne contiennent pas de photo. Chaque ouverture est inscrite au journal, avec le numéro du dossier seulement.
+- Créer, ouvrir, compléter ou clore un dossier demande une connexion : le contenu va directement au serveur et n'est jamais gardé sur l'appareil, ni en copie ni en attente d'envoi.
+- Quand la Chargée genre ou le Directeur exécutif se déconnecte, toute la copie gardée sur l'appareil s'efface. L'application envoie d'abord les saisies en attente ; si elle n'y arrive pas, elle annonce qu'elles seront perdues et demande confirmation. Un autre onglet ouvert se recharge, et un effacement manqué reprend au démarrage suivant. Les saisies en attente d'un autre compte du même appareil sont envoyées avant l'effacement.
 - Ils ne figurent sur aucune page publique, dans aucun rapport, ni dans la sauvegarde d'un profil qui ne peut pas les lire. Il n'en existe donc pas de copie téléchargée.
 - La personne qui administre le projet Firebase garde un accès technique à toute la base. La fondation limite cet accès et le connaît.
 
@@ -442,7 +449,7 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 ### Notifications dans l'application
 
 - À la connexion, la zone « À faire » de l'accueil liste les actions qui attendent la personne, selon son rôle. Toucher une ligne ouvre l'élément. Au-delà de cinq lignes du même genre, une seule ligne les réunit et ouvre la liste.
-- Le menu porte un badge avec le nombre en attente. Il baisse quand l'action est faite, par la personne ou par une autre, et disparaît à zéro. Sur téléphone, l'entrée Accueil de la barre du bas porte le total et l'entrée Cotisations réunit les versements, les souches et les cartes.
+- Le menu porte un badge avec le nombre en attente. Il baisse quand l'action est faite, par la personne ou par une autre, et disparaît à zéro. Sur téléphone, la barre du bas a au plus quatre entrées et un bouton « Menu » qui ouvre la liste complète ; l'entrée Accueil porte le total et l'entrée Cotisations réunit les versements, les souches et les cartes.
 - Ce qui attend une action y figure une seule fois : approbations, avis, paiements après accord, annulations, sorties de biens, comptes spéciaux, virements, reversements, budget, activités, aides à demander ou à remettre, cartes, souches et reçus manuels, fiches incomplètes, opérations à vérifier.
 - Quand le secrétaire général traite une demande à la place du Directeur exécutif, le badge disparaît aussi chez lui et un avis le lui dit. Un acte fait par délégation donne de même un avis au Président.
 - Les avis « Pour information » (demande approuvée ou rejetée avec son motif, activité renvoyée, observation du Trésorier général) ne demandent rien et ne comptent dans aucun badge. Un avis disparaît avec « Lu », ou après 30 jours, sans historique : la décision reste dans son écran et au journal. Une dépense approuvée figure seulement dans « À faire » du comptable.
@@ -555,6 +562,7 @@ Il sert à aider une personne bloquée, à corriger une situation que l'applicat
 - Chaque suppression demande un motif. Elle est inscrite au journal dans la même opération ; sans cette ligne, la base la refuse.
 - Chaque action qu'il fait est au journal, avec son motif.
 - La remise à zéro des essais efface les données de gestion. L'application propose d'abord une sauvegarde, demande un motif et une confirmation tapée. Le journal, les comptes, les paramètres, les catégories et les rubriques restent.
+- À partir de la date de mise en service, réglée dans les paramètres, la remise à zéro est fermée et une suppression ne peut plus effacer que 50 documents à la fois. La base applique la même limite. Une fois atteinte, cette date ne change plus. Les essais s'effacent donc avant. La base ne compte pas d'une suppression à l'autre : chacune est au journal, avec son motif.
 - Il agit au nom d'une personne, parmi les comptes actifs, avec un motif. Ce choix est obligatoire pour encaisser, demander ou décider une annulation, vérifier un reçu, valider une carte, exempter, saisir, transmettre ou décider une dépense, une paie ou un budget. La personne choisie doit avoir elle-même le droit de faire l'action.
 - Les documents portent le nom de cette personne. Il ne signe jamais, n'enregistre pas de signature, et son nom ne figure ni sur les documents ni sur les pages publiques.
 - L'historique indique « fait par le super administrateur au nom de », la personne et le motif. Les personnes qui voient la fiche ou le reçu lisent cette mention.
@@ -597,7 +605,7 @@ Proposition : l'application web installée depuis Edge ou Chrome. Elle s'ouvre d
 
 La saisie des cotisations, des dépenses et des fiches fonctionne sans connexion. Les données partent dès que la connexion revient.
 
-La connexion internet est peu fiable sur place. L'application fonctionne donc d'abord sur l'appareil et se synchronise quand elle le peut. La première connexion d'un compte sur un appareil demande internet. La page du QR code aussi, pour la personne qui scanne.
+La connexion internet est peu fiable sur place. L'application fonctionne donc d'abord sur l'appareil et se synchronise quand elle le peut. La première connexion d'un compte sur un appareil demande internet. La page du QR code aussi, pour la personne qui scanne. Chaque écran se charge à sa première ouverture ; les autres sont téléchargés ensuite, pour servir hors connexion.
 
 Pour éviter les conflits :
 
@@ -636,10 +644,9 @@ Coût d'une recherche (section 6 quinquies). Les membres, les cartes et les reç
 | Trésorier général, comptable, super administrateur | dons, donateurs, agents, biens et leurs sorties, projets |
 | Secrétaire administratif | agents |
 | Chargée genre | projets, bénéficiaires |
-| Membres du conseil | projets |
 | Chargé des projets | aucune |
 
-Exemple : avec 100 dons, 60 donateurs, 20 agents, 200 biens et 10 projets, la première recherche du comptable coûte environ 400 lectures, celle du Directeur exécutif 180 et une par bénéficiaire. Une autre recherche lancée depuis les résultats ne relit rien. Dans les 30 minutes qui suivent leur fermeture, seuls les changements se paient, avec au moins une lecture par liste ; au-delà, les listes se relisent ([facturation des écoutes](https://firebase.google.com/docs/firestore/pricing)). Un numéro DON-, INV- ou BEN- ne lit que son registre, et un numéro de téléphone entier ne lit rien.
+Exemple : avec 100 dons, 60 donateurs, 20 agents, 200 biens et 10 projets, la première recherche du comptable coûte environ 400 lectures, celle du Directeur exécutif 180 et une par bénéficiaire. Une autre recherche lancée depuis les résultats ne relit rien. Dans les 30 minutes qui suivent leur fermeture, seuls les changements se paient, avec au moins une lecture par liste ; au-delà, les listes se relisent ([facturation des écoutes](https://firebase.google.com/docs/firestore/pricing)). Un numéro AG-, DON-, INV- ou BEN- ne lit que son registre, et un numéro de téléphone entier ne lit rien.
 
 ### 9.2 Ce qui change sans Cloud Storage ni Cloud Functions
 
@@ -650,7 +657,7 @@ Ces deux services exigent la formule payante.
 - Cartes, reçus et rapports en PDF : produits par le navigateur.
 - Page du QR code : lit une copie publique limitée aux informations autorisées, accessible seulement avec le code aléatoire de la carte.
 - Comptes : créés par l'administrateur technique ou le super administrateur dans l'application, avec une adresse au domaine de la fondation (nom@fgeorgesokanda.org), dont la boîte doit exister pour réinitialiser le mot de passe. Les rôles sont enregistrés dans la base et vérifiés par les règles de sécurité. Un compte sans rôle n'a accès à rien.
-- Sauvegarde : l'administrateur technique ou le super administrateur télécharge une copie des données, au moins une fois par mois, sans les dossiers sensibles.
+- Sauvegarde : l'administrateur technique ou le super administrateur télécharge une copie des données, au moins une fois par mois, sans les dossiers sensibles. Ce fichier se consulte ; l'application ne le recharge pas. Une restauration depuis l'application obligerait à ouvrir au super administrateur l'écriture de reçus, de numéros et de lignes du journal à une date passée, ce que la base interdit à tous.
 
 Si l'association dispose plus tard d'un budget, les photos pourront passer dans Cloud Storage et la numérotation sur un serveur.
 
@@ -687,7 +694,8 @@ Si l'association dispose plus tard d'un budget, les photos pourront passer dans 
 | demandes_financement | Financement des projets | projet, montant, objet, avis et décision |
 | beneficiaires, aides | Personnes aidées et aides remises | identité, situation, nature, valeur, projet, décharge |
 | associations_feminines, accompagnements, formations | Programmes | membres, activité, participants |
-| dossiers_sensibles | Enfants et familles, accès restreint | numéro, motif, responsable, suivi |
+| dossiers_sensibles | Enfants et familles, lus un par un, accès restreint | numéro, nom, motif, responsable, suivi |
+| registre_dossiers | Liste des dossiers sensibles, même accès restreint | numéro, type, dates d'ouverture et de clôture |
 | validations_activites, validations_sociales | Validation des activités par le Directeur | activité, décision, motif |
 | statistiques_sociales | Chiffres sans noms | totaux par période |
 | donateurs, dons, pieces_dons | Dons et donateurs | nom, contacts ; numéro, donateur, date, montant ou bien, devise, projet ; pièce |

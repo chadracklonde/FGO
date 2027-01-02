@@ -36,4 +36,5 @@ export function enregistrerActe(u: Utilisateur, a: Pick<Acte, "numero" | "titre"
 export function validerActe(u: Utilisateur, a: Acte, valide: boolean, motif: string, q: { qualite: Qualite; delegation?: string }): void {
   void envoyerLot({ uid: u.uid, action: valide ? "décision stratégique validée" : "décision stratégique renvoyée", objet: `actes/${a.id}`, resume: `${a.numero}, ${a.titre}`, saisiePar: a.par }, (lot, lien) =>
     lot.set(doc(db, "validations_actes", a.id), { valide, motif: motif.trim(), qualite: q.qualite, ...(q.delegation ? { delegation: q.delegation } : {}), ...signe(u), ...lien }));
+  if (!valide) signaler(u.uid, "acte_renvoye", a.id);
 }

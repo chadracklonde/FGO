@@ -81,10 +81,12 @@ export async function donnerAvisBudget(u: Utilisateur, b: Budget, avis: AvisDuTr
   signaler(u.uid, "budget_avis", versionDuBudget(b));
 }
 /** La décision garde la copie des lignes. */
-export const deciderBudget = (u: Utilisateur, b: Budget, approuve: boolean, motif: string, a: { qualite: Qualite; delegation?: string }): Promise<void> =>
-  etapeDuBudget(u, "decisions_budgets", b, approuve ? "budget approuvé" : "budget renvoyé", {
+export async function deciderBudget(u: Utilisateur, b: Budget, approuve: boolean, motif: string, a: { qualite: Qualite; delegation?: string }): Promise<void> {
+  await etapeDuBudget(u, "decisions_budgets", b, approuve ? "budget approuvé" : "budget renvoyé", {
     approuve, motif: motif.trim(), annee: b.annee, lignes: b.lignes, qualite: a.qualite, ...(a.delegation ? { delegation: a.delegation } : {}),
   });
+  if (!approuve) signaler(u.uid, "budget_renvoye", versionDuBudget(b));
+}
 
 /** Les états de l'année close sont vérifiés par le Trésorier général, puis signés sur papier. */
 export const marquerEtats = (u: Utilisateur, annee: number, etape: EtapeDesEtats): Promise<void> =>

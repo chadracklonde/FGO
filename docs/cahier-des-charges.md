@@ -1,6 +1,6 @@
 # Hub FGO : cahier des charges
 
-Version 3.3, 2 janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
+Version 3.4, 2 janvier 2027. Nom de la plateforme : Hub FGO, avec le sous-titre « Plateforme cloud de gestion de la Fondation Georges Okanda ».
 
 Cette version reprend tout le document sur la base des orientations du Président du conseil d'administration. En cas de contradiction avec ce qui était décidé ou construit, les orientations du Président l'emportent ; la section 13 donne la liste des points remplacés. Les décisions prises ensuite sur les comptes d'administration sont à la section 8.
 
@@ -459,12 +459,15 @@ La chargée genre, famille, enfant et associations féminines tient ce module. L
 ### Notifications par e-mail (avec la messagerie et le forum)
 
 - Envoi immédiat à qui doit agir : dépense à approuver (Directeur exécutif, puis Président après l'avis), sortie d'un bien à approuver (même ordre), annulation de reçu ou de don à approuver, compte spécial ou virement à approuver, carte à valider, budget à transmettre, à examiner ou à approuver, décision stratégique à valider, activité à valider.
+- Paiement : quand une dépense ou une liste de paie est approuvée, le comptable reçoit un e-mail. Un rejet n'en envoie pas.
+- Renvoi : quand un budget, une activité de projet, un accompagnement, une formation ou une décision stratégique est renvoyé, la personne qui l'a saisi reçoit un e-mail. Le motif se lit dans l'application. Aucun e-mail ne part si la demande est déjà corrigée.
+- Délégation : tant qu'une délégation du Président est en cours, le secrétaire général reçoit aussi les e-mails d'approbation du Président qu'elle couvre (dépenses, paies, financements et sorties dans le plafond fixé ; budget ; décisions stratégiques). Le Président les reçoit toujours. Le secrétaire général n'en reçoit pas pour une demande qu'il a saisie, transmise ou sur laquelle il a donné l'avis. Une demande transmise avant le début de la délégation ne donne pas de nouvel e-mail : elle figure dans « À faire ».
 - Une fois par jour : un résumé des messages et des sujets non lus.
 - Chaque e-mail contient un lien vers l'écran où agir : dépenses à approuver, paie, budget, activité du projet, fiche du bien, carte, comptes spéciaux, décisions du conseil, messages ou forum. Si la personne n'est pas connectée, l'application demande son mot de passe, puis ouvre cet écran.
 - Le lien n'approuve rien à lui seul : la personne lit la demande et décide dans l'application, avec ses droits. L'adresse ne contient ni nom, ni montant, ni numéro de reçu, au plus l'identifiant technique de l'objet.
 - Le relais compose le lien lui-même, avec l'adresse de la plateforme réglée chez lui. Personne ne peut lui faire envoyer un autre lien.
 - L'adresse du relais est fixée à la construction de l'application. Aucun profil, même le super administrateur, ne peut la changer depuis l'application ou la base.
-- Sans e-mail aujourd'hui, à voir seulement dans « À faire » et « Pour information » : dépense ou paie approuvée à payer, aide à demander ou à remettre, budget renvoyé à corriger, reçu manuel à vérifier, souche à photographier, opération à vérifier par le Trésorier général, fiche ou carte à préparer, décision rendue sur sa propre demande, délégation accordée. Le secrétaire général qui agit par délégation du Président ne reçoit pas les e-mails destinés au Président.
+- Sans e-mail aujourd'hui, à voir seulement dans « À faire » et « Pour information » : aide à demander ou à remettre, reçu manuel à vérifier, souche à photographier, opération à vérifier par le Trésorier général, fiche ou carte à préparer, demande approuvée ou rejetée (pour son auteur), observation du Trésorier général, délégation accordée.
 - L'e-mail part quand l'appareil de l'auteur est connecté. Il ne reprend pas le contenu du message ni de montant.
 - Envoi par un relais Google Apps Script depuis un compte de la fondation, sans frais. Un compte Google ordinaire écrit à 100 destinataires par jour, un compte Google Workspace à 1 500 ([quotas](https://developers.google.com/apps-script/guides/services/quotas)). À essayer avant de s'y engager.
 

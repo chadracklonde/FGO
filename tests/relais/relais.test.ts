@@ -6,7 +6,7 @@ import { beforeEach, expect, test } from "vitest";
 const source = readFileSync("relais-email/Code.gs", "utf8");
 const jeton = (uid: string) => `x.${Buffer.from(JSON.stringify({ user_id: uid })).toString("base64url")}.signature`;
 const valeur = (v: unknown): object =>
-  Array.isArray(v) ? { arrayValue: { values: v.map(valeur) } } : typeof v === "boolean" ? { booleanValue: v } : typeof v === "number" ? { integerValue: String(v) } : { stringValue: v };
+  v === null ? { nullValue: null } : v instanceof Date ? { timestampValue: v.toISOString() } : Array.isArray(v) ? { arrayValue: { values: v.map(valeur) } } : typeof v === "boolean" ? { booleanValue: v } : typeof v === "number" ? { integerValue: String(v) } : { stringValue: v };
 const document = (chemin: string, d: object) => ({ name: `projects/demo/databases/(default)/documents/${chemin}`, fields: Object.fromEntries(Object.entries(d).map(([k, v]) => [k, valeur(v)])) });
 
 let base: Record<string, Record<string, unknown>>;
@@ -14,6 +14,7 @@ let proprietes: Map<string, string>;
 let courriels: { to: string; subject: string; body: string }[];
 let quota: number;
 let jetonsRefuses: boolean;
+let pannes: string[];
 let g: { doPost: (e: object) => { texte: string }; resumer: () => void };
 
 beforeEach(() => {
@@ -31,6 +32,7 @@ beforeEach(() => {
   courriels = [];
   quota = 100;
   jetonsRefuses = false;
+  pannes = [];
   const contexte = createContext({
     PropertiesService: { getScriptProperties: () => ({
       getProperty: (k: string) => proprietes.get(k) ?? null, setProperty: (k: string, v: string) => void proprietes.set(k, v),
@@ -45,7 +47,8 @@ beforeEach(() => {
       const chemin = decodeURIComponent(new URL(url).pathname.split("/documents/")[1]!);
       const reponse = (code: number, d: object = {}) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(d) });
       if (jetonsRefuses) return reponse(401);
-      if (chemin === "annuaire") return reponse(200, { documents: Object.entries(base).filter(([k]) => k.startsWith("annuaire/")).map(([k, d]) => document(k, d)) });
+      if (pannes.includes(chemin)) return reponse(503);
+      if (!chemin.includes("/")) return reponse(200, { documents: Object.entries(base).filter(([k]) => k.startsWith(`${chemin}/`)).map(([k, d]) => document(k, d)) });
       return base[chemin] ? reponse(200, document(chemin, base[chemin])) : reponse(404);
     } },
   });
@@ -161,7 +164,7 @@ test("chaque étape prévient la personne qui doit agir, et elle seule", () => {
 
 /** Adresses contenues dans les e-mails partis. */
 const liens = () => courriels.flatMap((c) => c.body.match(/https?:\S+/g) ?? []);
-const CAS: [type: string, chemin: string, donnees: Record<string, unknown>, lien: string][] = [
+const CAS: [type: string, chemin: string, donnees: Record<string, unknown>, lien: string, origine?: [chemin: string, donnees: Record<string, unknown>]][] = [
   ["depense", "depenses/x1", {}, "/finances/approbations"], ["avis_depense", "avis_depenses/x1", {}, "/controle/seuil"],
   ["paie", "paies/x1", {}, "/agents/paie"], ["avis_paie", "avis_paies/x1", {}, "/agents/paie"],
   ["financement", "demandes_financement/x1", { projetId: "p1" }, "/projets/fiche?projet=p1"], ["avis_financement", "avis_financements/x1", {}, "/controle/seuil"],
@@ -171,14 +174,21 @@ const CAS: [type: string, chemin: string, donnees: Record<string, unknown>, lien
   ["acte", "actes/x1", {}, "/conseil/decisions"], ["activite", "activites/x1", { projetId: "p1" }, "/projets/fiche?projet=p1"],
   ["accompagnement", "accompagnements/x1", {}, "/beneficiaires/accompagnement"], ["formation", "formations/x1", {}, "/beneficiaires/formations"],
   ["annulation", "annulations/x1", {}, "/versements"], ["annulation_finance", "demandes_finances/x1", {}, "/finances/approbations"],
+  ["depense_a_payer", "decisions_depenses/x1", { approuve: true }, "/finances/approbations"], ["paie_a_payer", "approbations_paies/x1", { approuve: true }, "/agents/paie"],
+  ["budget_renvoye", "decisions_budgets/2027_1", { approuve: false }, "/finances/budget", ["budgets/2027", { rang: 1, par: "directeur" }]],
+  ["activite_renvoyee", "validations_activites/x1", { valide: false, rang: 1 }, "/projets/fiche?projet=p1", ["activites/x1", { rang: 1, par: "directeur", projetId: "p1" }]],
+  ["accompagnement_renvoye", "validations_sociales/x1", { valide: false, rang: 1 }, "/beneficiaires/accompagnement", ["accompagnements/x1", { rang: 1, par: "directeur" }]],
+  ["formation_renvoyee", "validations_sociales/x1", { valide: false, rang: 1 }, "/beneficiaires/formations", ["formations/x1", { rang: 1, par: "directeur" }]],
+  ["acte_renvoye", "validations_actes/x1", { valide: false }, "/conseil/decisions", ["actes/x1", { par: "directeur" }]],
   ["carte", "cartes_membres/x1", { membreId: "m1" }, "/cartes?membre=m1"], ["carte_service", "cartes_service/x1", { agentId: "a1" }, "/agents/carte?agent=a1"],
 ];
 const tous = () => { for (const r of ["president", "tresorier"]) base[`annuaire/${r}`] = { nom: r, email: `${r}@exemple.org`, role: r, actif: true }; };
 
-test.each(CAS)("%s : l'e-mail ouvre l'écran où agir, qui existe dans l'application", (type, chemin, donnees, lien) => {
+test.each(CAS)("%s : l'e-mail ouvre l'écran où agir, qui existe dans l'application", (type, chemin, donnees, lien, origine) => {
   tous();
   base[chemin] = donnees;
-  expect(signal("comptable", type, chemin.split("/")[1]!)).toEqual({ etat: "envoye" });
+  if (origine) base[origine[0]] = origine[1];
+  expect(signal(type.endsWith("_a_payer") ? "president" : "comptable", type, chemin.split("/")[1]!)).toEqual({ etat: "envoye" });
   expect(new Set(liens())).toEqual(new Set([`https://exemple.org${lien}`]));
   expect(readFileSync("src/App.tsx", "utf8")).toContain(`"${lien.split("?")[0]}"`);
 });
@@ -215,4 +225,111 @@ test("le résumé ouvre la messagerie ou le forum, selon ce qui reste à lire", 
   expect(de("directeur")).toContain("https://exemple.org/messages\n");
   expect(de("directeur")).toContain("https://exemple.org/forum\n");
   expect(de("secretaire_general")).not.toContain("/messages");
+});
+
+test.each([["depense_a_payer", "decisions_depenses"], ["paie_a_payer", "approbations_paies"]])("%s : le comptable est prévenu une fois la demande approuvée, et lui seul", (type, collection) => {
+  tous();
+  base[`${collection}/d1`] = { approuve: false, motif: "Motif secret" };
+  expect(signal("directeur", type, "d1")).toEqual({ etat: "introuvable" });
+  expect(courriels).toEqual([]);
+  base[`${collection}/d1`]!.approuve = true;
+  expect(signal("directeur", type, "d1")).toEqual({ etat: "envoye" });
+  expect(destinataires()).toEqual(["comptable@exemple.org"]);
+  expect(signal("directeur", type, "d1")).toEqual({ etat: "deja" });
+  expect(JSON.stringify(courriels)).not.toMatch(/Loyer|12345|secret/i);
+});
+
+test("une activité renvoyée prévient son auteur seul, à chaque renvoi, sans le motif", () => {
+  tous();
+  base["annuaire/projets"] = { nom: "p", email: "projets@exemple.org", role: "charge_projets", actif: true };
+  base["activites/v1"] = { rang: 1, par: "projets", projetId: "p1", titre: "Titre secret" };
+  base["validations_activites/v1"] = { valide: true, rang: 1, motif: "" };
+  expect(signal("directeur", "activite_renvoyee", "v1")).toEqual({ etat: "introuvable" });
+  base["validations_activites/v1"] = { valide: false, rang: 1, motif: "Motif secret" };
+  expect(signal("directeur", "activite_renvoyee", "v1")).toEqual({ etat: "envoye" });
+  expect(destinataires()).toEqual(["projets@exemple.org"]);
+  expect(JSON.stringify(courriels)).not.toMatch(/secret/);
+  // Déjà corrigée : plus rien à demander à son auteur.
+  base["activites/v1"]!.rang = 2;
+  proprietes.delete("fait:activite_renvoyee:v1:1");
+  expect(signal("directeur", "activite_renvoyee", "v1")).toEqual({ etat: "introuvable" });
+  base["validations_activites/v1"]!.rang = 2;
+  expect(signal("directeur", "activite_renvoyee", "v1")).toEqual({ etat: "envoye" });
+  expect(courriels).toHaveLength(2);
+});
+
+test("un budget renvoyé prévient la personne qui l'a préparé, sauf si une nouvelle version existe déjà", () => {
+  tous();
+  base["budgets/2027"] = { annee: 2027, rang: 2, par: "comptable" };
+  base["decisions_budgets/2027_1"] = { approuve: false };
+  base["decisions_budgets/2027_2"] = { approuve: false };
+  expect(signal("president", "budget_renvoye", "2027_1")).toEqual({ etat: "introuvable" });
+  expect(signal("president", "budget_renvoye", "2027_2")).toEqual({ etat: "envoye" });
+  expect(destinataires()).toEqual(["comptable@exemple.org"]);
+});
+
+const SG = "secretaire_general@exemple.org", PCA = "president@exemple.org";
+const jour = (ecart: number) => new Date(Date.now() + 2 * 3600_000 + ecart * 86400_000).toISOString().slice(0, 10);
+const deleguer = (d: Record<string, unknown> = {}) => {
+  tous();
+  base["delegations/g1"] = { pour: "sg", prerogatives: ["depenses", "budgets", "decisions"], plafondCents: null, de: jour(0), a: jour(0), retireeLe: null, ...d };
+  base["depenses/d1"] = { cents: 50000, saisiPar: "comptable" };
+  base["avis_depenses/d1"] = { favorable: true, par: "directeur" };
+};
+
+test.each([
+  ["avis_depense", "avis_depenses/x1", { par: "directeur" }, "depenses/x1", "/controle/seuil"],
+  ["avis_paie", "avis_paies/x1", { par: "directeur" }, "paies/x1", "/agents/paie"],
+  ["avis_financement", "avis_financements/x1", { par: "directeur" }, "demandes_financement/x1", "/controle/seuil"],
+  ["avis_sortie", "avis_sorties/x1_1", { par: "directeur" }, "sorties/x1_1", "/inventaire/bien?bien=x1"],
+  ["budget_avis", "avis_budgets/2027_1", { par: "tresorier" }, "transmissions_budgets/2027_1", "/finances/budget"],
+  ["acte", "actes/x1", { par: "admin" }, "", "/conseil/decisions"],
+])("%s : pendant la délégation, le Secrétaire général et le Président reçoivent l'e-mail", (type, chemin, donnees, origine, lien) => {
+  deleguer();
+  base[chemin] = donnees;
+  if (origine) base[origine] = { cents: 50000, par: "directeur" };
+  expect(signal("directeur", type, chemin.split("/")[1]!)).toEqual({ etat: "envoye" });
+  expect(destinataires()).toEqual([PCA, SG]);
+  expect(new Set(liens())).toEqual(new Set([`https://exemple.org${lien}`]));
+  expect(courriels.find((c) => c.to === SG)!.body).toContain("délégation");
+  expect(courriels.find((c) => c.to === PCA)!.body).not.toContain("délégation");
+});
+
+test.each<[string, Record<string, unknown>]>([
+  ["finie", { de: jour(-5), a: jour(-1) }], ["à venir", { de: jour(1), a: jour(5) }], ["retirée", { retireeLe: new Date() }],
+  ["sans les dépenses", { prerogatives: ["budgets", "decisions"] }], ["dépassée par la somme", { plafondCents: 49999 }], ["d'une autre personne", { pour: "autre" }],
+])("délégation %s : le Président seul", (_, d) => {
+  deleguer(d);
+  signal("directeur", "avis_depense", "d1");
+  expect(destinataires()).toEqual([PCA]);
+});
+
+test("la délégation vaut jusqu'à son plafond compris", () => {
+  deleguer({ plafondCents: 50000 });
+  signal("directeur", "avis_depense", "d1");
+  expect(destinataires()).toEqual([PCA, SG]);
+});
+
+test("qui a donné l'avis, transmis le budget ou soumis la décision n'est pas appelé à décider", () => {
+  deleguer();
+  // Le super administrateur a donné l'avis au nom du Secrétaire général.
+  base["avis_depenses/d1"] = { par: "admin", pour: "sg" };
+  base["transmissions_budgets/2027_1"] = { par: "sg" };
+  base["avis_budgets/2027_1"] = { par: "tresorier" };
+  base["actes/a1"] = { par: "sg" };
+  for (const [uid, type, id] of [["directeur", "avis_depense", "d1"], ["tresorier", "budget_avis", "2027_1"], ["comptable", "acte", "a1"]] as const) {
+    courriels = [];
+    expect(signal(uid, type, id)).toEqual({ etat: "envoye" });
+    expect(destinataires()).toEqual([PCA]);
+  }
+});
+
+test.each(["delegations", "depenses/d1"])("base indisponible pendant la lecture de %s : le signal est à reprendre, sans envoi partiel", (chemin) => {
+  deleguer();
+  pannes = [chemin];
+  expect(signal("directeur", "avis_depense", "d1")).toEqual({ etat: "plus_tard" });
+  expect(courriels).toEqual([]);
+  pannes = [];
+  expect(signal("directeur", "avis_depense", "d1")).toEqual({ etat: "envoye" });
+  expect(destinataires()).toEqual([PCA, SG]);
 });

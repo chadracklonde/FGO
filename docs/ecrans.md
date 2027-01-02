@@ -17,6 +17,8 @@ Le 2 janvier 2027, les écrans ont été corrigés après relecture, sans nouvel
 - identité et suppression (Paramètres) : date de mise en service figée une fois atteinte, remise à zéro fermée ;
 - membres du conseil : sans tableau de bord, projets ni chiffres des bénéficiaires.
 
+Les e-mails ajoutés le même jour (dépense ou paie à payer, demande renvoyée, délégation du Président) ouvrent des écrans existants ; aucun écran ne change.
+
 ## Lot 1
 
 ### Accès et navigation

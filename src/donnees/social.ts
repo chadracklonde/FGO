@@ -78,6 +78,7 @@ export function enregistrerActiviteSociale<G extends ActiviteSociale>(u: Utilisa
 export function validerActiviteSociale(u: Utilisateur, genre: ActiviteSociale, x: { id: string; rang: number; date: string; par: string }, valide: boolean, motif: string): void {
   void envoyerLot({ uid: u.uid, action: action(genre, valide ? "validé" : "renvoyé"), objet: `${genre}/${x.id}`, resume: `Activité du ${formatDate(x.date)}`, saisiePar: x.par }, (lot, lien) =>
     lot.set(doc(db, "validations_sociales", x.id), { genre, valide, motif: motif.trim(), rang: x.rang, ...signe(u), ...lien }));
+  if (!valide) signaler(u.uid, genre === "accompagnements" ? "accompagnement_renvoye" : "formation_renvoyee", x.id);
 }
 
 // --- Dossiers d'enfants et de familles. Une transaction lit et écrit au serveur sans rien garder sur l'appareil :

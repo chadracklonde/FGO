@@ -24,4 +24,6 @@ Un signal sans jeton valable est refusé : l'adresse seule ne permet pas d'envoy
 - Un compte Google ordinaire écrit à 100 destinataires par jour. Au-delà, l'application garde les signaux et les renvoie plus tard.
 - Les e-mails ne portent ni nom, ni montant, ni contenu.
 - Chaque e-mail contient un lien vers l'écran où agir. Le relais le compose seul : `ADRESSE_APPLICATION`, puis un chemin écrit dans `Code.gs`, et au plus l'identifiant technique de l'objet. L'application ne lui envoie jamais de lien. Le lien demande la connexion et n'approuve rien à lui seul.
+- Le relais relit la base avant chaque envoi : une dépense n'est annoncée au comptable que si elle est approuvée, un renvoi que si la demande n'est pas encore corrigée.
+- Pendant une délégation du Président, le relais lit les délégations et écrit aussi au secrétaire général, dans les mêmes limites que les règles de la base (dates, prérogative, plafond, retrait).
 - L'adresse d'une personne désactivée depuis peu peut recevoir un dernier résumé.

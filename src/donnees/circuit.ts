@@ -11,14 +11,14 @@ import { signaler, type TypeDeSignal } from "./signaux";
 
 /** Les demandes qui suivent le circuit d'approbation, et leurs documents. */
 const CIRCUITS = {
-  depenses: { avis: "avis_depenses", oui: "decisions_depenses", non: "decisions_depenses", signal: "avis_depense", nom: "dépense" },
-  paies: { avis: "avis_paies", oui: "approbations_paies", non: "refus_paies", signal: "avis_paie", nom: "paie" },
-  demandes_financement: { avis: "avis_financements", oui: "decisions_financements", non: "decisions_financements", signal: "avis_financement", nom: "demande de financement" },
-  sorties: { avis: "avis_sorties", oui: "decisions_sorties", non: "decisions_sorties", signal: "avis_sortie", nom: "sortie de bien" },
+  depenses: { avis: "avis_depenses", oui: "decisions_depenses", non: "decisions_depenses", signal: "avis_depense", aPayer: "depense_a_payer", nom: "dépense" },
+  paies: { avis: "avis_paies", oui: "approbations_paies", non: "refus_paies", signal: "avis_paie", aPayer: "paie_a_payer", nom: "paie" },
+  demandes_financement: { avis: "avis_financements", oui: "decisions_financements", non: "decisions_financements", signal: "avis_financement", aPayer: null, nom: "demande de financement" },
+  sorties: { avis: "avis_sorties", oui: "decisions_sorties", non: "decisions_sorties", signal: "avis_sortie", aPayer: null, nom: "sortie de bien" },
   // Le Directeur exécutif décide seul : pas d'avis transmis au Président.
-  comptes_speciaux: { avis: null, oui: "decisions_comptes", non: "decisions_comptes", signal: null, nom: "ouverture de compte" },
-  virements: { avis: null, oui: "decisions_virements", non: "decisions_virements", signal: null, nom: "demande de virement" },
-} as const satisfies Record<string, { avis: string | null; oui: string; non: string; signal: TypeDeSignal | null; nom: string }>;
+  comptes_speciaux: { avis: null, oui: "decisions_comptes", non: "decisions_comptes", signal: null, aPayer: null, nom: "ouverture de compte" },
+  virements: { avis: null, oui: "decisions_virements", non: "decisions_virements", signal: null, aPayer: null, nom: "demande de virement" },
+} as const satisfies Record<string, { avis: string | null; oui: string; non: string; signal: TypeDeSignal | null; aPayer: TypeDeSignal | null; nom: string }>;
 
 /** `nom` : « dépense E-000001 », affiché dans la liste des envois. `auteur` : qui a saisi la demande. */
 export interface ObjetDuCircuit {
@@ -48,6 +48,7 @@ export function decider(u: Utilisateur, o: ObjetDuCircuit, approuve: boolean, mo
     lot.set(doc(db, approuve ? c.oui : c.non, o.id), { approuve, motif: motif.trim(), ...signature(u, a.qualite), ...(a.delegation ? { delegation: a.delegation } : {}), ...lien });
     if (approuve) o.executer?.(lot);
   });
+  if (approuve && c.aPayer) signaler(u.uid, c.aPayer, o.id);
 }
 
 /** Délégation expresse du Président au secrétaire général. La saisie a été contrôlée par `controlerDelegation`. */

@@ -12,23 +12,26 @@ var PRESIDENCE = ["president"];
 /**
  * `ecran` : l'écran où agir. `fiche` : le même, ouvert sur l'objet, avec le champ qui en donne l'identifiant.
  * Le relais écrit seul ces chemins : l'application ne lui envoie jamais de lien.
+ * `si` : l'e-mail ne part que si ce champ de la base a cette valeur.
+ * `origine` : la demande que l'objet tranche. Sans `roles`, l'e-mail va à la personne qui l'a saisie.
+ * `delegation` : prérogative du Président. Le Secrétaire général qui la tient d'une délégation en cours reçoit aussi l'e-mail.
  */
 var IMMEDIATS = {
   depense: { collection: "depenses", roles: DIRECTION, texte: "Une dépense attend une approbation", ecran: "/finances/approbations" },
   paie: { collection: "paies", roles: DIRECTION, texte: "Une liste de paie attend une approbation", ecran: "/agents/paie" },
   financement: { collection: "demandes_financement", roles: DIRECTION, texte: "Une demande de financement attend une approbation", ecran: "/projets", fiche: ["/projets/fiche", "projet", "projetId"] },
-  avis_depense: { collection: "avis_depenses", roles: PRESIDENCE, texte: "Une dépense attend la décision du Président", ecran: "/controle/seuil" },
-  avis_paie: { collection: "avis_paies", roles: PRESIDENCE, texte: "Une liste de paie attend la décision du Président", ecran: "/agents/paie" },
-  avis_financement: { collection: "avis_financements", roles: PRESIDENCE, texte: "Une demande de financement attend la décision du Président", ecran: "/controle/seuil" },
+  avis_depense: { collection: "avis_depenses", roles: PRESIDENCE, delegation: "depenses", origine: "depenses", texte: "Une dépense attend la décision du Président", ecran: "/controle/seuil" },
+  avis_paie: { collection: "avis_paies", roles: PRESIDENCE, delegation: "depenses", origine: "paies", texte: "Une liste de paie attend la décision du Président", ecran: "/agents/paie" },
+  avis_financement: { collection: "avis_financements", roles: PRESIDENCE, delegation: "depenses", origine: "demandes_financement", texte: "Une demande de financement attend la décision du Président", ecran: "/controle/seuil" },
   sortie: { collection: "sorties", roles: DIRECTION, texte: "Une sortie de bien attend une approbation", ecran: "/inventaire", fiche: ["/inventaire/bien", "bien", "bienId"] },
-  avis_sortie: { collection: "avis_sorties", roles: PRESIDENCE, texte: "Une sortie de bien attend la décision du Président", ecran: "/inventaire", fiche: ["/inventaire/bien", "bien", "bienDuSignal"] },
+  avis_sortie: { collection: "avis_sorties", roles: PRESIDENCE, delegation: "depenses", origine: "sorties", texte: "Une sortie de bien attend la décision du Président", ecran: "/inventaire", fiche: ["/inventaire/bien", "bien", "bienDuSignal"] },
   compte_special: { collection: "comptes_speciaux", roles: DIRECTION, texte: "L'ouverture d'un compte spécial attend une approbation", ecran: "/finances/comptes" },
   virement: { collection: "virements", roles: DIRECTION, texte: "Un virement vers ou depuis un compte spécial attend une approbation", ecran: "/finances/comptes" },
   // L'identifiant du signal porte le rang, « 2027_2 » ; celui du budget, l'année seule.
   budget: { collection: "budgets", roles: ["directeur"], texte: "Un budget attend sa transmission", parAnnee: true, ecran: "/finances/budget" },
   budget_transmis: { collection: "transmissions_budgets", roles: ["tresorier"], texte: "Un budget attend l'avis du Trésorier général", ecran: "/finances/budget" },
-  budget_avis: { collection: "avis_budgets", roles: PRESIDENCE, texte: "Un budget attend la décision du Président", ecran: "/finances/budget" },
-  acte: { collection: "actes", roles: PRESIDENCE, texte: "Une décision stratégique attend une validation", ecran: "/conseil/decisions" },
+  budget_avis: { collection: "avis_budgets", roles: PRESIDENCE, delegation: "budgets", origine: "transmissions_budgets", texte: "Un budget attend la décision du Président", ecran: "/finances/budget" },
+  acte: { collection: "actes", roles: PRESIDENCE, delegation: "decisions", texte: "Une décision stratégique attend une validation", ecran: "/conseil/decisions" },
   activite: { collection: "activites", roles: DIRECTION, texte: "Une activité de projet attend une validation", ecran: "/projets", fiche: ["/projets/fiche", "projet", "projetId"] },
   accompagnement: { collection: "accompagnements", roles: ["directeur"], texte: "Une activité d'accompagnement attend une validation", ecran: "/beneficiaires/accompagnement" },
   formation: { collection: "formations", roles: ["directeur"], texte: "Une formation ou une sensibilisation attend une validation", ecran: "/beneficiaires/formations" },
@@ -36,6 +39,13 @@ var IMMEDIATS = {
   annulation_finance: { collection: "demandes_finances", roles: DIRECTION, texte: "Une annulation attend une décision", ecran: "/finances/approbations" },
   carte: { collection: "cartes_membres", roles: DIRECTION, texte: "Une carte de membre attend une validation", ecran: "/cartes", fiche: ["/cartes", "membre", "membreId"] },
   carte_service: { collection: "cartes_service", roles: DIRECTION, texte: "Une carte de service attend une validation", ecran: "/agents", fiche: ["/agents/carte", "agent", "agentId"] },
+  depense_a_payer: { collection: "decisions_depenses", si: ["approuve", true], roles: ["comptable"], texte: "Une dépense approuvée est à payer", ecran: "/finances/approbations" },
+  paie_a_payer: { collection: "approbations_paies", si: ["approuve", true], roles: ["comptable"], texte: "Une liste de paie approuvée est à payer", ecran: "/agents/paie" },
+  budget_renvoye: { collection: "decisions_budgets", si: ["approuve", false], origine: "budgets", origineParAnnee: true, texte: "Un budget est renvoyé pour correction", ecran: "/finances/budget" },
+  activite_renvoyee: { collection: "validations_activites", si: ["valide", false], origine: "activites", texte: "Une activité de projet est renvoyée pour correction", ecran: "/projets", fiche: ["/projets/fiche", "projet", "projetId"] },
+  accompagnement_renvoye: { collection: "validations_sociales", si: ["valide", false], origine: "accompagnements", texte: "Une activité d'accompagnement est renvoyée pour correction", ecran: "/beneficiaires/accompagnement" },
+  formation_renvoyee: { collection: "validations_sociales", si: ["valide", false], origine: "formations", texte: "Une formation ou une sensibilisation est renvoyée pour correction", ecran: "/beneficiaires/formations" },
+  acte_renvoye: { collection: "validations_actes", si: ["valide", false], origine: "actes", texte: "Une décision stratégique est renvoyée", ecran: "/conseil/decisions" },
 };
 var QUOTIDIENS = { message: "conversations", sujet: "sujets" };
 var ECRANS_QUOTIDIENS = { message: "/messages", sujet: "/forum" };
@@ -79,23 +89,59 @@ function traiter(e) {
 /** Écrit tout de suite aux personnes qui doivent agir, une fois par objet et par demande. */
 function prevenir(s, auteur) {
   var genre = IMMEDIATS[s.type];
-  var objet = lire(s.jeton, genre.collection + "/" + (genre.parAnnee ? s.id.split("_")[0] : s.id));
+  var annee = s.id.split("_")[0];
+  var objet = lire(s.jeton, genre.collection + "/" + (genre.parAnnee ? annee : s.id));
   if (!objet.donnees) return objet.code >= 500 ? "plus_tard" : "introuvable";
+  if (genre.si && objet.donnees[genre.si[0]] !== genre.si[1]) return "introuvable";
   var proprietes = PropertiesService.getScriptProperties();
   var cle = "fait:" + s.type + ":" + s.id + ":" + (objet.donnees.rang || 1);
   if (proprietes.getProperty(cle)) return "deja";
 
   var equipe = annuaire(s.jeton);
   if (!equipe) return "plus_tard";
-  var destinataires = equipe.filter(function (p) { return p.uid !== auteur && genre.roles.indexOf(p.role) >= 0; });
+  var origine = genre.origine ? lire(s.jeton, genre.origine + "/" + (genre.origineParAnnee ? annee : s.id)) : { code: 200, donnees: {} };
+  if (origine.code >= 500) return "plus_tard";
+  var demande = origine.donnees;
+  if (!genre.roles) {
+    // Une demande déjà corrigée porte un rang plus grand que la décision : il n'y a plus rien à demander.
+    var rang = genre.origineParAnnee ? Number(s.id.split("_")[1]) : objet.donnees.rang;
+    if (!demande || demande.rang !== rang) return "introuvable";
+  }
+  var delegues = genre.delegation && demande ? deleguesDuPresident(s.jeton, genre.delegation, demande.cents) : [];
+  if (!delegues) return "plus_tard";
+  // Nul ne décide de sa propre demande, ni après son propre avis.
+  var ecartes = signataires(objet.donnees).concat(signataires(demande || {}));
+  var delegue = function (p) { return p.role === "secretaire_general" && delegues.indexOf(p.uid) >= 0 && ecartes.indexOf(p.uid) < 0; };
+  var destinataires = equipe.filter(function (p) {
+    return p.uid !== auteur && (genre.roles ? genre.roles.indexOf(p.role) >= 0 || delegue(p) : p.uid === demande.par);
+  });
   if (MailApp.getRemainingDailyQuota() < destinataires.length) return "plus_tard";
   // Noté avant l'envoi : mieux vaut un e-mail perdu qu'une série de doublons.
   proprietes.setProperty(cle, String(Date.now()));
   // L'avis porte l'identifiant de la sortie : celui du bien, puis le rang de la demande.
   objet.donnees.bienDuSignal = s.id.replace(/_\d+$/, "");
-  var chemin = cheminDe(genre, objet.donnees);
-  destinataires.forEach(function (p) { ecrire(p.email, genre.texte, genre.texte + ".", [["Ouvrir l'écran concerné", chemin]]); });
+  var chemin = cheminDe(genre, genre.roles ? objet.donnees : demande);
+  destinataires.forEach(function (p) {
+    ecrire(p.email, genre.texte, genre.texte + "." + (delegue(p) ? " Vous recevez ce message par délégation du Président." : ""), [["Ouvrir l'écran concerné", chemin]]);
+  });
   return "envoye";
+}
+
+/** Qui a saisi ou signé, et au nom de qui. */
+function signataires(d) {
+  return [d.par, d.pour, d.saisiPar, d.prepareePar].filter(Boolean);
+}
+
+/** Personnes qui tiennent aujourd'hui cette prérogative du Président, mêmes conditions que les règles de la base. Null si la lecture échoue. */
+function deleguesDuPresident(jeton, prerogative, cents) {
+  var r = demander(jeton, "delegations?pageSize=300");
+  if (!r.corps) return r.code >= 500 ? null : [];
+  // Kindu est à UTC+2.
+  var jour = new Date(Date.now() + 7200000).toISOString().slice(0, 10);
+  return (r.corps.documents || []).map(champs).filter(function (d) {
+    return d.prerogatives.indexOf(prerogative) >= 0 && d.retireeLe === null && d.de <= jour && jour <= d.a
+      && (prerogative !== "depenses" || d.plafondCents === null || cents <= d.plafondCents);
+  }).map(function (d) { return d.pour; });
 }
 
 /** Un identifiant inattendu n'entre pas dans l'adresse : le lien ouvre alors la liste. */
@@ -210,5 +256,6 @@ function champs(d) {
 function valeur(v) {
   if ("arrayValue" in v) return (v.arrayValue.values || []).map(valeur);
   if ("integerValue" in v) return Number(v.integerValue);
+  if ("timestampValue" in v) return v.timestampValue;
   return "stringValue" in v ? v.stringValue : "booleanValue" in v ? v.booleanValue : null;
 }

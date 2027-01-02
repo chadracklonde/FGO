@@ -34,6 +34,7 @@ export function enregistrerActivite(u: Utilisateur, a: Pick<Activite, "projetId"
 export function validerActivite(u: Utilisateur, a: Activite, valide: boolean, motif: string, qualite: Qualite): void {
   void envoyerLot({ uid: u.uid, action: valide ? "activité validée" : "activité renvoyée", objet: `activites/${a.id}`, resume: a.titre, saisiePar: a.par }, (lot, lien) =>
     lot.set(doc(db, "validations_activites", a.id), { valide, motif: motif.trim(), rang: a.rang, qualite, ...signe(u), ...lien }));
+  if (!valide) signaler(u.uid, "activite_renvoyee", a.id);
 }
 
 export function enregistrerIndicateur(u: Utilisateur, i: Pick<Indicateur, "projetId" | "nom" | "unite" | "cible">): void {

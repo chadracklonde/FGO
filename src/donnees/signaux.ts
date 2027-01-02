@@ -2,7 +2,8 @@ import { waitForPendingWrites } from "firebase/firestore";
 import { auth, db } from "./firebase";
 
 export type TypeDeSignal = "depense" | "annulation" | "annulation_finance" | "carte" | "carte_service" | "paie"
-  | "avis_depense" | "avis_paie" | "financement" | "avis_financement" | "sortie" | "avis_sortie" | "compte_special" | "virement" | "budget" | "budget_transmis" | "budget_avis" | "acte" | "activite" | "accompagnement" | "formation" | "message" | "sujet" | "lu";
+  | "avis_depense" | "avis_paie" | "financement" | "avis_financement" | "sortie" | "avis_sortie" | "compte_special" | "virement" | "budget" | "budget_transmis" | "budget_avis" | "acte" | "activite" | "accompagnement" | "formation"
+  | "depense_a_payer" | "paie_a_payer" | "budget_renvoye" | "activite_renvoyee" | "accompagnement_renvoye" | "formation_renvoyee" | "acte_renvoye" | "message" | "sujet" | "lu";
 interface Signal {
   type: TypeDeSignal;
   id: string;
